@@ -2,18 +2,24 @@
 
 **A 3D digital twin dashboard for an autonomous differential-drive rover.**
 
-Wayfarer Twin mirrors a simulated rover in a browser-based 3D twin, streams its telemetry live, plots the sensor and motion data, and replays recorded runs. It shows the difference between what the robot was commanded to do and what it actually observed.
+Wayfarer Twin mirrors a simulated rover in a browser-based 3D twin, streams its telemetry live,
+plots the sensor and motion data, and replays recorded runs. It shows the difference between the
+rover's observed pose, an ideal-condition reference twin and wheel odometry.
 
 > **Status:** under active development.
 
 ## What it does
 
-- **Live 3D twin** — arena, rover, LiDAR scan, motion trails, obstacles and a ghost of the expected path, rendered with Three.js.
-- **Live telemetry** — pose, velocity, wheel speeds, IMU, LiDAR, battery and thermal metrics over WebSocket.
+- **Live 3D twin** — arena, rover, LiDAR scan, motion trails, obstacles and a ghost of the expected
+  path, rendered with Three.js.
+- **Live telemetry** — pose, velocity, wheel speeds, IMU, LiDAR, battery and thermal metrics over
+  WebSocket.
 - **Mission Control panels** — subsystem health, telemetry charts and a LiDAR polar view.
 - **Replay** — scrub, step and seek through recorded runs with synchronized 3D, charts and events.
-- **Expected vs observed** — a reference model fed only with the commanded velocity compared against the localized robot, exposing drift and slip.
-- **Scenario library** — deterministic seeded runs covering nominal patrol, wheel slip, blocked route, sensor fault, battery/thermal stress and aggressive courier driving.
+- **Expected vs observed** — an ideal-condition reference twin compared against the localized robot,
+  exposing drift and slip.
+- **Scenario library** — deterministic seeded runs covering nominal patrol, wheel slip, blocked
+  route, sensor fault, battery/thermal stress and aggressive courier driving.
 - **Run archive** — completed runs stored in SQLite, with export and delete.
 
 ## Stack
@@ -28,8 +34,46 @@ Wayfarer Twin mirrors a simulated rover in a browser-based 3D twin, streams its 
 
 ## Getting started
 
-Setup, architecture, telemetry schema and scenario guides will be added as the implementation lands.
+### Prerequisites
+
+- Python 3.12
+- Node.js 20 or newer (developed with Node 24)
+
+### Backend
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r backend/requirements-dev.txt
+cd backend
+uvicorn app.main:app --reload --port 8000
+```
+
+Health check: <http://127.0.0.1:8000/api/health>
+
+### Frontend
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+The dev server proxies `/api` and `/ws` to the backend at `127.0.0.1:8000`.
+
+### Tests and checks
+
+```bash
+cd backend && pytest
+cd frontend && npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build
+```
+
+## Architecture
+
+See [docs/architecture.md](docs/architecture.md) for the system context, components, data flow and
+deployment topology.
 
 ## License
 
-To be added.
+[MIT](LICENSE)
