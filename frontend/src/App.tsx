@@ -438,10 +438,6 @@ export default function App() {
             />
           </div>
           <dl className="studio-stage-context run-context" aria-label="Displayed run">
-            <div className="context-source">
-              <dt>Source</dt>
-              <dd>{sourceLabel}</dd>
-            </div>
             <div>
               <dt>Scenario</dt>
               <dd>{displayRun?.scenarioName ?? 'No run selected'}</dd>
