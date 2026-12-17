@@ -30,9 +30,9 @@ directory permissions and free disk space before repeatedly issuing new commands
 
 ## Backup, export and restart
 
-- **Export one run:** download `GET /api/runs/{id}/export` after the run ends. This is a
-  versioned JSON snapshot for inspection, not a database restore file. Keep it somewhere
-  access-controlled when appropriate.
+- **Export one run:** choose **Export JSON** in Run Archive, or use
+  `GET /api/runs/{id}/export`. This is a versioned snapshot for inspection, not a database
+  restore file. Keep it somewhere access-controlled when appropriate.
 - **Back up history:** use the SQLite online backup API or the SQLite CLI’s `.backup` command
   to make a consistent database copy. Do not copy just the main database file while the WAL
   database is open. Use a new destination file and check that the copy opens and contains your

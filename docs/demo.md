@@ -12,7 +12,7 @@ Prepare separate saved runs so the walkthrough does not depend on waiting for ev
 | 1:12–1:38 | Inspect Blocked Route at detection and at `PATH_CLEAR` | “The simulated rover stops when the front is blocked. Its velocity falls, then it resumes once the route clears.” |
 | 1:38–2:02 | Inspect Sensor Degradation at a drop and at the gyro warning | “A dropped scan is missing, not zero. The gyro bias is a different fault and shows up in the heading error.” |
 | 2:02–2:28 | Inspect Low Battery & Thermal Stress at the return event; show charge and temperature | “Low charge triggers the return. Rising temperature also reduces motor output. The event and power chart show those changes separately.” |
-| 2:28–3:00 | Open a saved mission, seek an event, then download its run JSON | “This time belongs to the saved run. Its export contains the world, events and ordered frames, so the same mission can be examined outside the dashboard.” |
+| 2:28–3:00 | In Run Archive, choose **Open replay**, play briefly, pause and seek an event. Return to the archive and select **Export JSON**. | “The 3D view, readings and charts are at the same point in the saved run. The export includes the world, events and ordered frames, so we can examine it outside the dashboard.” |
 
 Capture the arena and aligned charts at a 1440 × 900 viewport once the recordings are ready.
-The [API reference](api.md#export-bundle) shows how to download the bundle from a saved run.
+The [API reference](api.md#export-bundle) describes the saved-run bundle.

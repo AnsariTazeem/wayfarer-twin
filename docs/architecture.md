@@ -50,8 +50,12 @@ drift compares wheel odometry with the observed pose. Ground truth stays inside 
   raw frames without rebuilding the scene in React; the inspector updates at up to 10 Hz. One
   displayed source keeps the viewport, charts and event feed on the same run. A saved run owns
   its saved world and frames instead of inheriting live data.
-- **Paused inspection:** a saved run can be inspected by chart or event time. Selecting a time
-  updates the displayed frame, not the backend simulation rate.
+- **Replay model:** the archive returns a run’s saved world, ordered frames and events. The browser
+  resolves one playhead for the viewport, charts, sensor widgets and event feed. It interpolates
+  the three poses between saved frames but reads discrete sensor and obstacle data from the
+  nearest saved frame at or before that time. Play, pause, frame step and seeks use the same
+  playhead. Replay’s rate affects only the client; new live arrivals do not alter the selected
+  recording.
 - **Storage:** SQLite uses WAL and one writer. The archive lists completed and aborted runs.
   Export reads metadata and frames from one database snapshot. See [operations](operations.md)
   for backup and restart behavior.

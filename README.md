@@ -12,8 +12,8 @@ on the same simulation timeline so you can see what happened and what changed.
   the track estimated from wheel rotation alone.
 - **Investigate a change.** Pair the position and heading errors with motion, charge, temperature
   and the event feed from the same run.
-- **Reopen a run.** Inspect saved frames and events after the run ends, or download a self-contained
-  JSON export through the API.
+- **Replay and archive.** Play, scrub or step through a recorded mission, review its summary and
+  events, and download a self-contained JSON export.
 
 No physical hardware, robot connection or real-world benchmark is required.
 
@@ -52,12 +52,25 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173/>, select a scenario in Mission Control and start the simulation.
+Open <http://localhost:5173/>, select a scenario in Mission Control and choose **Start run**.
 Check the backend at <http://127.0.0.1:8000/api/health> if the dashboard stays disconnected.
 Vite proxies `/api` and `/ws` so the browser can use a single address in development.
 
 For a single-server local preview, run `npm run build` from `frontend/`, then start the backend
 and open <http://127.0.0.1:8000/>. The build must exist when the backend starts.
+
+## Replay a saved mission
+
+1. Open **Run Archive**. Select a completed or aborted run, or narrow the list by scenario,
+   run ID, seed or status.
+2. Choose **Open replay**. Select **Play**, step one recorded frame at a time, or drag
+   **Replay timeline**. Selecting a time in a chart or the replay event feed moves the same
+   playhead. Playback speed is separate from the live simulation rate.
+3. Select **Export JSON** in the archive to keep a copy. **Delete run** only removes
+   a recording after a second confirmation.
+
+Keyboard shortcuts in replay: **Space** plays or pauses, **Left/Right** seeks, and **Home/End**
+jumps to the beginning or end. Text fields and native controls keep their own keyboard behavior.
 
 ## How it works
 
