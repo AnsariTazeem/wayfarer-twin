@@ -1,0 +1,170 @@
+[
+  {
+    "eventSeq": 0,
+    "runId": "blocked-route-4b1e2a",
+    "type": "RUN_STARTED",
+    "severity": "info",
+    "t": 0.0,
+    "message": "Run started for scenario blocked-route with seed 3",
+    "data": {
+      "scenarioId": "blocked-route",
+      "seed": 3
+    }
+  },
+  {
+    "eventSeq": 1,
+    "runId": "blocked-route-4b1e2a",
+    "type": "WAYPOINT_REACHED",
+    "severity": "info",
+    "t": 7.4,
+    "message": "Reached waypoint 2: South-East Corner",
+    "data": {
+      "waypoint": 2
+    }
+  },
+  {
+    "eventSeq": 2,
+    "runId": "blocked-route-4b1e2a",
+    "type": "WHEEL_SLIP",
+    "severity": "warning",
+    "t": 30.54,
+    "message": "Wheel slip detected in north-spill (traction 0.55)",
+    "data": {
+      "traction": 0.55,
+      "zoneId": "north-spill"
+    }
+  },
+  {
+    "eventSeq": 3,
+    "runId": "blocked-route-4b1e2a",
+    "type": "TRACTION_RESTORED",
+    "severity": "info",
+    "t": 38.99,
+    "message": "Traction restored after leaving north-spill",
+    "data": {
+      "zoneId": "north-spill"
+    }
+  },
+  {
+    "eventSeq": 4,
+    "runId": "blocked-route-4b1e2a",
+    "type": "OBSTACLE_APPEARED",
+    "severity": "info",
+    "t": 8.5,
+    "message": "Dynamic obstacle fallen-crate appeared on the route",
+    "data": {
+      "obstacleId": "fallen-crate"
+    }
+  },
+  {
+    "eventSeq": 5,
+    "runId": "blocked-route-4b1e2a",
+    "type": "OBSTACLE_DETECTED",
+    "severity": "warning",
+    "t": 8.9,
+    "message": "Front clearance 0.58 m: guarded stop engaged",
+    "data": {
+      "frontRangeM": 0.58,
+      "obstacleId": "fallen-crate"
+    }
+  },
+  {
+    "eventSeq": 6,
+    "runId": "blocked-route-4b1e2a",
+    "type": "PATH_CLEAR",
+    "severity": "info",
+    "t": 21.6,
+    "message": "Path clear after 12.55 s: resuming route",
+    "data": {
+      "blockedForS": 12.55
+    }
+  },
+  {
+    "eventSeq": 7,
+    "runId": "blocked-route-4b1e2a",
+    "type": "LIDAR_DROPPED",
+    "severity": "warning",
+    "t": 14.3,
+    "message": "LiDAR scan dropped (12 drops so far)",
+    "data": {
+      "drops": 12
+    }
+  },
+  {
+    "eventSeq": 8,
+    "runId": "blocked-route-4b1e2a",
+    "type": "IMU_BIAS_HIGH",
+    "severity": "warning",
+    "t": 30.05,
+    "message": "Gyro bias reached 0.031 rad/s",
+    "data": {
+      "biasRadS": 0.031
+    }
+  },
+  {
+    "eventSeq": 9,
+    "runId": "blocked-route-4b1e2a",
+    "type": "TEMP_WARN",
+    "severity": "warning",
+    "t": 22.15,
+    "message": "Pack temperature reached 52.0 C",
+    "data": {
+      "temperatureC": 52.0
+    }
+  },
+  {
+    "eventSeq": 10,
+    "runId": "blocked-route-4b1e2a",
+    "type": "MOTOR_DERATE",
+    "severity": "warning",
+    "t": 34.3,
+    "message": "Motor derated to 72% above 60.0 C",
+    "data": {
+      "temperatureC": 60.0,
+      "factor": 0.72
+    }
+  },
+  {
+    "eventSeq": 11,
+    "runId": "blocked-route-4b1e2a",
+    "type": "LOW_BATTERY",
+    "severity": "critical",
+    "t": 30.2,
+    "message": "Battery at 14.0%: returning to dock",
+    "data": {
+      "socPct": 14.0
+    }
+  },
+  {
+    "eventSeq": 12,
+    "runId": "blocked-route-4b1e2a",
+    "type": "RETURNING_TO_DOCK",
+    "severity": "info",
+    "t": 30.2,
+    "message": "Returning to dock at reduced speed",
+    "data": {}
+  },
+  {
+    "eventSeq": 13,
+    "runId": "blocked-route-4b1e2a",
+    "type": "RUN_COMPLETED",
+    "severity": "info",
+    "t": 67.96,
+    "message": "Run completed: docked after 67.96 s with 7 waypoints reached",
+    "data": {
+      "durationS": 67.96,
+      "waypointsReached": 7
+    }
+  },
+  {
+    "eventSeq": 14,
+    "runId": "blocked-route-4b1e2a",
+    "type": "RUN_ABORTED",
+    "severity": "critical",
+    "t": 41.25,
+    "message": "Run stopped by operator",
+    "data": {
+      "reason": "user_stop"
+    }
+  }
+]
