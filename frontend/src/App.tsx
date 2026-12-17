@@ -1,12 +1,17 @@
-import { Activity, Archive, CirclePlay, CircleStop, Radio, Waypoints } from 'lucide-react'
+import { Activity, Archive, Radio, Waypoints } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { HintTooltip, MetricValue } from './components/ShellPrimitives'
+import { MissionActions, MissionControls } from './components/mission/MissionControls'
+import { TelemetryHud } from './components/mission/TelemetryHud'
+import { EventFeed } from './components/mission/EventFeed'
+import { useMissionControls } from './components/mission/useMissionControls'
 import { TwinViewport } from './components/TwinViewport'
 import { useLiveSocket } from './hooks/useLiveSocket'
 import { api, ApiError } from './lib/api'
-import { createDashboardStore, type DashboardStore } from './state/dashboardStore'
-import type { RunListItem, ScenarioInfo, TelemetryFrame, WorldSnapshot } from './types/generated'
+import { createDashboardStore, type DashboardStore, type ViewMode } from './state/dashboardStore'
+import { selectDisplaySource } from './state/displaySource'
+import type { RunListItem, ScenarioInfo, StartRunRequest, WorldSnapshot } from './types/generated'
 import type { WsMessage } from './types/ws'
 
 const CONNECTION_LABELS = {
@@ -24,13 +29,6 @@ function describeError(error: unknown): string {
   return 'Unexpected error'
 }
 
-function formatPose(frame: TelemetryFrame): string {
-  const headingDeg = ((frame.pose.theta * 180) / Math.PI).toFixed(0)
-  return (
-    'x ' + frame.pose.x.toFixed(2) + ' · y ' + frame.pose.y.toFixed(2) + ' · θ ' + headingDeg + '°'
-  )
-}
-
 function formatStartedAt(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
@@ -38,38 +36,30 @@ function formatStartedAt(iso: string): string {
 }
 
 function Viewport({ store, world }: { store: DashboardStore; world: WorldSnapshot | null }) {
-  const { live, liveSpeed, archive, history } = useSyncExternalStore(
-    store.subscribeRaw,
-    store.getRaw,
-  )
-  const saved = live.activeRun ? null : archive
-  const run = live.activeRun ?? saved?.detail ?? live.finished?.run
+  const raw = useSyncExternalStore(store.subscribeRaw, store.getRaw)
+  const source = selectDisplaySource(raw, world)
   return (
     <TwinViewport
-      frame={saved ? (saved.frames.frames.at(-1) ?? null) : live.frame}
-      world={run?.world ?? world}
-      speed={saved?.detail.speed ?? liveSpeed}
-      history={saved ? saved.frames.frames : history}
+      frame={source.frame}
+      world={source.world}
+      speed={source.speed ?? 1}
+      history={source.history}
+      revealCount={source.visibleCount}
     />
   )
 }
 
 export default function App() {
   const [store] = useState(createDashboardStore)
-  const { live, liveSpeed, archive, connection, stale, displayMode } = useSyncExternalStore(
-    store.subscribeHud,
-    store.getHud,
-  )
+  const snapshot = useSyncExternalStore(store.subscribeHud, store.getHud)
+  const { live, liveSpeed, archive, connection, stale, viewMode } = snapshot
   const [scenarios, setScenarios] = useState<ScenarioInfo[]>([])
   const [runs, setRuns] = useState<RunListItem[]>([])
   const [world, setWorld] = useState<WorldSnapshot | null>(null)
-  const [scenarioId, setScenarioId] = useState('')
   const [catalogState, setCatalogState] = useState<LoadState>('loading')
   const [archiveState, setArchiveState] = useState<LoadState>('loading')
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const [archiveError, setArchiveError] = useState<string | null>(null)
-  const [commandError, setCommandError] = useState<string | null>(null)
-  const [actionPending, setActionPending] = useState(false)
   const [archivePending, setArchivePending] = useState<string | null>(null)
   const archiveRequest = useRef(0)
   const archiveListRequest = useRef(0)
@@ -105,7 +95,6 @@ export default function App() {
       if (!active()) return
       setScenarios(scenarioList)
       setWorld(worldSnapshot)
-      setScenarioId((current) => current || scenarioList[0]?.id || '')
       setCatalogError(null)
       setCatalogState('ready')
     } catch (error) {
@@ -130,33 +119,49 @@ export default function App() {
     }
   }, [loadCatalog, refreshArchive])
 
-  const handleStart = async () => {
-    if (!scenarioId) return
-    setActionPending(true)
-    setCommandError(null)
-    archiveRequest.current += 1
-    setArchivePending(null)
-    store.selectArchive(null)
-    try {
-      await api.startRun({ scenarioId })
-    } catch (error) {
-      setCommandError(describeError(error))
-    } finally {
-      setActionPending(false)
-    }
+  const handleStart = async (input: StartRunRequest) => {
+    await api.startRun(input)
   }
-
   const handleStop = async () => {
-    setActionPending(true)
-    setCommandError(null)
-    try {
-      await api.stopRun()
-    } catch (error) {
-      setCommandError(describeError(error))
-    } finally {
-      setActionPending(false)
-    }
+    await api.stopRun()
   }
+  const handleSpeed = async (speed: number) => {
+    const id = store.getRaw().live.activeRun?.id
+    if (!id) return
+    const result = await api.setSpeed(speed)
+    store.confirmLiveSpeed(id, result.speed)
+  }
+  const handleMode = (mode: ViewMode) => {
+    if (mode === 'live') {
+      archiveRequest.current += 1
+      setArchivePending(null)
+    }
+    store.setViewMode(mode)
+  }
+  const retryCatalog = () => {
+    setCatalogState('loading')
+    setCatalogError(null)
+    void loadCatalog()
+  }
+  const control = useMissionControls({
+    scenarios,
+    catalogState,
+    activeRun: live.activeRun,
+    runStatus: live.finished?.run.status ?? null,
+    frame: live.frame,
+    speed: liveSpeed,
+    connection,
+    stale,
+    pending: false,
+    error: catalogError ? 'Scenarios unavailable: ' + catalogError : null,
+    mode: viewMode,
+    hasSavedRun: Boolean(archive),
+    onModeChange: handleMode,
+    onLaunch: handleStart,
+    onStop: handleStop,
+    onSpeed: handleSpeed,
+    onRetryCatalog: retryCatalog,
+  })
 
   const handleSelectRun = async (runId: string) => {
     const version = ++archiveRequest.current
@@ -164,7 +169,17 @@ export default function App() {
     setArchiveError(null)
     try {
       const [detail, frames] = await Promise.all([api.getRun(runId), api.getFrames(runId)])
-      if (archiveRequest.current === version) store.selectArchive({ detail, frames })
+      if (archiveRequest.current !== version) return
+      if (
+        detail.id !== runId ||
+        detail.status === 'running' ||
+        frames.runId !== runId ||
+        frames.frames.some((frame) => frame.runId !== runId) ||
+        detail.events.some((event) => event.runId !== runId)
+      ) {
+        throw new Error('The saved telemetry does not match this run.')
+      }
+      store.selectArchive({ detail, frames })
     } catch (error) {
       if (archiveRequest.current === version) setArchiveError(describeError(error))
     } finally {
@@ -173,14 +188,12 @@ export default function App() {
   }
 
   const archiveLastFrame = archive?.frames.frames.at(-1) ?? null
-  const displayRun = live.activeRun ?? archive?.detail ?? live.finished?.run
-  const displayFrame = !live.activeRun && archive ? archiveLastFrame : live.frame
-  const speed = !live.activeRun && archive ? archive.detail.speed : liveSpeed
+  const source = selectDisplaySource(snapshot, world)
+  const { run: displayRun, frame: displayFrame, speed, modeLabel: mode } = source
   const time = displayFrame ? displayFrame.t.toFixed(2) + ' s' : null
-  const mode = { live: 'Live run', saved: 'Saved view', idle: 'Idle' }[displayMode]
   const connectionLabel =
     stale && connection === 'online' ? 'Telemetry stale' : CONNECTION_LABELS[connection]
-  const finished = live.finished
+  const finished = viewMode === 'live' ? live.finished : null
   const finishedEvents = finished
     ? finished.summary.eventCounts.info +
       finished.summary.eventCounts.warning +
@@ -251,22 +264,7 @@ export default function App() {
           </HintTooltip>
         </div>
         <div className="actions top-actions">
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={() => void handleStart()}
-            disabled={!scenarioId || actionPending || connection === 'offline'}
-          >
-            <CirclePlay aria-hidden="true" size={15} /> Start run
-          </button>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => void handleStop()}
-            disabled={!live.activeRun || actionPending || connection === 'offline'}
-          >
-            <CircleStop aria-hidden="true" size={15} /> Stop
-          </button>
+          <MissionActions control={control} />
         </div>
       </header>
 
@@ -287,7 +285,9 @@ export default function App() {
             <Viewport store={store} world={world} />
             <div className="stage-caption">
               <span>{displayRun?.scenarioName ?? 'Arena overview'}</span>
-              <span className="data-value">{time ? 't = ' + time : 'Idle'}</span>
+              <span className="data-value">
+                {time ? 't = ' + time : viewMode === 'replay' ? 'No saved frame selected' : 'Idle'}
+              </span>
             </div>
             <dl className="stage-meta">
               <div>
@@ -332,49 +332,13 @@ export default function App() {
               </div>
             </div>
             <div className="panel-body">
-              <label className="field-label" htmlFor="scenario-select">
-                Scenario
-              </label>
-              <select
-                id="scenario-select"
-                className="scenario-select"
-                value={scenarioId}
-                onChange={(event) => setScenarioId(event.target.value)}
-                disabled={!scenarios.length}
-              >
-                {!scenarios.length ? (
-                  <option value="">
-                    {catalogState === 'loading' ? 'Loading scenarios…' : 'No scenarios available'}
-                  </option>
-                ) : null}
-                {scenarios.map((scenario) => (
-                  <option key={scenario.id} value={scenario.id}>
-                    {scenario.name}
-                  </option>
-                ))}
-              </select>
+              <MissionControls control={control} />
               {catalogError ? (
-                <div className="error" role="alert">
-                  <p>Scenarios unavailable: {catalogError}</p>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => {
-                      setCatalogState('loading')
-                      setCatalogError(null)
-                      void loadCatalog()
-                    }}
-                  >
-                    Try again
-                  </button>
-                </div>
+                <button className="button button-secondary" type="button" onClick={retryCatalog}>
+                  Try again
+                </button>
               ) : null}
-              {commandError ? (
-                <p className="error" role="alert">
-                  {commandError}
-                </p>
-              ) : null}
-              {stale ? (
+              {viewMode === 'live' && stale ? (
                 <p className="warning">Live data is delayed. Showing the last received frame.</p>
               ) : null}
             </div>
@@ -397,38 +361,12 @@ export default function App() {
                 <li className="ideal">Ideal reference</li>
                 <li className="odometry">Wheel odometry</li>
               </ul>
-              {live.activeRun && live.frame ? (
-                <dl className="telemetry-grid">
-                  <div>
-                    <dt>Status</dt>
-                    <dd>{live.frame.status}</dd>
-                  </div>
-                  <div>
-                    <dt>Frame</dt>
-                    <dd className="data-value">{'#' + live.frame.seq}</dd>
-                  </div>
-                  <div>
-                    <dt>Pose</dt>
-                    <dd className="data-value">{formatPose(live.frame)}</dd>
-                  </div>
-                  <div>
-                    <dt>Position error</dt>
-                    <dd className="data-value">{live.frame.error.positionM.toFixed(3)} m</dd>
-                  </div>
-                  <div>
-                    <dt>Battery</dt>
-                    <dd className="data-value">{live.frame.sensors.battery.socPct.toFixed(1)}%</dd>
-                  </div>
-                  <div>
-                    <dt>Missed frames</dt>
-                    <dd className="data-value">{live.missedFrames}</dd>
-                  </div>
-                </dl>
-              ) : live.activeRun ? (
+              {viewMode === 'live' && live.activeRun && !displayFrame ? (
                 <p className="hint" role="status">
-                  Waiting for the first telemetry frame…
+                  Waiting for the first telemetry frame.
                 </p>
-              ) : finished ? (
+              ) : null}
+              {finished ? (
                 <div className="run-state">
                   <p className="result-title">Run {finished.run.status}</p>
                   <dl className="telemetry-grid">
@@ -452,9 +390,8 @@ export default function App() {
                     </div>
                   </dl>
                 </div>
-              ) : (
-                <p className="hint">Twin idle. Start a run to stream telemetry.</p>
-              )}
+              ) : null}
+              <TelemetryHud frame={displayFrame} world={source.world} />
             </div>
           </section>
           <section
@@ -465,18 +402,21 @@ export default function App() {
             <div className="panel-heading">
               <div>
                 <p className="eyebrow">Mission events</p>
-                <h2 id="event-title">Latest event</h2>
+                <h2 id="event-title">Event feed</h2>
               </div>
             </div>
             <div className="panel-body">
-              {live.lastEvent ? (
-                <p className="event-line">
-                  <span className="data-value">{live.lastEvent.t.toFixed(2)} s</span> ·{' '}
-                  {live.lastEvent.message}
-                </p>
-              ) : (
-                <p className="hint">No events received.</p>
-              )}
+              <EventFeed
+                runId={displayRun?.id ?? null}
+                mode={viewMode}
+                events={source.events}
+                playheadS={source.playheadS}
+                onSeek={
+                  viewMode === 'replay' && displayRun
+                    ? (seconds) => store.seekArchive(displayRun.id, seconds)
+                    : undefined
+                }
+              />
             </div>
           </section>
 

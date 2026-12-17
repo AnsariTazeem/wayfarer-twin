@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { makeFrame, makeRunMeta, makeScenario } from '../../test/fixtures'
-import { MissionControls } from './MissionControls'
+import { MissionActions, MissionControls } from './MissionControls'
+import { useMissionControls, type MissionControlsProps } from './useMissionControls'
 
 import { mockDialogMethods } from './dialog.test-utils'
 
@@ -17,7 +17,16 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-type Props = ComponentProps<typeof MissionControls>
+type Props = MissionControlsProps
+function Harness(props: Props) {
+  const control = useMissionControls(props)
+  return (
+    <>
+      <MissionActions control={control} />
+      <MissionControls control={control} />
+    </>
+  )
+}
 const build = (overrides: Partial<Props> = {}): Props => ({
   scenarios: [makeScenario()],
   catalogState: 'ready',
@@ -45,7 +54,7 @@ it('keeps idle speed local, carries it to start, and prevents repeated launches'
       }),
   )
   const props = build({ onLaunch })
-  render(<MissionControls {...props} />)
+  render(<Harness {...props} />)
   fireEvent.change(screen.getByLabelText('Next run speed'), { target: { value: '4' } })
   expect(props.onSpeed).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Start run' }))
@@ -57,20 +66,20 @@ it('keeps idle speed local, carries it to start, and prevents repeated launches'
 
 it('uses only acknowledged live speed and blocks live commands in replay', async () => {
   const props = build({ activeRun: makeRunMeta(), frame: makeFrame(10) })
-  const { rerender } = render(<MissionControls {...props} />)
+  const { rerender } = render(<Harness {...props} />)
   expect(screen.getByTestId('live-clock')).toHaveTextContent('0.50 s')
   fireEvent.change(screen.getByLabelText('Live speed'), { target: { value: '2' } })
   expect(props.onSpeed).toHaveBeenCalledExactlyOnceWith(2)
   await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled())
   expect(screen.getByLabelText('Live speed')).toHaveValue('1')
-  rerender(<MissionControls {...props} speed={2} />)
+  rerender(<Harness {...props} speed={2} />)
   expect(screen.getByLabelText('Live speed')).toHaveValue('2')
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
   await waitFor(() => expect(props.onStop).toHaveBeenCalledTimes(1))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
   expect(props.onModeChange).toHaveBeenCalledExactlyOnceWith('replay')
-  rerender(<MissionControls {...props} mode="replay" />)
+  rerender(<Harness {...props} mode="replay" />)
   expect(screen.queryByTestId('live-clock')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByTestId('btn-open-library'))
@@ -81,7 +90,7 @@ it('uses only acknowledged live speed and blocks live commands in replay', async
 
 it('does not create a live clock from a different run and disables controls if the link drops', () => {
   render(
-    <MissionControls
+    <Harness
       {...build({
         activeRun: makeRunMeta(),
         frame: makeFrame(8, { runId: 'archived' }),

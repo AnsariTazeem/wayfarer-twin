@@ -1,124 +1,75 @@
-import { useRef, useState } from 'react'
-import type { ConnectionStatus } from '../../hooks/useLiveSocket'
-import type {
-  RunMeta,
-  RunStatus,
-  ScenarioInfo,
-  StartRunRequest,
-  TelemetryFrame,
-} from '../../types/generated'
+import { CirclePlay, CircleStop } from 'lucide-react'
 import { ScenarioLibrary } from './ScenarioLibrary'
-import {
-  formatMetric,
-  launchRequest,
-  LIVE_SPEEDS,
-  type CatalogState,
-  type MissionMode,
-} from './missionModel'
+import { formatMetric } from './missionModel'
+import type { MissionController } from './useMissionControls'
 import './mission.css'
 
-interface MissionControlsProps {
-  scenarios: readonly ScenarioInfo[]
-  catalogState: CatalogState
-  activeRun: RunMeta | null
-  runStatus?: RunStatus | null
-  frame: TelemetryFrame | null
-  speed: number
-  connection: ConnectionStatus
-  stale: boolean
-  pending: boolean
-  error: string | null
-  mode: MissionMode
-  onModeChange(mode: MissionMode): void
-  onLaunch(input: StartRunRequest): Promise<void>
-  onStop(): Promise<void>
-  onSpeed(speed: number): Promise<void>
-  onRetryCatalog?(): void
+export function MissionActions({ control }: { control: MissionController }) {
+  const {
+    activeRun,
+    replay,
+    busy,
+    online,
+    action,
+    selected,
+    blockLaunch,
+    catalogState,
+    start,
+    stop,
+  } = control
+  if (replay) return null
+  return (
+    <div className="mission-actions">
+      {activeRun ? (
+        <button
+          className="button button-secondary"
+          type="button"
+          data-testid="btn-stop"
+          disabled={busy || !online}
+          onClick={stop}
+        >
+          <CircleStop aria-hidden="true" size={15} />
+          {action === 'stop' ? 'Stopping…' : 'Stop'}
+        </button>
+      ) : (
+        <button
+          className="button button-primary"
+          type="button"
+          disabled={!selected || Boolean(blockLaunch) || busy || catalogState !== 'ready'}
+          onClick={start}
+        >
+          <CirclePlay aria-hidden="true" size={15} />
+          {action === 'launch' ? 'Starting…' : 'Start run'}
+        </button>
+      )}
+    </div>
+  )
 }
 
-export function MissionControls(props: MissionControlsProps) {
+export function MissionControls({ control }: { control: MissionController }) {
   const {
     scenarios,
     catalogState,
     activeRun,
-    runStatus,
-    frame,
-    speed,
-    connection,
     stale,
-    pending,
-    error,
-    mode,
     onModeChange,
-    onLaunch,
-    onStop,
-    onSpeed,
     onRetryCatalog,
-  } = props
-  const [chosenScenario, setChosenScenario] = useState<string | null>(null)
-  const [nextSpeed, setNextSpeed] = useState<number | undefined>()
-  const [action, setAction] = useState<'launch' | 'stop' | 'speed' | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const actionLock = useRef(false)
-  const busy = pending || action !== null
-  const selected = scenarios.some((s) => s.id === chosenScenario)
-    ? chosenScenario
-    : (scenarios[0]?.id ?? '')
-  const online = connection === 'online'
-  const replay = mode === 'replay'
-  const blockLaunch = replay
-    ? 'Return to Live to start a scenario.'
-    : !online
-      ? 'Connect to the simulator to launch a scenario.'
-      : activeRun
-        ? 'Stop the active run before launching another scenario.'
-        : null
-
-  const perform = async (kind: 'launch' | 'stop' | 'speed', fn: () => Promise<void>) => {
-    if (pending || actionLock.current) return false
-    actionLock.current = true
-    setAction(kind)
-    setActionError(null)
-    try {
-      await fn()
-      return true
-    } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : 'The simulator did not confirm the request.',
-      )
-      return false
-    } finally {
-      actionLock.current = false
-      setAction(null)
-    }
-  }
-  const launch = async (request: StartRunRequest) => {
-    if (blockLaunch || catalogState !== 'ready') return false
-    const started = await perform('launch', () => onLaunch(request))
-    if (started) {
-      setChosenScenario(request.scenarioId)
-      setNextSpeed(undefined)
-    }
-    return started
-  }
-  const controlSpeed = activeRun ? speed : (nextSpeed ?? speed)
-  const rates: readonly number[] = LIVE_SPEEDS.some((rate) => rate === controlSpeed)
-    ? LIVE_SPEEDS
-    : [controlSpeed, ...LIVE_SPEEDS].sort((a, b) => a - b)
-  const liveFrame = activeRun && frame?.runId === activeRun.id ? frame : null
-  const state = activeRun
-    ? !online
-      ? 'Link unavailable'
-      : stale
-        ? 'Telemetry stale'
-        : 'Running'
-    : runStatus === 'completed'
-      ? 'Completed'
-      : runStatus === 'aborted'
-        ? 'Aborted'
-        : 'Idle'
-  const errorText = actionError || error
-
+    selected,
+    setChosenScenario,
+    nextSpeed,
+    busy,
+    online,
+    replay,
+    blockLaunch,
+    launch,
+    controlSpeed,
+    rates,
+    liveFrame,
+    state,
+    errorText,
+    changeSpeed,
+    hasSavedRun,
+  } = control
   return (
     <div className="mission-controls">
       <div role="group" aria-label="View mode" className="mission-switch">
@@ -186,11 +137,7 @@ export function MissionControls(props: MissionControlsProps) {
                 aria-label={activeRun ? 'Live speed' : 'Next run speed'}
                 value={controlSpeed}
                 disabled={busy || !online}
-                onChange={(event) => {
-                  const rate = Number(event.target.value)
-                  if (activeRun) void perform('speed', () => onSpeed(rate))
-                  else setNextSpeed(rate)
-                }}
+                onChange={(event) => changeSpeed(Number(event.target.value))}
               >
                 {rates.map((rate) => (
                   <option key={rate} value={rate}>
@@ -200,31 +147,11 @@ export function MissionControls(props: MissionControlsProps) {
               </select>
             </label>
           </div>
-          <div className="mission-actions">
-            {activeRun ? (
-              <button
-                className="button button-secondary"
-                type="button"
-                data-testid="btn-stop"
-                disabled={busy || !online}
-                onClick={() => void perform('stop', onStop)}
-              >
-                {action === 'stop' ? 'Stopping…' : 'Stop'}
-              </button>
-            ) : (
-              <button
-                className="button button-primary"
-                type="button"
-                disabled={!selected || Boolean(blockLaunch) || busy || catalogState !== 'ready'}
-                onClick={() => selected && void launch(launchRequest(selected, '', nextSpeed))}
-              >
-                {action === 'launch' ? 'Starting…' : 'Start run'}
-              </button>
-            )}
-          </div>
         </>
       ) : (
-        <p className="mission-note">Open a saved run from Run Archive.</p>
+        <p className="mission-note">
+          {hasSavedRun ? 'Showing a saved run.' : 'Open a saved run from Run Archive.'}
+        </p>
       )}
       <ScenarioLibrary
         scenarios={scenarios}

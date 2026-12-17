@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from './App'
@@ -101,6 +101,9 @@ describe('App', () => {
       if (path === '/api/sim/start' && method === 'POST') {
         return jsonResponse({ run: makeRunMeta() })
       }
+      if (path === '/api/sim/speed' && method === 'POST') {
+        return jsonResponse({ speed: JSON.parse(String(init?.body)).speed })
+      }
       if (path === '/api/sim/stop' && method === 'POST') {
         return jsonResponse({ ok: true, runId: TEST_RUN_ID })
       }
@@ -186,7 +189,7 @@ describe('App', () => {
       socket.emit({ type: 'frame', runId: TEST_RUN_ID, frame })
     })
     expect(screen.getByText('t = 0.25 s')).toBeInTheDocument()
-    expect(screen.getByText('#5')).toBeInTheDocument()
+    expect(screen.getByText('Observed X')).toBeInTheDocument()
     expect(screen.getByText(/Mission complete in 0\.25 s/)).toBeInTheDocument()
 
     server.runs = [makeRunListItem()]
@@ -216,7 +219,9 @@ describe('App', () => {
     )
     expect(screen.getByRole('main', { name: 'Mission Control workspace' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled()
-    expect(await screen.findByText('Scenarios unavailable: Try again later')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Scenarios unavailable: Try again later',
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('option', { name: 'Nominal Patrol' })).toBeInTheDocument()
   })
@@ -225,7 +230,7 @@ describe('App', () => {
     server.runs = [makeRunListItem()]
     render(<App />)
     const runButton = await screen.findByRole('button', { name: /Nominal Patrol/ })
-    expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
 
     fireEvent.click(runButton)
 
@@ -234,5 +239,47 @@ describe('App', () => {
     expect(screen.getByText('t = 0.10 s')).toBeInTheDocument()
     expect(fetchCall(`/api/runs/${TEST_RUN_ID}`)).toBeTruthy()
     expect(fetchCall(`/api/runs/${TEST_RUN_ID}/frames`)).toBeTruthy()
+    const events = within(screen.getByTestId('event-feed'))
+    fireEvent.click(events.getByRole('button', { name: /Run started/u }))
+    expect(screen.getByText('t = 0.00 s')).toBeInTheDocument()
+  })
+  it('keeps a saved source selected while a different live run starts, then restores live on switch', async () => {
+    server.runs = [makeRunListItem()]
+    render(<App />)
+    const runButton = await screen.findByRole('button', { name: /Nominal Patrol/ })
+    fireEvent.click(runButton)
+    const displayed = screen.getByLabelText('Displayed run')
+    expect(await within(displayed).findByText('Saved view')).toBeInTheDocument()
+    expect(screen.getByText('t = 0.10 s')).toBeInTheDocument()
+
+    const next = makeRunMeta({ id: 'subsequent-run', scenarioName: 'New live scenario', speed: 2 })
+    const socket = FakeWebSocket.instances[0]
+    act(() => {
+      socket.open()
+      socket.emit({ type: 'run_started', run: next })
+      socket.emit({
+        type: 'event',
+        runId: next.id,
+        event: makeEvent({ runId: next.id, message: 'Live-only event' }),
+      })
+      socket.emit({ type: 'frame', runId: next.id, frame: makeFrame(140, { runId: next.id }) })
+    })
+    expect(within(displayed).getByText('Saved view')).toBeInTheDocument()
+    expect(screen.queryByText('Live-only event')).not.toBeInTheDocument()
+    expect(screen.queryByText('t = 7.00 s')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'View mode' })).getByRole('button', {
+        name: 'Live',
+      }),
+    )
+    expect(within(displayed).getByText('New live scenario')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
+    expect(screen.getByText('Live-only event')).toBeInTheDocument()
+    expect(screen.getByText('t = 7.00 s')).toBeInTheDocument()
+    expect(screen.getByLabelText('Live speed')).toHaveValue('2')
+    fireEvent.change(screen.getByLabelText('Live speed'), { target: { value: '4' } })
+    await waitFor(() => expect(within(displayed).getByText('4\u00d7')).toBeInTheDocument())
+    expect(JSON.parse(String(fetchCall('/api/sim/speed', 'POST')?.body))).toEqual({ speed: 4 })
   })
 })
