@@ -19,6 +19,7 @@ rounded for emission on the frame builder via :func:`round_half`.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -26,7 +27,7 @@ from numpy.random import Generator
 
 from app.schemas import BatteryData, ImuData, LidarData, WheelsData
 from app.schemas.telemetry import LIDAR_RANGE_MAX_M, LIDAR_RANGE_MIN_M, LIDAR_RAYS
-from app.sim.arena import FRONT_RAY_INDEX, Arena
+from app.sim.arena import FRONT_RAY_INDEX, Arena, OrientedBox
 from app.sim.physics import DT, PoseState, RobotState, round_half
 
 LIDAR_EVERY = 10
@@ -112,7 +113,13 @@ class LidarModel:
         self.front_clearance_m = LIDAR_RANGE_MAX_M
         self.last_scan: LidarData | None = None
 
-    def scan(self, pose: PoseState | tuple[float, float, float], rng: Generator) -> LidarData:
+    def scan(
+        self,
+        pose: PoseState | tuple[float, float, float],
+        rng: Generator,
+        *,
+        extra_boxes: Sequence[OrientedBox] = (),
+    ) -> LidarData:
         """Run one scan, updating and returning the cached LiDAR reading."""
         if isinstance(pose, PoseState):
             x, y, theta = pose.x, pose.y, pose.theta
@@ -133,7 +140,7 @@ class LidarModel:
         forward = self.config.lidar_mount_forward_m
         origin_x = x + forward * math.cos(theta)
         origin_y = y + forward * math.sin(theta)
-        ranges = self.arena.raycast(origin_x, origin_y, theta)
+        ranges = self.arena.raycast(origin_x, origin_y, theta, extra_boxes=extra_boxes)
 
         if self.config.lidar_noise_sigma_m > 0.0:
             ranges = ranges + rng.normal(0.0, self.config.lidar_noise_sigma_m, LIDAR_RAYS)

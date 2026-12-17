@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from app.schemas import BatteryData, ImuData, LidarData, WheelsData
 from app.schemas.telemetry import LIDAR_RANGE_MAX_M, LIDAR_RANGE_MIN_M, LIDAR_RAYS
-from app.sim.arena import Arena, CircleShape
+from app.sim.arena import Arena, CircleShape, OrientedBox
 from app.sim.catalogue import resolve_world
 from app.sim.physics import (
     DT,
@@ -71,6 +71,26 @@ def test_lidar_known_distance_ray_order_and_rounding() -> None:
     centred = LidarModel(arena, SensorConfig(lidar_noise_sigma_m=0.0, lidar_mount_forward_m=0.0))
     raw = centred.scan((-5.0, 0.0, math.pi), np.random.default_rng(2))
     assert raw.frontRangeM == pytest.approx(1.85, abs=1e-9)
+
+
+def test_lidar_accepts_temporary_obstacle_boxes() -> None:
+    lidar = LidarModel(Arena(), SensorConfig(lidar_noise_sigma_m=0.0))
+    box = OrientedBox(
+        center_x=2.0,
+        center_y=0.0,
+        width_m=0.4,
+        depth_m=0.4,
+        rotation_rad=0.0,
+    )
+
+    clear = lidar.scan((0.0, 0.0, 0.0), np.random.default_rng(6))
+    blocked = lidar.scan((0.0, 0.0, 0.0), np.random.default_rng(6), extra_boxes=(box,))
+
+    assert clear.frontRangeM == LIDAR_RANGE_MAX_M
+    assert blocked.frontRangeM is not None
+    assert blocked.minRangeM is not None
+    assert blocked.frontRangeM < clear.frontRangeM
+    assert blocked.minRangeM < clear.minRangeM
 
 
 def test_lidar_ray_order_sees_left_ray_only() -> None:
