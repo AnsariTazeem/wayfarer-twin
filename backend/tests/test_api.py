@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
-    application = create_app(Settings(database_path=tmp_path / "api.db", skeleton_duration_s=20.0))
+    application = create_app(Settings(database_path=tmp_path / "api.db"))
     with TestClient(application) as test_client:
         yield test_client
 

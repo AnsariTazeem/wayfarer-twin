@@ -1,4 +1,4 @@
-"""End-to-end ASGI + WebSocket integration tests for the walking skeleton."""
+"""End-to-end ASGI + WebSocket integration tests for live scenario runs."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from app.schemas import (
 )
 from fastapi.testclient import TestClient
 
-FRAME_COUNT = 21  # 1.0 s at 20 Hz -> seq 0..20
+FRAME_COUNT = 1109  # Nominal Patrol completes at t=55.4 s, seq 0..1108
 
 
 def wait_for(predicate, timeout: float = 5.0) -> None:
@@ -32,7 +32,7 @@ def wait_for(predicate, timeout: float = 5.0) -> None:
 
 def test_live_run_streams_frames_persists_and_replays(tmp_path: Path) -> None:
     database_path = tmp_path / "live.db"
-    application = create_app(Settings(database_path=database_path, skeleton_duration_s=1.0))
+    application = create_app(Settings(database_path=database_path))
 
     with TestClient(application) as client:
         with client.websocket_connect("/ws/live") as websocket:
@@ -81,18 +81,18 @@ def test_live_run_streams_frames_persists_and_replays(tmp_path: Path) -> None:
             assert messages[-2]["type"] == "event"
             completed_event = EventMessage.model_validate(messages[-2])
             assert completed_event.event.type.value == "RUN_COMPLETED"
-            assert completed_event.event.data == {"durationS": 1.0, "waypointsReached": 0}
+            assert completed_event.event.data == {"durationS": 55.4, "waypointsReached": 7}
             assert messages[-1]["type"] == "run_finished"
 
             finished = RunFinishedMessage.model_validate(messages[-1])
             assert finished.run.id == run_id
             assert finished.run.status.value == "completed"
-            assert finished.run.durationS == 1.0
+            assert finished.run.durationS == 55.4
             assert finished.run.endedAt is not None
             assert finished.summary.status.value == "completed"
-            assert finished.summary.durationS == 1.0
+            assert finished.summary.durationS == 55.4
             assert finished.summary.eventCounts.model_dump() == {
-                "info": 2,
+                "info": 9,
                 "warning": 0,
                 "critical": 0,
             }
@@ -111,7 +111,7 @@ def test_live_run_streams_frames_persists_and_replays(tmp_path: Path) -> None:
             assert asserted_frames[0].pose.x != asserted_frames[-1].pose.x or (
                 asserted_frames[0].pose.y != asserted_frames[-1].pose.y
             )
-            assert len(events) == 2
+            assert len(events) == 9
 
         # Once finished, the run appears in the archive and replays from SQLite.
         listed = client.get("/api/runs")
@@ -127,8 +127,7 @@ def test_live_run_streams_frames_persists_and_replays(tmp_path: Path) -> None:
         assert detail_body["status"] == "completed"
         assert detail_body["summary"] == finished.summary.model_dump(mode="json")
         assert detail_body["events"] == [
-            started_event.event.model_dump(mode="json"),
-            completed_event.event.model_dump(mode="json"),
+            EventMessage.model_validate(message).event.model_dump(mode="json") for message in events
         ]
         assert detail_body["world"] == expected_run["world"]
 
@@ -152,7 +151,7 @@ def test_live_run_streams_frames_persists_and_replays(tmp_path: Path) -> None:
 
 
 def test_late_join_receives_consistent_hello_snapshot(tmp_path: Path) -> None:
-    application = create_app(Settings(database_path=tmp_path / "late.db", skeleton_duration_s=4.0))
+    application = create_app(Settings(database_path=tmp_path / "late.db"))
 
     with TestClient(application) as client, client.websocket_connect("/ws/live") as early:
         assert early.receive_json()["type"] == "hello"
@@ -196,7 +195,7 @@ def test_late_join_receives_consistent_hello_snapshot(tmp_path: Path) -> None:
 
 
 def test_stop_broadcasts_abort_event_then_run_finished(tmp_path: Path) -> None:
-    application = create_app(Settings(database_path=tmp_path / "stop.db", skeleton_duration_s=5.0))
+    application = create_app(Settings(database_path=tmp_path / "stop.db"))
 
     with TestClient(application) as client, client.websocket_connect("/ws/live") as websocket:
         assert websocket.receive_json()["type"] == "hello"
@@ -249,7 +248,7 @@ def test_stop_broadcasts_abort_event_then_run_finished(tmp_path: Path) -> None:
 
 def test_shutdown_aborts_active_run_and_flushes(tmp_path: Path) -> None:
     database_path = tmp_path / "shutdown.db"
-    application = create_app(Settings(database_path=database_path, skeleton_duration_s=5.0))
+    application = create_app(Settings(database_path=database_path))
 
     with TestClient(application) as client:
         started = client.post("/api/sim/start", json={"scenarioId": "nominal-patrol"})
