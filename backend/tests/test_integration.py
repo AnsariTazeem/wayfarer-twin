@@ -277,7 +277,7 @@ def test_simulation_failure_aborts_only_the_failed_run(
     with TestClient(application) as client, client.websocket_connect("/ws/live") as websocket:
         assert websocket.receive_json()["type"] == "hello"
         with monkeypatch.context() as patch:
-            patch.setattr(SimulationSession, "advance_to_frame", fail_step)
+            patch.setattr(SimulationSession, "step", fail_step)
             first = client.post("/api/sim/start", json={"scenarioId": "nominal-patrol"})
             first.raise_for_status()
             failed_id = first.json()["run"]["id"]

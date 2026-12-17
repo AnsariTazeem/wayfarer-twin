@@ -235,7 +235,7 @@ class SimulationSession:
         """End a live session without emitting another telemetry frame."""
         if self.finished:
             return ()
-        t = self.frames[-1].t if self.frames else 0.0
+        t = tick_time(max(self.tick_index - 1, 0))
         return self.mission.emit(self.mission.abort(t, reason))
 
     def _active_boxes(

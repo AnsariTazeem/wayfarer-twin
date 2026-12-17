@@ -16,6 +16,8 @@ from app.schemas import (
     SimStartResponse,
     SimStatus,
     SimStopResponse,
+    SpeedRequest,
+    SpeedResponse,
     StartRunRequest,
     WorldSnapshot,
 )
@@ -61,6 +63,12 @@ async def sim_start(payload: StartRunRequest, request: Request) -> SimStartRespo
 async def sim_stop(request: Request) -> SimStopResponse:
     run_id = await _engine(request).stop_run()
     return SimStopResponse(ok=True, runId=run_id)
+
+
+@router.post("/sim/speed", response_model=SpeedResponse)
+async def sim_speed(payload: SpeedRequest, request: Request) -> SpeedResponse:
+    speed = await _engine(request).set_speed(payload.speed)
+    return SpeedResponse(speed=speed)
 
 
 @router.get("/sim/status", response_model=SimStatus)
