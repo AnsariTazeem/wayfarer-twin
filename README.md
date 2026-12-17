@@ -65,14 +65,18 @@ and open <http://127.0.0.1:8000/>. The build must exist when the backend starts.
 
 1. Open **Run Archive**. Select a completed or aborted run, or narrow the list by scenario,
    run ID, seed or status.
-2. Choose **Open replay**. Select **Play**, step one recorded frame at a time, or drag
-   **Replay timeline**. Selecting a time in a chart or the replay event feed moves the same
-   playhead. Playback speed is separate from the live simulation rate.
-3. Select **Export JSON** in the archive to keep a copy. **Delete run** only removes
+2. **Open replay** starts playback. Pause to inspect a moment, step through frames or drag
+   the **Replay timeline** slider. Playback speed is separate from the live simulation rate.
+3. Hover over a chart or move through samples with its arrow keys to inspect the same sample
+   across charts without moving the replay. Click a time or press **Enter** to seek.
+4. Select a timeline marker or a named event in the event feed to pause at its timestamp.
+   Overlapping markers open an event list. **Locate** highlights the rover's last recorded pose
+   at or before the event, not the position of an obstacle or the physical source of a fault.
+5. Select **Export JSON** in the archive to keep a copy. **Delete run** only removes
    a recording after a second confirmation.
 
 Keyboard shortcuts in replay: **Space** plays or pauses, **Left/Right** seeks, and **Home/End**
-jumps to the beginning or end. Text fields and native controls keep their own keyboard behavior.
+jumps to the beginning or end. Text fields and focused controls keep their own keyboard behavior.
 
 ## How it works
 
