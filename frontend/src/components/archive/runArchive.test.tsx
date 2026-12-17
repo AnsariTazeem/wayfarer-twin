@@ -44,7 +44,7 @@ it('shows finished runs newest-first while excluding the active ID and running r
   )
 
   const section = screen.getByRole('region', { name: 'Recorded runs' })
-  const buttons = within(section).getAllByRole('button')
+  const buttons = within(section).getAllByRole('button', { pressed: false })
   expect(buttons[0]).toHaveTextContent('Wheel Slip')
   expect(buttons[1]).toHaveTextContent('Nominal Patrol')
   expect(buttons).toHaveLength(2)
@@ -79,6 +79,8 @@ it('keeps selection separate from replay and exports only the exact displayed sa
       {...callbacks}
     />,
   )
+  const catalogue = screen.getByRole('region', { name: 'Recorded runs' })
+  expect(within(catalogue).getByRole('button', { pressed: true })).toHaveTextContent(run.id)
   expect(screen.getByRole('heading', { name: run.scenarioName })).toBeInTheDocument()
   expect(screen.getByText('Max position error')).toBeInTheDocument()
   expect(screen.getByRole('list', { name: 'Recorded events' })).toHaveTextContent(

@@ -22,6 +22,18 @@
   background: var(--accent);
   color: var(--on-accent);
 }
+@media (forced-colors: active) {
+  .mission-switch .button[aria-pressed='true'],
+  .mission-event-row[aria-current='true'] .mission-event-time {
+    text-decoration: underline double;
+    text-underline-offset: 0.2em;
+  }
+
+  .mission-switch .button:focus-visible,
+  .mission-events button.mission-event-row:focus-visible {
+    outline-color: Highlight;
+  }
+}
 .mission-run-status {
   color: var(--text-secondary);
 }
