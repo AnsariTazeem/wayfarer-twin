@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
 import { makeFrame, makeWorld } from '../test/fixtures'
-import { buildRover, STATUS_COLORS, statusIntensity, wheelAngle } from './rover'
+import { scenePalette } from './scenePalette'
+import { buildRover, statusIntensity, wheelAngle } from './rover'
 
 describe('rover assembly and telemetry', () => {
   it('fits the specified chassis and attaches all functional parts and wheel treads', () => {
@@ -48,13 +49,17 @@ describe('rover assembly and telemetry', () => {
     expect(rover.left.rotation.z).toBeCloseTo(-0.25)
     expect(rover.right.rotation.z).toBeCloseTo(-0.275)
     expect(rover.rotor.rotation.y).toBeCloseTo(0.9)
-    expect(rover.led.emissive.getHex()).toBe(STATUS_COLORS.returning)
+    expect(rover.led.emissive.getHex()).toBe(
+      new THREE.Color(scenePalette('dark').colors.returning).getHex(),
+    )
     rover.update(10)
     expect(rover.left.rotation.z).toBeCloseTo(-0.25)
     rover.frame(makeFrame(0, { t: 0, status: 'docked' }), true)
     rover.update(1)
     expect(rover.left.rotation.z).toBe(0)
-    expect(rover.led.emissive.getHex()).toBe(STATUS_COLORS.docked)
+    expect(rover.led.emissive.getHex()).toBe(
+      new THREE.Color(scenePalette('dark').colors.good).getHex(),
+    )
     expect(statusIntensity('blocked', 0)).not.toBe(statusIntensity('blocked', 0.25))
     rover.dispose()
   })

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 
 import { HISTORY_CAPACITY } from '../lib/frameJournal'
 import type { Pose, TelemetryFrame } from '../types/generated'
+import { scenePalette, type ScenePalette } from './scenePalette'
 import { disposeTree } from './arenaMesh'
 
 export const TRAIL_LIMIT = HISTORY_CAPACITY
@@ -41,7 +42,7 @@ export class TrailRibbon {
   count = 0
   constructor(
     private readonly width: number,
-    tint: number,
+    tint: THREE.ColorRepresentation,
     pattern: Pattern,
     private readonly limit = TRAIL_LIMIT,
     private readonly elevation = 0.026,
@@ -84,6 +85,9 @@ export class TrailRibbon {
       }),
     )
     this.mesh.frustumCulled = false
+  }
+  setTint(tint: THREE.ColorRepresentation) {
+    this.mesh.material.uniforms.tint.value.set(tint)
   }
   append(p: Pose, breakBefore = false) {
     const i = this.count
@@ -157,16 +161,24 @@ function dirty(attribute: THREE.BufferAttribute, start: number, count: number) {
 
 export class TrailSet {
   readonly group = new THREE.Group()
-  readonly observed = new TrailRibbon(0.075, 0x34d399, 'solid', TRAIL_LIMIT, 0.024)
-  readonly expected = new TrailRibbon(0.06, 0x8f94ff, 'dashed', TRAIL_LIMIT, 0.026)
-  readonly odometry = new TrailRibbon(0.04, 0xf3b54b, 'dotted', TRAIL_LIMIT, 0.028)
+  readonly observed: TrailRibbon
+  readonly expected: TrailRibbon
+  readonly odometry: TrailRibbon
   private run: string | null = null
   private lastSeq: number | null = null
   private history: readonly TelemetryFrame[] | null = null
   private processed = 0
-  constructor() {
+  constructor(palette = scenePalette('dark')) {
+    this.observed = new TrailRibbon(0.075, palette.colors.observed, 'solid', TRAIL_LIMIT, 0.024)
+    this.expected = new TrailRibbon(0.06, palette.colors.reference, 'dashed', TRAIL_LIMIT, 0.026)
+    this.odometry = new TrailRibbon(0.04, palette.colors.odometry, 'dotted', TRAIL_LIMIT, 0.028)
     this.group.name = 'Motion trails'
     this.group.add(this.observed.mesh, this.expected.mesh, this.odometry.mesh)
+  }
+  setPalette({ colors }: ScenePalette) {
+    this.observed.setTint(colors.observed)
+    this.expected.setTint(colors.reference)
+    this.odometry.setTint(colors.odometry)
   }
   clear() {
     this.observed.reset()

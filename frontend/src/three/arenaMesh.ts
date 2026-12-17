@@ -2,6 +2,7 @@ import * as THREE from 'three'
 
 import { toThreeXZ } from '../lib/pose'
 import type { BoxObstacle, CylinderObstacle, WorldSnapshot } from '../types/generated'
+import { scenePalette, type SceneColors, type ScenePalette } from './scenePalette'
 import { crateTexture, floorTexture, waypointTexture } from './arenaTextures'
 
 const TAU = 2 * Math.PI
@@ -45,17 +46,24 @@ function box(
   m.position.set(x, y, z)
   return m
 }
-function flatRing(x: number, z: number, inner: number, outer: number, color: number, y = 0.018) {
+function flatRing(
+  x: number,
+  z: number,
+  inner: number,
+  outer: number,
+  color: THREE.ColorRepresentation,
+  y = 0.018,
+) {
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(inner, outer, 48),
-    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false }),
   )
   ring.position.set(x, y, z)
   ring.rotation.x = -Math.PI / 2
   return ring
 }
 
-function outline(halfW: number, halfD: number, color: number, y: number) {
+function outline(halfW: number, halfD: number, color: THREE.ColorRepresentation, y: number) {
   return new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(-halfW, y, -halfD),
@@ -63,7 +71,7 @@ function outline(halfW: number, halfD: number, color: number, y: number) {
       new THREE.Vector3(halfW, y, halfD),
       new THREE.Vector3(-halfW, y, halfD),
     ]),
-    new THREE.LineBasicMaterial({ color }),
+    new THREE.LineBasicMaterial({ color, toneMapped: false }),
   )
 }
 
@@ -129,35 +137,50 @@ function addObstacle(o: BoxObstacle | CylinderObstacle, mats: ObstacleMaterials)
   return group
 }
 
-export function buildArena(world: WorldSnapshot, anisotropy = 1) {
+export function buildArena(world: WorldSnapshot, anisotropy = 1, initial = scenePalette('dark')) {
   const group = new THREE.Group(),
     labels = new THREE.Group(),
     route = new THREE.Group(),
     dynamic = new Map<string, THREE.Group>()
   const { arena, dock } = world
+  const painters: ((palette: ScenePalette) => void)[] = []
+  const bind = (color: THREE.Color, role: keyof SceneColors) => {
+    color.set(initial.colors[role])
+    painters.push(({ colors }) => {
+      color.set(colors[role])
+    })
+  }
   group.name = 'Arena'
   labels.name = 'Waypoint labels'
   route.name = 'Planned route'
-  const floorMap = floorTexture(arena.widthM, arena.depthM, anisotropy)
+  const floorMap = floorTexture(arena.widthM, arena.depthM, anisotropy, initial)
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(arena.widthM, arena.depthM),
     new THREE.MeshStandardMaterial({
-      color: floorMap ? 0xffffff : 0x253748,
+      color: floorMap ? 0xffffff : initial.colors.floor,
       map: floorMap,
       roughness: 0.84,
       metalness: 0.1,
     }),
   )
+  if (floorMap) {
+    painters.push((palette) => {
+      floorTexture(arena.widthM, arena.depthM, anisotropy, palette, floorMap)
+    })
+  } else bind(floor.material.color, 'floor')
+  floor.name = 'Arena floor'
   floor.rotation.x = -Math.PI / 2
   floor.receiveShadow = true
   group.add(floor)
-  group.add(outline(arena.innerWidthM / 2, arena.innerDepthM / 2, 0x80a7af, 0.012))
-  const wall = new THREE.MeshStandardMaterial({ color: 0x30404a, roughness: 0.72, metalness: 0.22 })
+  const boundary = outline(arena.innerWidthM / 2, arena.innerDepthM / 2, initial.colors.edge, 0.012)
+  bind(boundary.material.color, 'edge')
+  group.add(boundary)
+  const wall = new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0.22 })
   const trim = new THREE.MeshStandardMaterial({
-    color: 0x64828c,
-    emissive: 0x354e58,
-    emissiveIntensity: 0.45,
+    roughness: 0.62,
   })
+  bind(wall.color, 'wall')
+  bind(trim.color, 'trim')
   const { wallHeightM: h, wallThicknessM: t, widthM: w, depthM: d } = arena
   for (const [ww, dd, x, z] of [
     [w, t, 0, -(d - t) / 2],
@@ -212,17 +235,36 @@ export function buildArena(world: WorldSnapshot, anisotropy = 1) {
   dockGroup.name = 'Dock'
   const pad = new THREE.Mesh(
     new THREE.CylinderGeometry(dock.radiusM, dock.radiusM, 0.035, 48),
-    new THREE.MeshStandardMaterial({ color: 0x294b54, metalness: 0.5, roughness: 0.4 }),
+    new THREE.MeshStandardMaterial({ metalness: 0.5, roughness: 0.4 }),
   )
   pad.position.y = 0.018
-  dockGroup.add(pad, flatRing(0, 0, dock.radiusM * 0.81, dock.radiusM * 0.95, 0x69dfdf, 0.038))
+  bind(pad.material.color, 'dock')
+  const rim = flatRing(
+    0,
+    0,
+    dock.radiusM * 0.81,
+    dock.radiusM * 0.95,
+    initial.colors.dockRing,
+    0.038,
+  )
+  bind(rim.material.color, 'dockRing')
+  dockGroup.add(pad, rim)
   group.add(dockGroup)
   for (const waypoint of world.waypoints.filter((p) => p.kind === 'waypoint')) {
     const { x, z } = toThreeXZ(waypoint.x, waypoint.y)
-    group.add(flatRing(x, z, 0.075, 0.11, 0x9cb1bb))
+    const ring = flatRing(x, z, 0.075, 0.11, initial.colors.marker)
+    bind(ring.material.color, 'marker')
+    group.add(ring)
+    const text = String(waypoint.index)
+    const map = waypointTexture(text, initial)
+    if (map)
+      painters.push((palette) => {
+        waypointTexture(text, palette, map)
+      })
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
-        map: waypointTexture(String(waypoint.index)),
+        map,
+        toneMapped: false,
         transparent: true,
         depthWrite: false,
       }),
@@ -240,8 +282,9 @@ export function buildArena(world: WorldSnapshot, anisotropy = 1) {
   if (routePoints.length > 1) {
     const line = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(routePoints),
-      new THREE.LineDashedMaterial({ color: 0x8aa4af, dashSize: 0.14, gapSize: 0.11 }),
+      new THREE.LineDashedMaterial({ toneMapped: false, dashSize: 0.14, gapSize: 0.11 }),
     )
+    bind(line.material.color, 'route')
     line.computeLineDistances()
     route.add(line)
   }
@@ -252,26 +295,29 @@ export function buildArena(world: WorldSnapshot, anisotropy = 1) {
     const pw = patch.xMax - patch.xMin,
       pd = patch.yMax - patch.yMin
     const material = new THREE.ShaderMaterial({
-      uniforms: { uTime: clock },
+      uniforms: { uTime: clock, tint: { value: new THREE.Color(initial.colors.wet) } },
       transparent: true,
       depthWrite: false,
       vertexShader:
         'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader: `
         uniform float uTime;
+        uniform vec3 tint;
         varying vec2 vUv;
         void main() {
           float wave = sin(38.0 * length(vUv - vec2(0.32, 0.62)) - uTime * 1.8);
-          gl_FragColor = vec4(0.10, 0.55, 0.57, 0.20 + 0.09 * wave);
+          gl_FragColor = vec4(tint, 0.24 + 0.08 * wave);
           #include <colorspace_fragment>
         }
       `,
     })
+    bind(material.uniforms.tint.value, 'wet')
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), material)
     mesh.rotation.x = -TAU / 4
     mesh.position.set((patch.xMin + patch.xMax) / 2, 0.019, -(patch.yMin + patch.yMax) / 2)
     mesh.name = 'Wet floor'
-    const border = outline(pw / 2, pd / 2, 0xe3ab54, 0.021)
+    const border = outline(pw / 2, pd / 2, initial.colors.warning, 0.021)
+    bind(border.material.color, 'warning')
     border.position.set(mesh.position.x, 0, mesh.position.z)
     group.add(mesh, border)
   }
@@ -281,6 +327,9 @@ export function buildArena(world: WorldSnapshot, anisotropy = 1) {
     labels,
     route,
     dynamic,
+    setPalette(palette: ScenePalette) {
+      for (const paint of painters) paint(palette)
+    },
     setLayer(layer: 'labels' | 'route', visible: boolean) {
       ;(layer === 'labels' ? labels : route).visible = visible
     },
@@ -304,6 +353,7 @@ export function buildArena(world: WorldSnapshot, anisotropy = 1) {
       }
     },
     dispose() {
+      painters.length = 0
       disposeTree(group)
     },
   }
