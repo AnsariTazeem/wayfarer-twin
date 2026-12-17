@@ -44,11 +44,13 @@ it('draws a full calibrated scan, clears visible returns on invalid input, and r
   const scan = {
     ...makeFrame(10).sensors.lidar,
     frontRangeM: 1.4,
+    minRangeM: 1.2,
     rangesM: Array.from({ length: 240 }, (_, index) => (index % 3 === 0 ? 2.4 : 6.5)),
   }
   const view = render(<LidarPolar scan={scan} lidarSpec={lidarSpec} />)
   expect(screen.getByRole('img', { name: /240 rays.*6.5 metre/ })).toBeInTheDocument()
   expect(screen.getByText('1.40 m')).toBeInTheDocument()
+  expect(screen.getByText('1.20 m')).toBeInTheDocument()
   expect(paint.fill).toHaveBeenCalled()
   const drawsBeforeDrop = paint.fill.mock.calls.length
   const clearsBeforeDrop = paint.clearRect.mock.calls.length
@@ -62,6 +64,7 @@ it('draws a full calibrated scan, clears visible returns on invalid input, and r
 
   expect(screen.getByRole('img', { name: /NO SCAN/ })).toBeInTheDocument()
   expect(screen.queryByText('1.40 m')).not.toBeInTheDocument()
+  expect(screen.queryByText('1.20 m')).not.toBeInTheDocument()
   expect(within(screen.getByText('Scan drops').parentElement!).getByText('2')).toBeInTheDocument()
   expect(paint.clearRect.mock.calls.length).toBeGreaterThan(clearsBeforeDrop)
   expect(paint.fill.mock.calls).toHaveLength(drawsBeforeDrop)

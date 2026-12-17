@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { LidarData, LidarSpec } from '../../types/generated'
 import { formatMeasurement, polarPoint } from './sensorMath'
@@ -143,7 +143,7 @@ export function LidarPolar({ scan, lidarSpec }: LidarPolarProps) {
     return () => observer.disconnect()
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (canvas) drawPlot(canvas, size.width, size.height, canPlot(scan, lidarSpec))
   }, [scan, lidarSpec, size])
@@ -186,6 +186,10 @@ export function LidarPolar({ scan, lidarSpec }: LidarPolarProps) {
         <div>
           <dt>Front clearance</dt>
           <dd>{formatMeasurement(displayed?.scan.frontRangeM, 2, 'm')}</dd>
+        </div>
+        <div>
+          <dt>Nearest return</dt>
+          <dd>{formatMeasurement(displayed?.scan.minRangeM, 2, 'm')}</dd>
         </div>
         <div>
           <dt>Scan drops</dt>

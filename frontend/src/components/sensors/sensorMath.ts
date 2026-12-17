@@ -37,5 +37,7 @@ export function polarPoint(
 }
 
 export function formatMeasurement(value: number | null | undefined, digits: number, unit: string) {
-  return value != null && Number.isFinite(value) ? `${value.toFixed(digits)} ${unit}` : '—'
+  if (value == null || !Number.isFinite(value)) return '\u2014'
+  const reading = Math.abs(value) < 0.5 * 10 ** -digits ? 0 : value
+  return reading.toFixed(digits) + ' ' + unit
 }

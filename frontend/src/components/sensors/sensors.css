@@ -1,7 +1,13 @@
 .sensor-widget {
-  --sensor-observed: var(--series-observed, var(--signal-good, currentColor));
-  --sensor-expected: var(--series-expected, var(--accent, currentColor));
-  --sensor-odometry: var(--series-odometry, var(--signal-warn, currentColor));
+  --sensor-observed: var(
+    --track-observed,
+    var(--series-observed, var(--signal-good, currentColor))
+  );
+  --sensor-expected: var(--track-expected, var(--series-expected, var(--accent, currentColor)));
+  --sensor-odometry: var(
+    --track-odometry,
+    var(--series-odometry, var(--signal-warn, currentColor))
+  );
   display: grid;
   gap: var(--space-3, 12px);
   margin: 0;
@@ -60,7 +66,7 @@
 .lidar-polar__plot {
   position: relative;
   justify-self: center;
-  inline-size: min(100%, 17rem);
+  inline-size: min(100%, 12rem);
   aspect-ratio: 1;
 }
 
@@ -91,7 +97,7 @@
 }
 
 .lidar-polar__readings {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .lidar-polar__readings > div,

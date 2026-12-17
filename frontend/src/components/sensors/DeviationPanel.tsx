@@ -9,7 +9,7 @@ interface DeviationPanelProps {
 
 // Nominal scenario bounds, not operating limits.
 const METRICS = [
-  { key: 'positionM', label: 'Position error', unit: 'm', precision: 2, nominalMax: 0.1, scale: 1 },
+  { key: 'positionM', label: 'Position error', unit: 'm', precision: 3, nominalMax: 0.1, scale: 1 },
   {
     key: 'headingRad',
     label: 'Heading error',
@@ -22,7 +22,7 @@ const METRICS = [
     key: 'odomDriftM',
     label: 'Odometry drift',
     unit: 'm',
-    precision: 2,
+    precision: 3,
     nominalMax: 0.12,
     scale: 1,
   },

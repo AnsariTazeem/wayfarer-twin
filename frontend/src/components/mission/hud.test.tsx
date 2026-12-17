@@ -21,10 +21,15 @@ it('formats real units including precision, docking label, and invalid ranges', 
   expect(motion).toHaveTextContent('Finish dock')
   const battery = screen.getByRole('region', { name: 'Battery and thermal' })
   expect(battery).toHaveTextContent('87.3 %')
-  const lidar = screen.getByRole('region', { name: 'LiDAR summary' })
-  expect(lidar).toHaveTextContent('No valid scan')
+  expect(
+    screen.getByRole('img', { name: 'Heading compass, north is zero degrees' }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('table', { name: 'Pose comparison' })).toHaveTextContent('Odometry')
+  const plot = screen.getByRole('img', { name: 'LiDAR polar scan: NO SCAN' })
+  const lidar = plot.closest('figure')!
   expect(lidar).not.toHaveTextContent('0.30')
-  expect(lidar).toHaveTextContent('Dropped scans7')
+  expect(lidar).not.toHaveTextContent('0.10')
+  expect(lidar).toHaveTextContent('Scan drops7')
   view.rerender(<TelemetryHud frame={null} world={world} />)
   expect(screen.getByText('No telemetry for this view yet.')).toBeInTheDocument()
 })

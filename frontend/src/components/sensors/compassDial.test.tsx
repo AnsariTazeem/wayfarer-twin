@@ -59,9 +59,9 @@ it('uses one supplied frame for all poses and labels elevated deviation without 
   for (const value of ['1.25 m', '1.10 m', '1.52 m', '90°', '0°', '180°']) {
     expect(within(table).getByText(value)).toBeInTheDocument()
   }
-  expect(screen.getByText('0.15 m')).toBeInTheDocument()
+  expect(screen.getByText('0.150 m')).toBeInTheDocument()
   expect(screen.getByText('1.0 °')).toBeInTheDocument()
-  expect(screen.getByText('0.27 m')).toBeInTheDocument()
+  expect(screen.getByText('0.270 m')).toBeInTheDocument()
   expect(screen.getAllByText('Above nominal')).toHaveLength(2)
   expect(screen.getByText('Nominal band')).toBeInTheDocument()
 })

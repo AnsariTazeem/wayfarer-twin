@@ -152,7 +152,7 @@
 .mission-advanced input {
   max-width: 17em;
 }
-.mission-card dl {
+.mission-card > dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3, 12px);
@@ -221,7 +221,11 @@ button.mission-event-row:focus-visible,
 }
 @media (max-width: 389px) {
   .mission-control-grid,
-  .mission-card dl {
+  .mission-card > dl {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.mission-card > .compass-dial {
+  margin-block-start: var(--space-3, 12px);
 }

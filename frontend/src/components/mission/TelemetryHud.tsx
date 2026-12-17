@@ -1,5 +1,6 @@
 import type { TelemetryFrame, WorldSnapshot } from '../../types/generated'
-import { degrees, formatMetric, headingDegrees } from './missionModel'
+import { CompassDial, DeviationPanel, LidarPolar } from '../sensors'
+import { formatMetric, headingDegrees } from './missionModel'
 import './mission.css'
 
 interface MetricProps {
@@ -30,7 +31,8 @@ export function TelemetryHud({
   world: WorldSnapshot | null
 }) {
   if (!frame) return <p className="mission-note">No telemetry for this view yet.</p>
-  const { pose, velocity, commanded, error, sensors, targetWaypoint, status } = frame
+  const { pose, expectedPose, odomPose, velocity, commanded, sensors, targetWaypoint, status } =
+    frame
   const { battery, lidar } = sensors
   const target = world?.waypoints.find(({ index }) => index === targetWaypoint)
   const statusText = status.charAt(0).toUpperCase() + status.slice(1)
@@ -59,15 +61,9 @@ export function TelemetryHud({
           <Metric label="Turn rate" value={velocity.omega} unit="rad/s" />
           <Metric label="Commanded turn" value={commanded.omega} unit="rad/s" />
         </dl>
+        <CompassDial pose={pose} expectedPose={expectedPose} odomPose={odomPose} target={target} />
       </section>
-      <section className="mission-card" aria-label="Tracking error">
-        <h3>Tracking error</h3>
-        <dl>
-          <Metric label="Position error" value={error.positionM} unit="m" precision={3} />
-          <Metric label="Heading error" value={degrees(error.headingRad)} unit="°" precision={1} />
-          <Metric label="Odometry drift" value={error.odomDriftM} unit="m" precision={3} />
-        </dl>
-      </section>
+      <DeviationPanel frame={frame} />
       <section className="mission-card" aria-label="Battery and thermal">
         <h3>Battery and thermal</h3>
         <dl>
@@ -78,19 +74,7 @@ export function TelemetryHud({
           <Metric label="Temperature" value={battery.temperatureC} unit="°C" precision={1} />
         </dl>
       </section>
-      <section className="mission-card" aria-label="LiDAR summary">
-        <header>
-          <h3>LiDAR</h3>
-          <span className="mission-tag" data-tone={lidar.valid ? 'good' : 'warn'}>
-            {lidar.valid ? 'Valid scan' : 'No valid scan'}
-          </span>
-        </header>
-        <dl>
-          <Metric label="Minimum range" value={lidar.valid ? lidar.minRangeM : null} unit="m" />
-          <Metric label="Front range" value={lidar.valid ? lidar.frontRangeM : null} unit="m" />
-          <Metric label="Dropped scans" value={lidar.drops} precision={0} />
-        </dl>
-      </section>
+      <LidarPolar scan={lidar} lidarSpec={world?.lidarSpec ?? null} />
     </div>
   )
 }
