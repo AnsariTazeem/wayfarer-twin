@@ -1,0 +1,285 @@
+/* One instrument desk: the scene sets the scale; the rails describe it. */
+.studio-shell {
+  --studio-gutter: clamp(1rem, 1.75vw, 2rem);
+  --studio-rule: 1px solid var(--line-subtle);
+  background: var(--surface-base);
+}
+
+.studio-header.top-bar {
+  padding-inline: var(--studio-gutter);
+  background: var(--surface-panel);
+}
+
+.studio-header .navigation {
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--studio-rule);
+  border-radius: 0;
+}
+
+.studio-layout {
+  --studio-scene-height: clamp(17rem, 42svh, 27rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'stage' 'mission' 'signals' 'archive';
+  width: min(100%, 140rem);
+  margin-inline: auto;
+  border-block-end: var(--studio-rule);
+  background: var(--surface-panel);
+}
+
+.studio-stage,
+.studio-mission,
+.studio-signals,
+.studio-archive,
+.studio-viewport,
+.studio-section {
+  min-inline-size: 0;
+}
+
+.studio-stage {
+  grid-area: stage;
+  align-self: start;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-panel);
+  box-shadow: none;
+}
+
+.studio-stage > .studio-stage-heading {
+  align-items: center;
+  padding: clamp(0.875rem, 2vw, 1.5rem) var(--studio-gutter);
+  background: var(--surface-panel);
+}
+
+.studio-stage-heading .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+}
+
+.studio-stage-heading .eyebrow::before {
+  content: '';
+  inline-size: 1rem;
+  border-block-start: 2px solid var(--accent);
+}
+
+.studio-stage-heading h2 {
+  font: 620 clamp(1.45rem, 2.4vw, 2.5rem) / 1.05 var(--font-ui);
+  letter-spacing: -0.045em;
+}
+
+.studio-setup-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 44px;
+  padding-inline: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--type-small);
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.studio-setup-link:hover {
+  color: var(--text-main);
+}
+
+.studio-stage-context.run-context {
+  column-gap: clamp(0.75rem, 1.5vw, 1.75rem);
+  padding-inline: var(--studio-gutter);
+  border-block-end: 0;
+  background: var(--surface-panel);
+}
+
+.studio-mission,
+.studio-signals {
+  align-content: start;
+  border-block-start: var(--studio-rule);
+  background: var(--surface-quiet);
+}
+
+.studio-mission {
+  grid-area: mission;
+}
+
+.studio-signals {
+  grid-area: signals;
+}
+
+.studio-section {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.studio-section + .studio-section {
+  border-block-start: var(--studio-rule);
+}
+
+.studio-section > .panel-heading {
+  padding: var(--studio-gutter) var(--studio-gutter) var(--space-3);
+}
+
+.studio-section > .panel-heading .eyebrow,
+.studio-stage-context dt {
+  font-family: var(--font-data);
+  font-weight: 500;
+}
+
+.studio-section > .panel-heading h2 {
+  font-size: clamp(1.05rem, 1.2vw, 1.3rem);
+  font-weight: 630;
+}
+
+.studio-section > .panel-body {
+  padding: 0 var(--studio-gutter) var(--studio-gutter);
+}
+
+.studio-chart-section > .mission-charts {
+  margin: 0 var(--studio-gutter) var(--studio-gutter);
+}
+
+.studio-mission .track-legend {
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.studio-archive {
+  grid-area: archive;
+  border-block-start: var(--studio-rule);
+}
+
+.studio-archive .run-archive {
+  border: 0;
+  border-radius: 0;
+}
+
+.studio-archive .run-archive__header {
+  padding-inline: var(--studio-gutter);
+}
+
+.studio-layout :is(.studio-stage, .studio-mission, .studio-signals, .studio-archive):focus-visible {
+  outline-offset: -3px;
+}
+
+@media (min-width: 48rem) {
+  .studio-layout {
+    --studio-scene-height: clamp(22rem, calc(100svh - 16rem), 50rem);
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 28vw, 20rem);
+    grid-template-areas:
+      'stage signals'
+      'mission mission'
+      'archive archive';
+  }
+
+  .studio-signals {
+    /* Let the stage define the row height. Optional detail scrolls inside its rail. */
+    contain: size;
+    overflow-y: auto;
+    overflow-wrap: break-word;
+    border-block-start: 0;
+    border-inline-start: var(--studio-rule);
+  }
+}
+
+@media (min-width: 48rem) and (max-width: 67.999rem) {
+  .studio-mission {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .studio-mission > .studio-setup {
+    grid-column: 1;
+    grid-row: span 2;
+  }
+
+  .studio-mission > :not(.studio-setup) {
+    grid-column: 2;
+    border-inline-start: var(--studio-rule);
+  }
+
+  .studio-mission > .studio-setup + .studio-section {
+    border-block-start: 0;
+  }
+}
+
+@media (min-width: 68rem) {
+  .studio-layout {
+    grid-template-columns: clamp(14.25rem, 18vw, 19rem) minmax(0, 1fr) clamp(16rem, 22vw, 22rem);
+    grid-template-areas:
+      'mission stage signals'
+      'archive archive archive';
+  }
+
+  .studio-mission {
+    contain: size;
+    overflow-y: auto;
+    overflow-wrap: break-word;
+    border-block-start: 0;
+    border-inline-end: var(--studio-rule);
+  }
+
+  .studio-setup-link {
+    display: none;
+  }
+
+  .studio-mission .track-legend {
+    display: grid;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  .studio-header.top-bar {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas:
+      'brand link'
+      'navigation actions';
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .studio-header .navigation {
+    gap: 0;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .studio-header .navigation a {
+    flex: none;
+    padding-inline: var(--space-1);
+  }
+
+  .studio-header .top-actions {
+    justify-content: end;
+    width: auto;
+  }
+
+  .studio-header .workspace-appearance > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 23.5rem) {
+  .studio-header .navigation a svg {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .studio-layout :is(.studio-mission, .studio-signals):focus-visible {
+    outline-color: Highlight;
+  }
+}
