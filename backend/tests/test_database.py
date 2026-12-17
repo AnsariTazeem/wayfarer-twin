@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from statistics import median
@@ -263,8 +264,13 @@ async def test_batch_failure_rolls_back_then_allows_exact_retry(database: Databa
     assert await database.get_frames(meta.id) == []
     await conn.execute("DROP TRIGGER reject_events")
 
-    for _ in range(2):
-        assert await database.flush_batch(meta.id, [frame], [event]) == 1
+    assert await database.flush_batch(meta.id, [frame], [event]) == 1
+    await conn.execute(
+        "UPDATE frames SET payload = ? WHERE run_id = ? AND seq = 0",
+        (json.dumps(frame.model_dump(mode="json"), indent=2), meta.id),
+    )
+    await conn.commit()
+    assert await database.flush_batch(meta.id, [frame], [event]) == 1
     altered = frame.model_copy(update={"targetWaypoint": 2})
     with pytest.raises(aiosqlite.IntegrityError, match="Conflicting frame"):
         await database.flush_batch(meta.id, [altered, make_frame(meta.id, 1)], [])
