@@ -1,0 +1,1899 @@
+{
+  "$defs": {
+    "Arena": {
+      "additionalProperties": false,
+      "properties": {
+        "depthM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "innerDepthM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "innerWidthM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "wallHeightM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "wallThicknessM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "widthM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "widthM",
+        "depthM",
+        "innerWidthM",
+        "innerDepthM",
+        "wallThicknessM",
+        "wallHeightM"
+      ],
+      "type": "object"
+    },
+    "BatteryData": {
+      "additionalProperties": false,
+      "properties": {
+        "currentA": {
+          "maximum": 60,
+          "minimum": 0,
+          "type": "number"
+        },
+        "powerW": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "socPct": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        },
+        "temperatureC": {
+          "maximum": 200,
+          "minimum": -40,
+          "type": "number"
+        },
+        "voltageV": {
+          "maximum": 30,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "socPct",
+        "voltageV",
+        "currentA",
+        "powerW",
+        "temperatureC"
+      ],
+      "type": "object"
+    },
+    "BoxObstacle": {
+      "additionalProperties": false,
+      "properties": {
+        "depthM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "heightM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "kind": {
+          "const": "box",
+          "type": "string"
+        },
+        "mobile": {
+          "type": "boolean"
+        },
+        "rotationDeg": {
+          "type": "number"
+        },
+        "widthM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y",
+        "heightM",
+        "mobile",
+        "kind",
+        "widthM",
+        "depthM",
+        "rotationDeg"
+      ],
+      "type": "object"
+    },
+    "Chassis": {
+      "additionalProperties": false,
+      "properties": {
+        "heightM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "lengthM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "widthM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "lengthM",
+        "widthM",
+        "heightM"
+      ],
+      "type": "object"
+    },
+    "CylinderObstacle": {
+      "additionalProperties": false,
+      "properties": {
+        "heightM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "kind": {
+          "const": "cylinder",
+          "type": "string"
+        },
+        "mobile": {
+          "type": "boolean"
+        },
+        "radiusM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y",
+        "heightM",
+        "mobile",
+        "kind",
+        "radiusM"
+      ],
+      "type": "object"
+    },
+    "Dock": {
+      "additionalProperties": false,
+      "properties": {
+        "radiusM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "theta": {
+          "maximum": 3.1416,
+          "minimum": -3.1416,
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "theta",
+        "radiusM"
+      ],
+      "type": "object"
+    },
+    "ErrorCode": {
+      "enum": [
+        "scenario_not_found",
+        "invalid_request",
+        "run_not_found",
+        "run_active",
+        "no_active_run",
+        "internal_error"
+      ],
+      "type": "string"
+    },
+    "ErrorDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ErrorEnvelope": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/ErrorDetail"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "type": "object"
+    },
+    "ErrorMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "headingRad": {
+          "maximum": 3.1416,
+          "minimum": 0,
+          "type": "number"
+        },
+        "odomDriftM": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "positionM": {
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "positionM",
+        "headingRad",
+        "odomDriftM"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        "eventSeq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "message": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "runId": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/EventSeverity"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "type": {
+          "$ref": "#/$defs/EventType"
+        }
+      },
+      "required": [
+        "eventSeq",
+        "runId",
+        "type",
+        "severity",
+        "t",
+        "message",
+        "data"
+      ],
+      "type": "object"
+    },
+    "EventCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "critical": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "info": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warning": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "info",
+        "warning",
+        "critical"
+      ],
+      "type": "object"
+    },
+    "EventMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "runId": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "type": {
+          "const": "event",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "runId",
+        "event"
+      ],
+      "type": "object"
+    },
+    "EventSeverity": {
+      "enum": [
+        "info",
+        "warning",
+        "critical"
+      ],
+      "type": "string"
+    },
+    "EventType": {
+      "enum": [
+        "RUN_STARTED",
+        "WAYPOINT_REACHED",
+        "WHEEL_SLIP",
+        "TRACTION_RESTORED",
+        "OBSTACLE_APPEARED",
+        "OBSTACLE_DETECTED",
+        "PATH_CLEAR",
+        "LIDAR_DROPPED",
+        "IMU_BIAS_HIGH",
+        "TEMP_WARN",
+        "MOTOR_DERATE",
+        "LOW_BATTERY",
+        "RETURNING_TO_DOCK",
+        "RUN_COMPLETED",
+        "RUN_ABORTED"
+      ],
+      "type": "string"
+    },
+    "ExportBundle": {
+      "additionalProperties": false,
+      "properties": {
+        "exportedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "formatVersion": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "frames": {
+          "items": {
+            "$ref": "#/$defs/TelemetryFrame"
+          },
+          "type": "array"
+        },
+        "run": {
+          "$ref": "#/$defs/RunDetail"
+        }
+      },
+      "required": [
+        "formatVersion",
+        "exportedAt",
+        "run",
+        "frames"
+      ],
+      "type": "object"
+    },
+    "FrameMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "$ref": "#/$defs/TelemetryFrame"
+        },
+        "runId": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "type": {
+          "const": "frame",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "runId",
+        "frame"
+      ],
+      "type": "object"
+    },
+    "FrameStatus": {
+      "enum": [
+        "moving",
+        "turning",
+        "blocked",
+        "returning",
+        "docking",
+        "docked",
+        "aborted"
+      ],
+      "type": "string"
+    },
+    "FramesResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "frames": {
+          "items": {
+            "$ref": "#/$defs/TelemetryFrame"
+          },
+          "type": "array"
+        },
+        "runId": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{6}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "runId",
+        "frames"
+      ],
+      "type": "object"
+    },
+    "HealthResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "engineRunning": {
+          "type": "boolean"
+        },
+        "runId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "const": "ok",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "engineRunning",
+        "runId"
+      ],
+      "type": "object"
+    },
+    "HelloMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "activeRun": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunMeta"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/Event"
+          },
+          "type": "array"
+        },
+        "simSpeed": {
+          "maximum": 4.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "simStatus": {
+          "$ref": "#/$defs/SimStatus"
+        },
+        "snapshotFrame": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TelemetryFrame"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "const": "hello",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "activeRun",
+        "snapshotFrame",
+        "events",
+        "simSpeed",
+        "simStatus"
+      ],
+      "type": "object"
+    },
+    "ImuData": {
+      "additionalProperties": false,
+      "properties": {
+        "ax": {
+          "maximum": 30,
+          "minimum": -30,
+          "type": "number"
+        },
+        "ay": {
+          "maximum": 30,
+          "minimum": -30,
+          "type": "number"
+        },
+        "bias": {
+          "maximum": 5,
+          "minimum": 0,
+          "type": "number"
+        },
+        "yawRate": {
+          "maximum": 10,
+          "minimum": -10,
+          "type": "number"
+        }
+      },
+      "required": [
+        "yawRate",
+        "ax",
+        "ay",
+        "bias"
+      ],
+      "type": "object"
+    },
+    "LidarData": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "valid": {
+                "const": true
+              }
+            },
+            "required": [
+              "valid"
+            ]
+          },
+          "then": {
+            "properties": {
+              "frontRangeM": {
+                "type": "number"
+              },
+              "minRangeM": {
+                "type": "number"
+              },
+              "rangesM": {
+                "maxItems": 240,
+                "minItems": 240
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "valid": {
+                "const": false
+              }
+            },
+            "required": [
+              "valid"
+            ]
+          },
+          "then": {
+            "properties": {
+              "drops": {
+                "minimum": 1
+              },
+              "frontRangeM": {
+                "type": "null"
+              },
+              "minRangeM": {
+                "type": "null"
+              },
+              "rangesM": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "drops": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "frontRangeM": {
+          "anyOf": [
+            {
+              "maximum": 6.5,
+              "minimum": 0.02,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minRangeM": {
+          "anyOf": [
+            {
+              "maximum": 6.5,
+              "minimum": 0.02,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rangesM": {
+          "items": {
+            "maximum": 6.5,
+            "minimum": 0.02,
+            "type": "number"
+          },
+          "maxItems": 240,
+          "type": "array"
+        },
+        "valid": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "valid",
+        "rangesM",
+        "minRangeM",
+        "frontRangeM",
+        "drops"
+      ],
+      "type": "object"
+    },
+    "LidarMount": {
+      "additionalProperties": false,
+      "properties": {
+        "forwardM": {
+          "type": "number"
+        },
+        "heightM": {
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "forwardM",
+        "heightM"
+      ],
+      "type": "object"
+    },
+    "LidarSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "angleEndDeg": {
+          "type": "number"
+        },
+        "angleStartDeg": {
+          "type": "number"
+        },
+        "fovDeg": {
+          "exclusiveMinimum": 0,
+          "maximum": 360,
+          "type": "number"
+        },
+        "maxRangeM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "rays": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "updateHz": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "rays",
+        "fovDeg",
+        "angleStartDeg",
+        "angleEndDeg",
+        "maxRangeM",
+        "updateHz"
+      ],
+      "type": "object"
+    },
+    "OkResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "const": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "type": "object"
+    },
+    "Pose": {
+      "additionalProperties": false,
+      "properties": {
+        "theta": {
+          "maximum": 3.1416,
+          "minimum": -3.1416,
+          "type": "number"
+        },
+        "x": {
+          "maximum": 20,
+          "minimum": -20,
+          "type": "number"
+        },
+        "y": {
+          "maximum": 20,
+          "minimum": -20,
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "theta"
+      ],
+      "type": "object"
+    },
+    "RobotSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "chassis": {
+          "$ref": "#/$defs/Chassis"
+        },
+        "id": {
+          "const": "RIL-ROVER-01",
+          "type": "string"
+        },
+        "lidarMount": {
+          "$ref": "#/$defs/LidarMount"
+        },
+        "maxSpeedMps": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "trackWidthM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "wheelRadiusM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "wheelWidthM": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "chassis",
+        "wheelRadiusM",
+        "trackWidthM",
+        "wheelWidthM",
+        "maxSpeedMps",
+        "lidarMount"
+      ],
+      "type": "object"
+    },
+    "RunDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "durationS": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "endedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/Event"
+          },
+          "type": "array"
+        },
+        "id": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "lidarSpec": {
+          "$ref": "#/$defs/LidarSpec"
+        },
+        "robotId": {
+          "const": "RIL-ROVER-01",
+          "type": "string"
+        },
+        "scenario": {
+          "$ref": "#/$defs/ScenarioInfo"
+        },
+        "scenarioId": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "scenarioName": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "seed": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "speed": {
+          "maximum": 4.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "startedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "world": {
+          "$ref": "#/$defs/WorldSnapshot"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "scenarioId",
+        "scenarioName",
+        "robotId",
+        "seed",
+        "startedAt",
+        "endedAt",
+        "durationS",
+        "status",
+        "speed",
+        "scenario",
+        "lidarSpec",
+        "world",
+        "events",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "RunFinishedMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/RunMeta"
+        },
+        "summary": {
+          "$ref": "#/$defs/RunSummary"
+        },
+        "type": {
+          "const": "run_finished",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "RunListItem": {
+      "additionalProperties": false,
+      "properties": {
+        "durationS": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "endedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "robotId": {
+          "const": "RIL-ROVER-01",
+          "type": "string"
+        },
+        "scenarioId": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "scenarioName": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "seed": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "startedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "scenarioId",
+        "scenarioName",
+        "robotId",
+        "seed",
+        "startedAt",
+        "endedAt",
+        "durationS",
+        "status",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "RunMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "durationS": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "endedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "lidarSpec": {
+          "$ref": "#/$defs/LidarSpec"
+        },
+        "robotId": {
+          "const": "RIL-ROVER-01",
+          "type": "string"
+        },
+        "scenario": {
+          "$ref": "#/$defs/ScenarioInfo"
+        },
+        "scenarioId": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "scenarioName": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "seed": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "speed": {
+          "maximum": 4.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "startedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus"
+        },
+        "world": {
+          "$ref": "#/$defs/WorldSnapshot"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "scenarioId",
+        "scenarioName",
+        "robotId",
+        "seed",
+        "startedAt",
+        "endedAt",
+        "durationS",
+        "status",
+        "speed",
+        "scenario",
+        "lidarSpec",
+        "world"
+      ],
+      "type": "object"
+    },
+    "RunStartedMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/RunMeta"
+        },
+        "type": {
+          "const": "run_started",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run"
+      ],
+      "type": "object"
+    },
+    "RunStatus": {
+      "enum": [
+        "running",
+        "completed",
+        "aborted"
+      ],
+      "type": "string"
+    },
+    "RunSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "distanceM": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "durationS": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "eventCounts": {
+          "$ref": "#/$defs/EventCounts"
+        },
+        "expectedDistanceM": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "finalBatteryPct": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        },
+        "lidarDrops": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxHeadingErrorDeg": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "maxImuBiasRadS": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "maxOdomDriftM": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "maxPositionErrorM": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "maxTempC": {
+          "type": "number"
+        },
+        "meanPositionErrorM": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "minBatteryPct": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        },
+        "peakCurrentA": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "rmsePositionErrorM": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "status": {
+          "$ref": "#/$defs/SummaryStatus"
+        },
+        "waypointsReached": {
+          "maximum": 7,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "durationS",
+        "status",
+        "distanceM",
+        "expectedDistanceM",
+        "maxPositionErrorM",
+        "meanPositionErrorM",
+        "rmsePositionErrorM",
+        "maxHeadingErrorDeg",
+        "maxOdomDriftM",
+        "finalBatteryPct",
+        "minBatteryPct",
+        "maxTempC",
+        "peakCurrentA",
+        "lidarDrops",
+        "maxImuBiasRadS",
+        "waypointsReached",
+        "eventCounts"
+      ],
+      "type": "object"
+    },
+    "ScenarioDifficulty": {
+      "enum": [
+        "Nominal",
+        "Moderate",
+        "Challenging",
+        "Severe"
+      ],
+      "type": "string"
+    },
+    "ScenarioInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "difficulty": {
+          "$ref": "#/$defs/ScenarioDifficulty"
+        },
+        "estimatedDurationS": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "id": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "observe": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "subtitle",
+        "difficulty",
+        "tags",
+        "description",
+        "observe",
+        "estimatedDurationS"
+      ],
+      "type": "object"
+    },
+    "Sensors": {
+      "additionalProperties": false,
+      "properties": {
+        "battery": {
+          "$ref": "#/$defs/BatteryData"
+        },
+        "imu": {
+          "$ref": "#/$defs/ImuData"
+        },
+        "lidar": {
+          "$ref": "#/$defs/LidarData"
+        },
+        "wheels": {
+          "$ref": "#/$defs/WheelsData"
+        }
+      },
+      "required": [
+        "battery",
+        "imu",
+        "wheels",
+        "lidar"
+      ],
+      "type": "object"
+    },
+    "SimStartResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/RunMeta"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "type": "object"
+    },
+    "SimStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "scenarioId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "simTimeS": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "speed": {
+          "maximum": 4.0,
+          "minimum": 0.5,
+          "type": "number"
+        }
+      },
+      "required": [
+        "running",
+        "runId",
+        "scenarioId",
+        "simTimeS",
+        "speed"
+      ],
+      "type": "object"
+    },
+    "SimStopResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "const": true,
+          "type": "boolean"
+        },
+        "runId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ok",
+        "runId"
+      ],
+      "type": "object"
+    },
+    "SlipPatch": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "traction": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "xMax": {
+          "type": "number"
+        },
+        "xMin": {
+          "type": "number"
+        },
+        "yMax": {
+          "type": "number"
+        },
+        "yMin": {
+          "type": "number"
+        },
+        "yawDisturbance": {
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "xMin",
+        "xMax",
+        "yMin",
+        "yMax",
+        "traction",
+        "yawDisturbance"
+      ],
+      "type": "object"
+    },
+    "SpeedRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "speed": {
+          "maximum": 4.0,
+          "minimum": 0.5,
+          "type": "number"
+        }
+      },
+      "required": [
+        "speed"
+      ],
+      "type": "object"
+    },
+    "SpeedResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "speed": {
+          "maximum": 4.0,
+          "minimum": 0.5,
+          "type": "number"
+        }
+      },
+      "required": [
+        "speed"
+      ],
+      "type": "object"
+    },
+    "StartRunRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "scenarioId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "speed": {
+          "anyOf": [
+            {
+              "maximum": 4.0,
+              "minimum": 0.5,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "scenarioId"
+      ],
+      "type": "object"
+    },
+    "SummaryStatus": {
+      "enum": [
+        "completed",
+        "aborted"
+      ],
+      "type": "string"
+    },
+    "TelemetryFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "activeObstacles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "commanded": {
+          "$ref": "#/$defs/Twist"
+        },
+        "error": {
+          "$ref": "#/$defs/ErrorMetrics"
+        },
+        "expectedPose": {
+          "$ref": "#/$defs/Pose"
+        },
+        "odomPose": {
+          "$ref": "#/$defs/Pose"
+        },
+        "pose": {
+          "$ref": "#/$defs/Pose"
+        },
+        "robotId": {
+          "const": "RIL-ROVER-01",
+          "type": "string"
+        },
+        "runId": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "sensors": {
+          "$ref": "#/$defs/Sensors"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/FrameStatus"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "targetWaypoint": {
+          "maximum": 8,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "velocity": {
+          "$ref": "#/$defs/Twist"
+        },
+        "wallTime": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "runId",
+        "robotId",
+        "seq",
+        "t",
+        "wallTime",
+        "status",
+        "targetWaypoint",
+        "pose",
+        "expectedPose",
+        "odomPose",
+        "velocity",
+        "commanded",
+        "error",
+        "sensors",
+        "activeObstacles"
+      ],
+      "type": "object"
+    },
+    "Twist": {
+      "additionalProperties": false,
+      "properties": {
+        "omega": {
+          "maximum": 4,
+          "minimum": -4,
+          "type": "number"
+        },
+        "v": {
+          "maximum": 1.5,
+          "minimum": -1.5,
+          "type": "number"
+        }
+      },
+      "required": [
+        "v",
+        "omega"
+      ],
+      "type": "object"
+    },
+    "Waypoint": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "maximum": 8,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/WaypointKind"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "index",
+        "name",
+        "x",
+        "y",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "WaypointKind": {
+      "enum": [
+        "dock",
+        "waypoint"
+      ],
+      "type": "string"
+    },
+    "WheelsData": {
+      "additionalProperties": false,
+      "properties": {
+        "leftRadS": {
+          "maximum": 60,
+          "minimum": -60,
+          "type": "number"
+        },
+        "rightRadS": {
+          "maximum": 60,
+          "minimum": -60,
+          "type": "number"
+        },
+        "tractionL": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "tractionR": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "leftRadS",
+        "rightRadS",
+        "tractionL",
+        "tractionR"
+      ],
+      "type": "object"
+    },
+    "WorldFeatures": {
+      "additionalProperties": false,
+      "properties": {
+        "dynamicObstacles": {
+          "items": {
+            "$ref": "#/$defs/BoxObstacle"
+          },
+          "type": "array"
+        },
+        "slipPatch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlipPatch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "slipPatch",
+        "dynamicObstacles"
+      ],
+      "type": "object"
+    },
+    "WorldSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "arena": {
+          "$ref": "#/$defs/Arena"
+        },
+        "dock": {
+          "$ref": "#/$defs/Dock"
+        },
+        "features": {
+          "$ref": "#/$defs/WorldFeatures"
+        },
+        "lidarSpec": {
+          "$ref": "#/$defs/LidarSpec"
+        },
+        "obstacles": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "box": "#/$defs/BoxObstacle",
+                "cylinder": "#/$defs/CylinderObstacle"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/BoxObstacle"
+              },
+              {
+                "$ref": "#/$defs/CylinderObstacle"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "robot": {
+          "$ref": "#/$defs/RobotSpec"
+        },
+        "routeOrder": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "schemaVersion": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "waypoints": {
+          "items": {
+            "$ref": "#/$defs/Waypoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "arena",
+        "robot",
+        "dock",
+        "waypoints",
+        "routeOrder",
+        "obstacles",
+        "features",
+        "lidarSpec"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "urn:wayfarer-twin:schema:contracts:1.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/TelemetryFrame"
+    },
+    {
+      "$ref": "#/$defs/Event"
+    },
+    {
+      "$ref": "#/$defs/RunMeta"
+    },
+    {
+      "$ref": "#/$defs/RunSummary"
+    },
+    {
+      "$ref": "#/$defs/RunDetail"
+    },
+    {
+      "$ref": "#/$defs/RunListItem"
+    },
+    {
+      "$ref": "#/$defs/ScenarioInfo"
+    },
+    {
+      "$ref": "#/$defs/WorldSnapshot"
+    },
+    {
+      "$ref": "#/$defs/LidarSpec"
+    },
+    {
+      "$ref": "#/$defs/ErrorEnvelope"
+    },
+    {
+      "$ref": "#/$defs/ExportBundle"
+    },
+    {
+      "$ref": "#/$defs/StartRunRequest"
+    },
+    {
+      "$ref": "#/$defs/SpeedRequest"
+    },
+    {
+      "$ref": "#/$defs/HealthResponse"
+    },
+    {
+      "$ref": "#/$defs/SimStartResponse"
+    },
+    {
+      "$ref": "#/$defs/SimStopResponse"
+    },
+    {
+      "$ref": "#/$defs/SpeedResponse"
+    },
+    {
+      "$ref": "#/$defs/SimStatus"
+    },
+    {
+      "$ref": "#/$defs/FramesResponse"
+    },
+    {
+      "$ref": "#/$defs/OkResponse"
+    },
+    {
+      "$ref": "#/$defs/HelloMessage"
+    },
+    {
+      "$ref": "#/$defs/RunStartedMessage"
+    },
+    {
+      "$ref": "#/$defs/FrameMessage"
+    },
+    {
+      "$ref": "#/$defs/EventMessage"
+    },
+    {
+      "$ref": "#/$defs/RunFinishedMessage"
+    }
+  ],
+  "title": "WayfarerContracts"
+}
