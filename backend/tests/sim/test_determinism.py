@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from app.schemas.api import MAX_SEED
+from app.sim.scenarios import resolve_params
 from app.sim.simulation import run_headless
 
 
@@ -32,8 +33,20 @@ def canonical_hash(scenario_id: str, seed: int) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
-def test_same_scenario_and_seed_have_identical_hashes() -> None:
-    assert canonical_hash("wheel-slip", 2) == canonical_hash("wheel-slip", 2)
+@pytest.mark.parametrize(
+    "scenario_id",
+    [
+        "nominal-patrol",
+        "wheel-slip",
+        "blocked-route",
+        "sensor-fault",
+        "battery-thermal",
+        "aggressive-courier",
+    ],
+)
+def test_same_scenario_and_seed_have_identical_hashes(scenario_id: str) -> None:
+    seed = resolve_params(scenario_id).default_seed
+    assert canonical_hash(scenario_id, seed) == canonical_hash(scenario_id, seed)
 
 
 def test_different_seed_changes_noise_sensitive_run_hash() -> None:
