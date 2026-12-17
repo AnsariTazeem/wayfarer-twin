@@ -1,46 +1,68 @@
 .twin-frame {
   position: relative;
 }
-:is(.twin-layer-controls, .twin-camera-controls) {
-  position: absolute;
-  z-index: 1;
-  left: 12px;
-
+.viewport-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line-subtle);
+  background: var(--surface-quiet);
+}
+.twin-frame:has(.stage-fallback) .viewport-controls {
+  display: none;
+}
+.viewport-control-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.viewport-control-group legend {
+  padding: 0;
+  color: var(--text-quiet);
+  font: 650 var(--type-label) var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.viewport-options {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  max-width: calc(100% - 24px);
-  background: rgba(7, 15, 22, 0.93);
-  border: 1px solid #44535f;
-  border-radius: 8px;
-  padding: 3px;
 }
-.twin-frame:has(.stage-fallback) :is(.twin-layer-controls, .twin-camera-controls) {
-  display: none;
-}
-:is(.twin-layer-controls, .twin-camera-controls) button {
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: 5px;
+.viewport-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding-inline: 5px;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-size: var(--type-small);
   cursor: pointer;
-  color: #a9b5c4;
-  padding: 5px 8px;
-  font-size: 12px;
-  font-weight: 600;
 }
-:is(.twin-layer-controls, .twin-camera-controls) button[aria-pressed='true'] {
-  color: #c9f6ef;
-  background: #1c393d;
-  border-color: #315157;
+.viewport-choice:hover {
+  background: var(--control-hover-surface);
 }
-:is(.twin-layer-controls, .twin-camera-controls) button:focus-visible {
-  outline: 2px solid #8feaff;
-  outline-offset: 2px;
+.viewport-choice:has(input:checked) {
+  color: var(--text-main);
 }
-
-.twin-layer-controls {
-  bottom: 12px;
+.viewport-choice input {
+  inline-size: 14px;
+  block-size: 14px;
+  margin: 0;
+  accent-color: var(--accent);
 }
-.twin-camera-controls {
-  top: 12px;
+.viewport-choice:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.viewport-choice input:focus-visible {
+  outline: none;
+}
+@media (pointer: coarse) {
+  .viewport-choice {
+    min-height: 44px;
+  }
 }
