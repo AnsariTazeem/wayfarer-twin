@@ -4,7 +4,9 @@
 .viewport-screen {
   position: relative;
   isolation: isolate;
-  border-block-start: 1px solid var(--line-subtle);
+}
+.studio-viewport .twin-stage {
+  height: var(--studio-scene-height, clamp(320px, 55svh, 720px));
 }
 .viewport-located {
   position: absolute;
@@ -18,10 +20,11 @@
   margin: 0;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line-emphasis);
-  border-radius: var(--radius-control);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius-inset);
   background: var(--surface-panel);
   color: var(--text-secondary);
-  font-size: var(--type-caption, 0.75rem);
+  font-size: var(--type-caption);
   pointer-events: none;
 }
 .viewport-located strong {
@@ -33,18 +36,22 @@
 .viewport-located strong svg {
   color: var(--accent);
 }
-.viewport-located span {
+.viewport-located span,
+.viewport-layer-count {
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
 }
 .viewport-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-3) var(--space-4);
   border-block-start: 1px solid var(--line-subtle);
-  background: var(--surface-quiet);
+  background: var(--surface-panel);
+}
+.viewport-toolstrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2);
 }
 .viewport-control-group {
   min-inline-size: 0;
@@ -53,77 +60,85 @@
   padding: 0;
   border: 0;
 }
-.viewport-control-group legend {
-  margin-block-end: var(--space-1);
-  padding: 0;
-  color: var(--text-quiet);
-  font: 650 var(--type-label) / 1.3 var(--font-ui);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.viewport-cameras {
-  display: grid;
-  grid-template-columns: repeat(4, max-content);
+.viewport-cameras,
+.viewport-layers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-control);
-  background: var(--surface-panel);
 }
 .viewport-camera {
   position: relative;
   cursor: pointer;
 }
-.viewport-camera input {
+.viewport-camera input,
+.viewport-visually-hidden {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
+  margin: -1px;
   padding: 0;
+  border: 0;
   clip-path: inset(50%);
   overflow: hidden;
   white-space: nowrap;
 }
-.viewport-camera span,
-.viewport-layer {
+.viewport-camera-face,
+.viewport-layer,
+.viewport-layers-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-block-size: 32px;
+  justify-content: center;
+  gap: var(--space-1);
+  min-block-size: 34px;
   padding-inline: var(--space-2);
-  border-radius: var(--radius-inset, 4px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-inset);
   color: var(--text-secondary);
-  font: 550 var(--type-caption, 0.75rem) / 1.3 var(--font-ui);
+  font: 550 var(--type-caption) / 1.3 var(--font-ui);
   white-space: nowrap;
 }
-.viewport-camera span {
-  justify-content: center;
-  inline-size: 100%;
-  border: 1px solid transparent;
+.viewport-camera input:checked + .viewport-camera-face {
+  border-color: var(--line-emphasis);
+  color: var(--text-main);
+  background: var(--control-selected-surface);
 }
-.viewport-camera:hover span,
-.viewport-layer:hover {
+.viewport-camera input:checked + .viewport-camera-face svg {
+  color: var(--accent);
+}
+.viewport-layers-trigger {
+  margin-inline-start: auto;
+  cursor: pointer;
+  background: transparent;
+}
+.viewport-layers-trigger[aria-expanded='true'] {
+  color: var(--text-main);
+  background: var(--surface-quiet);
+}
+.viewport-layers-trigger[aria-expanded='true'] .viewport-layers-chevron {
+  transform: rotate(180deg);
+}
+.viewport-layer-count {
+  color: var(--text-quiet);
+  font-size: var(--type-label);
+}
+.viewport-camera:hover .viewport-camera-face,
+.viewport-layer:hover,
+.viewport-layers-trigger:hover {
   background: var(--control-hover-surface);
   color: var(--text-main);
 }
-.viewport-camera input:checked + span {
-  border-color: var(--accent);
-  background: var(--control-selected-surface);
-  color: var(--accent);
-}
-.viewport-camera input:focus-visible + span,
+.viewport-camera input:focus-visible + .viewport-camera-face,
 .viewport-layer:has(input:focus-visible) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
-.viewport-layers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  min-block-size: 38px;
-  gap: 2px;
+.viewport-layer-tray {
+  border-block-start: 1px solid var(--line-subtle);
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-quiet);
 }
 .viewport-layer {
-  padding-inline: 5px;
   cursor: pointer;
 }
 .viewport-layer input {
@@ -139,22 +154,29 @@
   outline: none;
   box-shadow: none;
 }
-@container viewport (max-width: 24rem) {
-  .viewport-control-group {
-    inline-size: 100%;
+@container viewport (max-width: 30rem) {
+  .viewport-camera input:not(:checked) + .viewport-camera-face .viewport-camera-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
   }
-  .viewport-cameras {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .viewport-camera-face {
+    min-inline-size: 34px;
   }
 }
 @media (pointer: coarse) {
-  .viewport-camera span,
-  .viewport-layer {
+  .viewport-camera-face,
+  .viewport-layer,
+  .viewport-layers-trigger {
     min-block-size: 44px;
+    min-inline-size: 44px;
   }
 }
 @media (forced-colors: active) {
-  .viewport-camera input:checked + span {
+  .viewport-camera input:checked + .viewport-camera-face,
+  .viewport-layers-trigger[aria-expanded='true'] {
     border-color: Highlight;
     text-decoration: underline;
   }
