@@ -1,5 +1,7 @@
 :root {
   color-scheme: dark;
+  background: var(--surface-base);
+  color: var(--text-main);
   --font-ui: 'Inter Variable', system-ui, sans-serif;
   --font-data: 'JetBrains Mono Variable', ui-monospace, monospace;
   --type-label: 0.6875rem;
@@ -11,20 +13,30 @@
   --surface-quiet: #111318;
   --surface-raised: #1d222b;
   --line-subtle: #303641;
-  --line-emphasis: #475260;
+  --line-emphasis: #778393;
   --text-main: #edf1f4;
   --text-secondary: #b3bdc9;
   --text-quiet: #9ba6b5;
   --accent: #98db9b;
   --on-accent: #112415;
-  --track-observed: #34d399;
-  --track-expected: #8f94ff;
-  --track-odometry: #f3b54b;
-  --series-observed: #79c9e8;
-  --series-expected: #b4a5f4;
+  --focus-ring: #a6e9ac;
+  --control-selected-surface: #233829;
+  --control-hover-surface: #29323b;
+  --track-observed: #45cce2;
+  --track-reference: #baaaff;
+  --track-odometry: #f5b657;
+  --track-expected: var(--track-reference);
+  --series-observed: var(--track-observed);
+  --series-expected: var(--track-reference);
   --signal-good: #7fdcaa;
   --signal-warn: #f7c97e;
   --signal-fault: #ffabba;
+  --scene-background: #101820;
+  --scene-floor: #253748;
+  --scene-grid: #3c5262;
+  --scene-grid-major: #577083;
+  --surface-pattern: #ffffff10;
+  --scrim: #040609aa;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -39,4 +51,44 @@
   --inspector-width: 392px;
   --z-skip: 10;
   --z-dialog: 20;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --surface-base: #f3f4ef;
+  --surface-panel: #fcfcf8;
+  --surface-quiet: #f0f2ec;
+  --surface-raised: #e8ede7;
+  --line-subtle: #c8d1c9;
+  --line-emphasis: #6d7b73;
+  --text-main: #18221e;
+  --text-secondary: #3e5149;
+  --text-quiet: #52635b;
+  --accent: #246238;
+  --on-accent: #ffffff;
+  --focus-ring: #205b35;
+  --control-selected-surface: #dcebdc;
+  --control-hover-surface: #dce4dc;
+  --track-observed: #006577;
+  --track-reference: #60459c;
+  --track-odometry: #794900;
+  --signal-good: #266a44;
+  --signal-warn: #775000;
+  --signal-fault: #a22d48;
+  --scene-background: #edf1ec;
+  --scene-floor: #e2e9e6;
+  --scene-grid: #bdcac4;
+  --scene-grid-major: #83978d;
+  --surface-pattern: #243c3021;
+  --scrim: #14251e61;
+  --shadow-panel: 0 2px 8px #18291b0a;
+}
+
+/* Keep the first canvas readable if scripting is unavailable. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --surface-base: #f3f4ef;
+    --text-main: #18221e;
+  }
 }
