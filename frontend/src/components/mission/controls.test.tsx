@@ -64,6 +64,18 @@ it('keeps idle speed local, carries it to start, and prevents repeated launches'
   await waitFor(() => expect(screen.getByRole('button', { name: 'Start run' })).toBeEnabled())
 })
 
+it('does not claim idle or enable a new run until a simulator snapshot arrives', () => {
+  const props = build({ hasLiveSnapshot: false })
+  const { rerender } = render(<Harness {...props} />)
+  expect(screen.getByRole('status', { name: 'Simulator status' })).toHaveTextContent(
+    'Awaiting simulator',
+  )
+  expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled()
+  rerender(<Harness {...props} hasLiveSnapshot />)
+  expect(screen.getByRole('status', { name: 'Simulator status' })).toHaveTextContent('Idle')
+  expect(screen.getByRole('button', { name: 'Start run' })).toBeEnabled()
+})
+
 it('uses only acknowledged live speed and blocks live commands in replay', async () => {
   const props = build({ activeRun: makeRunMeta(), frame: makeFrame(10) })
   const { rerender } = render(<Harness {...props} />)
@@ -99,7 +111,7 @@ it('does not create a live clock from a different run and disables controls if t
       })}
     />,
   )
-  expect(screen.getByTestId('status-pill')).toHaveTextContent('Link unavailable')
+  expect(screen.getByTestId('status-pill')).toHaveTextContent('Last known: running')
   expect(screen.getByTestId('live-clock')).toHaveTextContent('—')
   expect(screen.getByLabelText('Live speed')).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled()

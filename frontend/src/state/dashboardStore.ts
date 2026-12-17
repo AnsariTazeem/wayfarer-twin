@@ -21,6 +21,7 @@ interface HudSnapshot {
   live: LiveState
   liveSpeed: number
   connection: ConnectionStatus
+  hasLiveSnapshot: boolean
   stale: boolean
 }
 
@@ -39,6 +40,7 @@ export function createDashboardStore() {
     live: initialLiveState,
     liveSpeed: 1,
     connection: 'connecting',
+    hasLiveSnapshot: false,
     stale: false,
   }
   let lastHud = -Infinity
@@ -88,7 +90,7 @@ export function createDashboardStore() {
 
   const setConnection = (connection: ConnectionStatus) => {
     if (hud.connection !== connection) {
-      hud = { ...hud, connection }
+      hud = { ...hud, connection, hasLiveSnapshot: connection === 'online' && hud.hasLiveSnapshot }
       signalHud()
     }
   }
@@ -119,6 +121,14 @@ export function createDashboardStore() {
   const receive = (message: WsMessage): boolean => {
     const live = reduceLive(raw.live, message)
     if (live === raw.live) return false
+    if (
+      !hud.hasLiveSnapshot &&
+      (message.type === 'hello' ||
+        message.type === 'run_started' ||
+        message.type === 'run_finished')
+    ) {
+      hud = { ...hud, hasLiveSnapshot: true }
+    }
     journal.ingest(message)
     const liveSpeed =
       message.type === 'hello' && Number.isFinite(message.simSpeed)

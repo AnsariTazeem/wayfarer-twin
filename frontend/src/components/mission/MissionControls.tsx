@@ -97,6 +97,8 @@ export function MissionControls({ control }: { control: MissionController }) {
             <span
               className="mission-tag"
               data-tone={activeRun && online && !stale ? 'good' : activeRun ? 'warn' : undefined}
+              role="status"
+              aria-label="Simulator status"
               data-testid="status-pill"
             >
               {state}
@@ -118,7 +120,11 @@ export function MissionControls({ control }: { control: MissionController }) {
               >
                 {!selected ? (
                   <option value="">
-                    {catalogState === 'loading' ? 'Loading scenarios…' : 'No scenario'}
+                    {catalogState === 'loading'
+                      ? 'Loading scenarios…'
+                      : catalogState === 'error'
+                        ? 'Scenarios unavailable'
+                        : 'No scenarios available'}
                   </option>
                 ) : null}
                 {scenarios.map((scenario) => (
