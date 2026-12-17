@@ -1,12 +1,12 @@
 .mission-charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
 .signal-chart {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-areas: 'caption' 'plot' 'readings';
   gap: var(--space-2);
   min-width: 0;
   margin: 0;
@@ -14,7 +14,13 @@
   border-block-start: 1px solid var(--line-subtle);
 }
 
+.signal-chart:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
 .signal-chart figcaption {
+  grid-area: caption;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -31,6 +37,7 @@
 }
 
 .signal-chart__summary {
+  grid-area: readings;
   display: grid;
   align-content: start;
   gap: var(--space-1);
@@ -103,8 +110,9 @@
 }
 
 .signal-chart__plot {
+  grid-area: plot;
   position: relative;
-  height: 10.5rem;
+  height: 8.25rem;
   border-radius: var(--radius-inset, 4px);
 }
 .signal-chart__plot:focus-visible {
@@ -180,6 +188,7 @@
   color: var(--text-secondary);
 }
 .signal-chart__empty {
+  grid-area: plot;
   display: grid;
   min-height: 3.5rem;
   place-items: center;
@@ -188,4 +197,66 @@
   background: var(--surface-quiet);
   border-radius: var(--radius-inset, 4px);
   font-size: var(--type-small);
+}
+
+.signal-standby {
+  color: var(--text-secondary);
+  font: var(--type-caption) / 1.5 var(--font-ui);
+}
+
+.signal-standby p {
+  margin: 0;
+}
+
+.signal-standby__grid {
+  display: grid;
+  min-height: 4.5rem;
+  margin-block-end: var(--space-2);
+  place-items: center;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-inset);
+  background-color: var(--surface-quiet);
+  background-image:
+    linear-gradient(var(--line-subtle) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line-subtle) 1px, transparent 1px);
+  background-size: 1rem 1rem;
+  background-position: center;
+}
+
+.signal-standby .signal-standby__message {
+  padding: 0 var(--space-2);
+  background: var(--surface-quiet);
+  color: var(--text-main);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+
+.signal-standby ul {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--line-subtle);
+}
+
+.signal-standby li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.signal-standby li + li {
+  border-block-start: 1px solid var(--line-subtle);
+}
+
+.signal-standby li svg {
+  width: var(--icon-sm, 0.875rem);
+  height: var(--icon-sm, 0.875rem);
+  align-self: center;
+}
+
+.signal-standby__units {
+  font-family: var(--font-data);
+  color: var(--text-quiet);
 }

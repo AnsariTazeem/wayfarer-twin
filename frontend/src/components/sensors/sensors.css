@@ -239,3 +239,34 @@
   display: grid;
   gap: 2px;
 }
+
+/* Preserve a scale that is readable while leaving space for measurements beside it. */
+.lidar-polar {
+  container-type: inline-size;
+}
+
+@container (min-width: 17.5rem) {
+  .lidar-polar__plot {
+    grid-column: 1;
+    grid-row: 2;
+    inline-size: min(8.5rem, 47cqi);
+  }
+  .lidar-polar__readings {
+    grid-column: 2;
+    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr);
+    align-self: center;
+  }
+  .lidar-polar > figcaption {
+    grid-column: 1 / -1;
+  }
+}
+
+.compass-dial__body > svg {
+  inline-size: min(100%, 5.75rem);
+}
+
+.mission-hud .mission-card:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}

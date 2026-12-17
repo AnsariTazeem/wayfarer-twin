@@ -80,30 +80,48 @@ const chargeBounds = { left: [0, 100] } as const
 
 const allSeries = [...tracking, ...velocity, ...power]
 
-/** Takes the same run frames and single time cursor used by the viewport. */
+const channels = [
+  { title: 'Tracking Error', icon: Crosshair, series: tracking, include: trackingBounds },
+  { title: 'Velocity', icon: Gauge, series: velocity },
+  {
+    title: 'Power & Thermal',
+    icon: Thermometer,
+    series: power,
+    thresholds: powerLines,
+    include: chargeBounds,
+  },
+] as const
+
+/** All three instruments follow the same run, even when the playhead is paused. */
 export function MissionCharts(props: SeriesChartData) {
   const inspection = useChartInspection(props.frames, !!props.onSeek)
   const shared = props.onSeek ? { inspection, tooltipSeries: allSeries } : undefined
+  if (!props.frames.length) {
+    return (
+      <div className="signal-standby">
+        <div className="signal-standby__grid">
+          <p className="signal-standby__message">Waiting for telemetry</p>
+        </div>
+        <p>Start a run or open a recording to see its signals.</p>
+        <ul aria-label="Available signal plots">
+          {channels.map(({ title, icon: Icon, series }) => (
+            <li key={title}>
+              <Icon aria-hidden="true" />
+              <span>{title}</span>
+              <span className="signal-standby__units">
+                {[...new Set(series.map(({ unit }) => unit))].join(' \u00b7 ')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
   return (
     <div className="mission-charts">
-      <TimeSeriesChart
-        {...props}
-        {...shared}
-        title="Tracking Error"
-        icon={Crosshair}
-        series={tracking}
-        include={trackingBounds}
-      />
-      <TimeSeriesChart {...props} {...shared} title="Velocity" icon={Gauge} series={velocity} />
-      <TimeSeriesChart
-        {...props}
-        {...shared}
-        title="Power & Thermal"
-        icon={Thermometer}
-        series={power}
-        thresholds={powerLines}
-        include={chargeBounds}
-      />
+      {channels.map((channel) => (
+        <TimeSeriesChart key={channel.title} {...props} {...shared} {...channel} />
+      ))}
     </div>
   )
 }

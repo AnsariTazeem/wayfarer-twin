@@ -286,6 +286,19 @@ describe('TimeSeriesChart', () => {
     expect(live).not.toHaveAttribute('tabindex')
   })
 
+  it('lists instrument channels without invented values or plots until frames arrive', () => {
+    const data = { frameVersion: 0, events: [], timeS: null }
+    const { rerender } = render(<MissionCharts {...data} frames={[]} />)
+    const channels = screen.getByRole('list', { name: 'Available signal plots' })
+    expect(within(channels).getAllByRole('listitem')).toHaveLength(3)
+    expect(channels).toHaveTextContent('Power & Thermal')
+    expect(screen.queryByRole('figure')).toBeNull()
+    expect(screen.queryByLabelText('Values at current time')).toBeNull()
+    rerender(<MissionCharts {...data} frameVersion={1} frames={frames} />)
+    expect(screen.queryByRole('list', { name: 'Available signal plots' })).toBeNull()
+    expect(screen.getAllByRole('figure')).toHaveLength(3)
+  })
+
   it('renders three proper mission charts and updates a mutable live buffer via frameVersion', () => {
     const buffer = [frames[0]]
     const { rerender } = render(
