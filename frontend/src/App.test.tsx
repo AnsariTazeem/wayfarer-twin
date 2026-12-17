@@ -143,7 +143,17 @@ describe('App', () => {
 
     expect(screen.getByRole('heading', { name: 'Wayfarer Twin' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Mission Control' })).toBeInTheDocument()
-    expect(screen.getByText('Connecting')).toBeInTheDocument()
+    const navigation = within(screen.getByRole('navigation', { name: 'Workspace' }))
+    expect(navigation.getByRole('link', { name: 'Mission Control' })).toHaveAttribute(
+      'href',
+      '#mission-control',
+    )
+    expect(navigation.getByRole('link', { name: 'Run Archive' })).toHaveAttribute(
+      'href',
+      '#saved-runs',
+    )
+    const link = screen.getByRole('status', { name: 'Live link' })
+    expect(link).toHaveTextContent('Connecting')
     expect(screen.getByLabelText('Displayed run')).toHaveTextContent('Arena preview')
     expect(screen.getByLabelText('Simulator status')).toHaveTextContent('Awaiting simulator')
     expect(screen.getByRole('combobox', { name: 'Theme' })).toHaveValue('system')
@@ -155,7 +165,7 @@ describe('App', () => {
     const socket = FakeWebSocket.instances[0]
     expect(socket.url).toMatch(/\/ws\/live$/)
     act(() => socket.open())
-    expect(screen.getByText('Online')).toBeInTheDocument()
+    expect(link).toHaveTextContent('Online')
     expect(screen.getByLabelText('Simulator status')).toHaveTextContent('Awaiting simulator')
     expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled()
   })

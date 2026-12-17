@@ -1,4 +1,4 @@
-import { Activity, Archive, Radio } from 'lucide-react'
+import { Archive, Clock3, PanelsTopLeft, Radio, RadioTower, Unplug } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { HintTooltip } from './components/ShellPrimitives'
@@ -35,6 +35,13 @@ const CONNECTION_LABELS = {
   online: 'Online',
   reconnecting: 'Reconnecting',
   offline: 'Offline',
+}
+
+const CONNECTION_ICONS = {
+  connecting: RadioTower,
+  online: Radio,
+  reconnecting: Clock3,
+  offline: Unplug,
 }
 
 type LoadState = 'loading' | 'ready' | 'error'
@@ -351,6 +358,7 @@ export default function App() {
   const shownTime = source.playheadS ?? displayFrame?.t
   const time = shownTime === undefined ? null : shownTime.toFixed(2) + ' s'
   const delayed = stale && connection === 'online' && snapshot.hasLiveSnapshot
+  const LinkIcon = delayed ? Clock3 : CONNECTION_ICONS[connection]
   const finished = viewMode === 'live' ? live.finished : null
   const finishedEvents = finished
     ? finished.summary.eventCounts.info +
@@ -365,7 +373,7 @@ export default function App() {
       </a>
       <header className="top-bar workspace-header">
         <div className="brand">
-          <WayfarerMark size={24} className="workspace-mark" />
+          <WayfarerMark size={28} className="workspace-mark" />
           <div>
             <h1>Wayfarer Twin</h1>
             <p className="brand-subtitle">Digital twin dashboard</p>
@@ -373,10 +381,10 @@ export default function App() {
         </div>
         <nav className="navigation" aria-label="Workspace">
           <a href="#mission-control">
-            <Activity aria-hidden="true" size={14} /> Mission Control
+            <PanelsTopLeft aria-hidden="true" size={16} /> Mission Control
           </a>
           <a href="#saved-runs">
-            <Archive aria-hidden="true" size={14} /> Run Archive
+            <Archive aria-hidden="true" size={16} /> Run Archive
           </a>
         </nav>
         <div className="top-status">
@@ -384,11 +392,14 @@ export default function App() {
             <span
               className={'connection-pill connection-' + (delayed ? 'stale' : connection)}
               role="status"
+              aria-label="Live link"
             >
-              <Radio aria-hidden="true" size={14} />
-              <span className="link-label">Live link:</span>
-              <span>{CONNECTION_LABELS[connection]}</span>
-              {delayed ? <span>· Stale</span> : null}
+              <LinkIcon aria-hidden="true" size={16} />
+              <span className="link-label">Live link</span>
+              <span className="link-state">
+                <span>{CONNECTION_LABELS[connection]}</span>
+                {delayed ? ' · Stale' : null}
+              </span>
             </span>
           </HintTooltip>
         </div>
@@ -428,7 +439,9 @@ export default function App() {
               </div>
               <div>
                 <dt>Run time</dt>
-                <dd>{time ? 't = ' + time : 'No frame yet'}</dd>
+                <dd className={time ? 'context-reading' : undefined}>
+                  {time ? 't = ' + time : 'No frame yet'}
+                </dd>
               </div>
               {displayRun && speed !== null ? (
                 <div>
