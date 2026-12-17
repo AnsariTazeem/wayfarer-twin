@@ -1,0 +1,89 @@
+"""REST API routes (contract v1.0, prefix /api)."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Request
+
+from app.database import Database
+from app.errors import ApiError
+from app.schemas import (
+    ErrorCode,
+    FramesResponse,
+    HealthResponse,
+    RunDetail,
+    RunListItem,
+    ScenarioInfo,
+    SimStartResponse,
+    SimStatus,
+    SimStopResponse,
+    StartRunRequest,
+    WorldSnapshot,
+)
+from app.sim.catalogue import base_world, list_scenarios
+from app.sim.engine import RunEngine
+
+router = APIRouter(prefix="/api")
+
+
+def _engine(request: Request) -> RunEngine:
+    engine: RunEngine = request.app.state.engine
+    return engine
+
+
+def _database(request: Request) -> Database:
+    database: Database = request.app.state.db
+    return database
+
+
+@router.get("/health", response_model=HealthResponse)
+async def health(request: Request) -> HealthResponse:
+    status = _engine(request).status()
+    return HealthResponse(status="ok", engineRunning=status.running, runId=status.runId)
+
+
+@router.get("/world", response_model=WorldSnapshot)
+async def world() -> WorldSnapshot:
+    return base_world()
+
+
+@router.get("/scenarios", response_model=list[ScenarioInfo])
+async def scenarios() -> list[ScenarioInfo]:
+    return list_scenarios()
+
+
+@router.post("/sim/start", response_model=SimStartResponse)
+async def sim_start(payload: StartRunRequest, request: Request) -> SimStartResponse:
+    run = await _engine(request).start_run(payload.scenarioId, payload.seed, payload.speed)
+    return SimStartResponse(run=run)
+
+
+@router.post("/sim/stop", response_model=SimStopResponse)
+async def sim_stop(request: Request) -> SimStopResponse:
+    run_id = await _engine(request).stop_run()
+    return SimStopResponse(ok=True, runId=run_id)
+
+
+@router.get("/sim/status", response_model=SimStatus)
+async def sim_status(request: Request) -> SimStatus:
+    return _engine(request).status()
+
+
+@router.get("/runs", response_model=list[RunListItem])
+async def runs(request: Request) -> list[RunListItem]:
+    return await _database(request).list_runs()
+
+
+@router.get("/runs/{run_id}", response_model=RunDetail)
+async def run_detail(run_id: str, request: Request) -> RunDetail:
+    detail = await _database(request).get_run_detail(run_id)
+    if detail is None:
+        raise ApiError(404, ErrorCode.RUN_NOT_FOUND, f"Run '{run_id}' not found")
+    return detail
+
+
+@router.get("/runs/{run_id}/frames", response_model=FramesResponse)
+async def run_frames(run_id: str, request: Request) -> FramesResponse:
+    frames = await _database(request).get_frames(run_id)
+    if frames is None:
+        raise ApiError(404, ErrorCode.RUN_NOT_FOUND, f"Run '{run_id}' not found")
+    return FramesResponse(runId=run_id, frames=frames)
