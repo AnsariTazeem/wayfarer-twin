@@ -1,3 +1,4 @@
+import { CircleAlert, Info, LocateFixed, OctagonAlert } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react'
 import { formatEventTime } from '../../replay/eventMarkers'
 import type { Event, TelemetryFrame } from '../../types/generated'
@@ -6,9 +7,9 @@ import './mission.css'
 import './event-location.css'
 
 const SEVERITY = {
-  info: { label: 'Info', tone: 'info', symbol: 'i' },
-  warning: { label: 'Warning', tone: 'warn', symbol: '!' },
-  critical: { label: 'Critical', tone: 'fault', symbol: '×' },
+  info: { label: 'Info', tone: 'info', Icon: Info },
+  warning: { label: 'Warning', tone: 'warn', Icon: CircleAlert },
+  critical: { label: 'Critical', tone: 'fault', Icon: OctagonAlert },
 } as const
 
 interface EventFeedProps {
@@ -54,6 +55,7 @@ export function EventLocation({
         disabled={!frame}
         onClick={onLocate}
       >
+        <LocateFixed size={16} aria-hidden="true" />
         {located ? 'Show located pose' : 'Locate'}
       </button>
     </div>
@@ -113,7 +115,7 @@ export function EventFeed({
                 : `${formatMetric(event.t, 2)} s`}
             </span>
             <span className="mission-tag" data-tone={severity.tone}>
-              <span aria-hidden="true">{severity.symbol}</span>
+              <severity.Icon size={14} aria-hidden="true" />
               {severity.label}
             </span>
             <span className="mission-event-message">{event.message}</span>

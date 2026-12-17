@@ -1,7 +1,7 @@
 .mission-controls,
 .mission-hud {
   display: grid;
-  gap: var(--space-3, 12px);
+  gap: var(--space-3);
 }
 .mission-controls p,
 .mission-dialog p,
@@ -16,85 +16,98 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
+}
+.mission-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-quiet);
+}
+.mission-switch .button {
+  min-width: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-inset);
+  color: var(--text-secondary);
 }
 .mission-switch .button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-@media (forced-colors: active) {
-  .mission-switch .button[aria-pressed='true'],
-  .mission-event-row[aria-current='true'] .mission-event-time {
-    text-decoration: underline double;
-    text-underline-offset: 0.2em;
-  }
-
-  .mission-switch .button:focus-visible,
-  .mission-events button.mission-event-row:focus-visible {
-    outline-color: Highlight;
-  }
+  background: var(--control-selected-surface);
+  color: var(--accent);
+  border-color: currentColor;
 }
 .mission-run-status {
   color: var(--text-secondary);
+  font-size: var(--type-small);
 }
 .mission-clock,
 .mission-metric dd,
 .mission-event-time {
-  font-family: var(--font-data, monospace);
+  font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
 }
 .mission-clock {
   margin-inline-start: auto;
   white-space: nowrap;
+  color: var(--text-main);
 }
 .mission-control-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
-  gap: var(--space-2, 8px);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-2);
 }
 .mission-control-grid label,
 .mission-advanced label {
   display: grid;
-  gap: var(--space-1, 4px);
+  gap: var(--space-1);
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: var(--type-small);
+  font-weight: 550;
 }
 .mission-control-grid select,
 .mission-advanced input {
   width: 100%;
   min-width: 0;
-  padding: var(--space-2, 8px);
+  min-height: 38px;
+  padding: var(--space-2);
   background: var(--surface-quiet);
   color: var(--text-main);
   border: 1px solid var(--line-emphasis);
-  border-radius: var(--radius-control, 6px);
-  font: inherit;
+  border-radius: var(--radius-control);
+  font: 450 var(--type-small) var(--font-ui);
 }
 .mission-dialog {
   width: min(900px, calc(100% - 32px));
   max-height: calc(100% - 32px);
-  padding: var(--space-5, 22px);
+  padding: clamp(var(--space-4), 3vw, 2rem);
   border: 1px solid var(--line-emphasis);
-  border-radius: var(--radius-panel, 12px);
+  border-radius: var(--radius-panel);
   background: var(--surface-panel);
   color: var(--text-main);
+  box-shadow: var(--shadow-panel);
 }
 .mission-dialog::backdrop {
-  background: color-mix(in srgb, var(--surface-base) 78%, transparent);
+  background: var(--scrim);
 }
 .mission-dialog > * + * {
-  margin-block-start: var(--space-3, 12px);
+  margin-block-start: var(--space-4);
 }
 .mission-dialog-head,
 .mission-card header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: var(--space-3, 12px);
+  gap: var(--space-3);
 }
-.mission-dialog h2,
-.mission-scenario h3,
-.mission-scenario h4 {
+.mission-dialog-head h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  letter-spacing: -0.025em;
+}
+.mission-scenario :is(h3, h4) {
   margin: 0;
 }
 .mission-dialog-head p,
@@ -104,49 +117,72 @@
 .mission-event-time {
   color: var(--text-secondary);
 }
+.mission-note,
+.mission-dialog-head p,
+.mission-scenario p,
+.mission-scenario li {
+  font-size: var(--type-small);
+  line-height: 1.5;
+}
 .mission-catalog {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4, 16px);
+  gap: var(--space-3);
   padding: 0;
   margin-block-end: 0;
-}
-.mission-scenario,
-.mission-card {
-  padding: var(--space-3, 12px);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-panel, 12px);
-  background: var(--surface-quiet);
 }
 .mission-scenario {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-quiet);
+}
+.mission-scenario h3,
+.mission-card h3 {
+  font-size: var(--type-body);
+  line-height: 1.4;
+  font-weight: 650;
 }
 .mission-scenario header h3 {
-  margin-block-start: 4px;
+  margin-block-start: var(--space-2);
+  font-size: var(--type-title);
+  letter-spacing: -0.02em;
+}
+.mission-scenario h4 {
+  font-size: var(--type-small);
+}
+.mission-scenario h4 + ul {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-5);
 }
 .mission-scenario .button-primary {
-  align-self: flex-start;
+  max-width: 100%;
   margin-block-start: auto;
+  white-space: normal;
 }
 .mission-tags {
   margin: 0;
   padding: 0;
+  gap: var(--space-1);
   list-style: none;
 }
 .mission-tag {
   display: inline-flex;
-  gap: var(--space-1, 4px);
+  gap: var(--space-1);
   width: fit-content;
-  padding: 2px 6px;
-  color: var(--text-main);
+  padding: 1px 6px;
+  color: var(--text-secondary);
   background: var(--surface-raised);
   border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-pill, 99px);
-  font-size: 0.72rem;
-  line-height: 1.4;
+  border-radius: var(--radius-inset);
+  font-size: var(--type-caption);
+  line-height: 1.5;
+  font-weight: 550;
 }
 .mission-tag[data-tone='good'],
 .mission-tag[data-difficulty='Nominal'] {
@@ -161,25 +197,54 @@
 .mission-error {
   color: var(--signal-fault);
 }
+.mission-advanced {
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--line-subtle);
+  font-size: var(--type-small);
+}
+.mission-advanced summary {
+  width: fit-content;
+  padding-block: var(--space-2);
+  cursor: pointer;
+  font-weight: 600;
+}
+.mission-advanced label {
+  margin-block: var(--space-1);
+}
 .mission-advanced input {
   max-width: 17em;
+  margin-block-end: var(--space-2);
+}
+.mission-card {
+  min-inline-size: 0;
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--line-subtle);
 }
 .mission-card > dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3, 12px);
-  margin: var(--space-3, 12px) 0 0;
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0 0;
 }
 .mission-metric dt {
-  font-size: 0.75rem;
+  font-size: var(--type-caption);
+  line-height: 1.35;
 }
 .mission-metric dd {
   margin: 2px 0 0;
   overflow-wrap: anywhere;
+  font-size: var(--type-metric);
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+.mission-metric--text dd {
+  font: 550 var(--type-body)/1.5 var(--font-ui);
+  letter-spacing: normal;
 }
 .mission-metric dd span {
-  color: var(--text-quiet);
-  font-size: 0.75em;
+  color: var(--text-secondary);
+  font: 450 var(--type-caption) var(--font-ui);
+  letter-spacing: normal;
   white-space: nowrap;
 }
 .mission-events {
@@ -189,55 +254,81 @@
   overflow-y: auto;
   max-height: 20rem;
 }
+.mission-events > li + li {
+  border-block-start: 1px solid var(--line-subtle);
+}
 .mission-event-row {
   display: grid;
-  grid-template-columns: minmax(5ch, auto) minmax(5.5ch, auto) minmax(0, 1fr);
-  align-items: baseline;
-  gap: var(--space-2, 8px);
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
   width: 100%;
-  padding: var(--space-2, 8px);
+  padding: var(--space-2) var(--space-3);
   border: 0;
-  border-bottom: 1px solid var(--line-subtle);
+  border-inline-start: 3px solid transparent;
   background: transparent;
   color: var(--text-main);
-  text-align: left;
+  text-align: start;
   font: inherit;
 }
+.mission-event-row .mission-tag {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
 .mission-events li[data-reached='true'] {
-  background: var(--surface-raised);
+  background: var(--surface-quiet);
 }
 button.mission-event-row {
   cursor: pointer;
 }
-button.mission-event-row:hover {
-  background: var(--surface-quiet);
+button.mission-event-row:is(:hover, :focus-visible) {
+  background: var(--control-hover-surface);
 }
 button.mission-event-row:focus-visible,
 .mission-dialog :is(button, input, summary):focus-visible,
 .mission-controls select:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .mission-event-time {
-  font-size: 0.78rem;
+  font-size: var(--type-caption);
   white-space: nowrap;
 }
 .mission-event-message {
+  grid-column: 1 / -1;
   overflow-wrap: anywhere;
-  font-size: 0.86rem;
+  font-size: var(--type-small);
+  line-height: 1.45;
 }
-@media (max-width: 1199px) {
+@media (max-width: 43rem) {
   .mission-catalog {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 389px) {
-  .mission-control-grid,
-  .mission-card > dl {
+@media (max-width: 23rem) {
+  .mission-control-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
+@media (pointer: coarse) {
+  .mission-control-grid select,
+  .mission-advanced :is(input, summary),
+  .mission-switch .button {
+    min-height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .mission-switch .button[aria-pressed='true'],
+  .mission-event-row[aria-current='true'] .mission-event-time {
+    text-decoration: underline double;
+    text-underline-offset: 0.2em;
+  }
+  .mission-switch .button:focus-visible,
+  .mission-events button.mission-event-row:focus-visible {
+    outline-color: Highlight;
+  }
+}
 .mission-card > .compass-dial {
-  margin-block-start: var(--space-3, 12px);
+  margin-block-start: var(--space-3);
 }

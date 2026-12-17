@@ -6,7 +6,7 @@
   flex-wrap: wrap;
   padding: var(--space-3, 12px);
   border-inline-start: 3px solid var(--accent);
-  background: var(--surface-raised);
+  background: var(--control-selected-surface);
   overflow-wrap: anywhere;
 }
 
@@ -17,7 +17,7 @@
 
 .event-location strong,
 .event-location p {
-  font-size: 0.85rem;
+  font-size: var(--type-small);
 }
 
 .event-location p {
@@ -27,6 +27,7 @@
 }
 
 .mission-event-row[aria-current='true'] {
-  box-shadow: inset 3px 0 var(--accent);
+  border-inline-start-color: var(--accent);
+  background: var(--control-selected-surface);
   font-weight: 600;
 }
