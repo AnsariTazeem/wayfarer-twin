@@ -57,7 +57,7 @@ export function TwinViewport({ frame, world, speed }: TwinViewportProps) {
 
   useEffect(() => {
     if (frame) stageRef.current?.applyFrame(frame)
-  }, [frame])
+  }, [frame, world])
 
   return <div className="twin-stage" ref={containerRef} data-testid="twin-stage" />
 }

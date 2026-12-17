@@ -215,6 +215,7 @@ describe('App', () => {
 
     expect(await screen.findByText(/3 frames · 2 events/)).toBeInTheDocument()
     expect(screen.getByText('Last saved frame t = 0.10 s · seq 2')).toBeInTheDocument()
+    expect(screen.getByText('t = 0.10 s')).toBeInTheDocument()
     expect(fetchCall(`/api/runs/${TEST_RUN_ID}`)).toBeTruthy()
     expect(fetchCall(`/api/runs/${TEST_RUN_ID}/frames`)).toBeTruthy()
   })

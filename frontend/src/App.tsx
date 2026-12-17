@@ -128,8 +128,10 @@ export default function App() {
   }
 
   const archiveLastFrame = archive?.frames.frames.at(-1) ?? null
-  const displayFrame = live.activeRun ? live.frame : (archiveLastFrame ?? live.frame)
-  const speed = live.activeRun?.speed ?? live.finished?.run.speed ?? 1
+  const displayRun = live.activeRun ?? archive?.detail ?? live.finished?.run
+  const displayFrame = !live.activeRun && archive ? archiveLastFrame : live.frame
+  const displayWorld = displayRun?.world ?? world
+  const speed = displayRun?.speed ?? 1
   const finishedEvents = live.finished
     ? live.finished.summary.eventCounts.info +
       live.finished.summary.eventCounts.warning +
@@ -154,10 +156,10 @@ export default function App() {
 
       <div className="layout">
         <section className="panel stage-panel" aria-label="Live 3D twin">
-          <TwinViewport frame={displayFrame} world={world} speed={speed} />
+          <TwinViewport frame={displayFrame} world={displayWorld} speed={speed} />
           <div className="stage-caption">
-            <span>{live.activeRun ? live.activeRun.scenarioName : 'Arena overview'}</span>
-            <span>{live.frame ? `t = ${live.frame.t.toFixed(2)} s` : 'idle'}</span>
+            <span>{displayRun?.scenarioName ?? 'Arena overview'}</span>
+            <span>{displayFrame ? `t = ${displayFrame.t.toFixed(2)} s` : 'idle'}</span>
           </div>
         </section>
 
