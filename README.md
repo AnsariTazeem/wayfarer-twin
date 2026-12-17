@@ -55,6 +55,8 @@ npm run dev
 Open <http://localhost:5173/>, select a scenario in Mission Control and choose **Start run**.
 Check the backend at <http://127.0.0.1:8000/api/health> if the dashboard stays disconnected.
 Vite proxies `/api` and `/ws` so the browser can use a single address in development.
+The backend writes structured events to stdout. Its local Prometheus endpoint is `/metrics`;
+see [health, logs and metrics](docs/operations.md#health-logs-and-metrics).
 
 For a single-server local preview, run `npm run build` from `frontend/`, then start the backend
 and open <http://127.0.0.1:8000/>. The build must exist when the backend starts.

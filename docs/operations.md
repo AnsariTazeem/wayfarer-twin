@@ -16,17 +16,28 @@ resolved from the server’s working directory.
 | `SIM_SPEED_DEFAULT` | `1.0` | Initial live speed multiplier; valid range is 0.5 to 4.0. |
 | `STATIC_DIR` | Repository’s `frontend/dist` | Built dashboard path. An empty value disables SPA serving. Build assets before starting the server. |
 | `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated HTTP CORS origins. Not required for a same-origin built dashboard. |
+| `METRICS_ENABLED` | `true` | Set to `false` to disable collection and return `404` from `/metrics`. |
 
-## Health and logs
+## Health, logs and metrics
 
 `GET /api/health` returns `status: "ok"`, `engineRunning` and an active `runId` when one
 exists. `engineRunning: false` is normal while idle. Use `GET /api/sim/status` to see whether
 the simulation clock is advancing during a run. An online transport indicator alone cannot
 guarantee fresh frames.
 
-For a local process, use the Uvicorn console and application logs to check startup failure and
-database write errors. If a run cannot be saved, the engine retries; inspect database path,
-directory permissions and free disk space before repeatedly issuing new commands.
+The application writes one JSON object per event to stdout. Use the `event` field to find startup,
+run, WebSocket and database activity. Run events can include a `runId` and `scenarioId`. Application
+logs do not include request bodies or environment values. The [local launch command](../README.md#run-locally)
+disables Uvicorn’s raw access logs. If a run cannot be saved, the engine retries; inspect the
+database path, directory permissions and free disk space before repeatedly issuing new commands.
+
+The backend exposes local Prometheus-format metrics for live clients, emitted frames and events,
+runs, loop lag, database flushes and HTTP traffic. HTTP metrics use route templates, not individual
+run IDs. Keep `/metrics` on loopback or a trusted network; do not route it to a public ingress.
+
+```sh
+curl --fail --silent --show-error http://127.0.0.1:8000/metrics
+```
 
 ## Backup, export and restart
 
