@@ -1,0 +1,51 @@
+import { toThreeXZ } from '../lib/pose'
+import type { Pose } from '../types/generated'
+
+export type CameraPreset = 'overview' | 'top' | 'chase' | 'free'
+
+export interface CameraPoint {
+  x: number
+  y: number
+  z: number
+}
+
+export interface CameraView {
+  position: CameraPoint
+  target: CameraPoint
+}
+
+export const CAMERAS = {
+  overview: { position: { x: 0, y: 10.8, z: 8.6 }, target: { x: 0, y: 0, z: 0.6 } },
+  // A small north-facing tilt avoids a singular lookAt straight down with +Y up.
+  top: { position: { x: 0, y: 15.5, z: 0.01 }, target: { x: 0, y: 0, z: 0 } },
+} as const satisfies Readonly<Record<'overview' | 'top', CameraView>>
+
+export const CAMERA_TWEEN_SECONDS = 0.55
+export const CHASE_DISTANCE_M = 2.7
+export const CHASE_HEIGHT_M = 1.85
+
+export function cameraEase(alpha: number): number {
+  const t = Math.min(1, Math.max(0, alpha))
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+}
+
+export function chaseBlend(dtSeconds: number): number {
+  return dtSeconds > 0 ? -Math.expm1(-dtSeconds * 4.5) : 0
+}
+
+/** Compute a view behind the displayed heading in Three coordinates. Reuse out per frame. */
+export function chasePose(
+  pose: Pose,
+  out: CameraView = { position: { x: 0, y: 0, z: 0 }, target: { x: 0, y: 0, z: 0 } },
+): CameraView {
+  const { x, z } = toThreeXZ(pose.x, pose.y)
+  const forwardX = Math.cos(pose.theta)
+  const forwardZ = -Math.sin(pose.theta)
+  out.position.x = x - forwardX * CHASE_DISTANCE_M
+  out.position.y = CHASE_HEIGHT_M
+  out.position.z = z - forwardZ * CHASE_DISTANCE_M
+  out.target.x = x + forwardX * 0.5
+  out.target.y = 0.25
+  out.target.z = z + forwardZ * 0.5
+  return out
+}
