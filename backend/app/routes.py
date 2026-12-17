@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 
-from app.database import Database
+from app.database import Database, DeleteRunResult
 from app.errors import ApiError
 from app.schemas import (
     ErrorCode,
+    ExportBundle,
     FramesResponse,
     HealthResponse,
     RunDetail,
@@ -95,3 +96,24 @@ async def run_frames(run_id: str, request: Request) -> FramesResponse:
     if frames is None:
         raise ApiError(404, ErrorCode.RUN_NOT_FOUND, f"Run '{run_id}' not found")
     return FramesResponse(runId=run_id, frames=frames)
+
+
+@router.get("/runs/{run_id}/export", response_model=ExportBundle)
+async def export_run(run_id: str, request: Request, response: Response) -> ExportBundle:
+    bundle = await _database(request).export_run(run_id)
+    if bundle is None:
+        raise ApiError(404, ErrorCode.RUN_NOT_FOUND, f"Run '{run_id}' not found")
+    response.headers["Content-Disposition"] = (
+        f'attachment; filename="wayfarer-run-{bundle.run.id}.json"'
+    )
+    return bundle
+
+
+@router.delete("/runs/{run_id}", status_code=204, response_class=Response)
+async def delete_run(run_id: str, request: Request) -> Response:
+    result = await _database(request).delete_run(run_id)
+    if result is DeleteRunResult.ACTIVE:
+        raise ApiError(409, ErrorCode.RUN_ACTIVE, "Stop the active run before deleting it")
+    if result is DeleteRunResult.MISSING:
+        raise ApiError(404, ErrorCode.RUN_NOT_FOUND, f"Run '{run_id}' not found")
+    return Response(status_code=204)
