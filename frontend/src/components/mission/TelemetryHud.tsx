@@ -1,5 +1,5 @@
 import type { TelemetryFrame, WorldSnapshot } from '../../types/generated'
-import { degrees, formatMetric } from './missionModel'
+import { degrees, formatMetric, headingDegrees } from './missionModel'
 import './mission.css'
 
 interface MetricProps {
@@ -49,7 +49,7 @@ export function TelemetryHud({
         <dl>
           <Metric label="Observed X" value={pose.x} unit="m" />
           <Metric label="Observed Y" value={pose.y} unit="m" />
-          <Metric label="Heading" value={degrees(pose.theta)} unit="°" precision={1} />
+          <Metric label="Heading" value={headingDegrees(pose.theta)} unit="°" precision={0} />
           <div className="mission-metric">
             <dt>Target</dt>
             <dd>{target?.name ?? `Waypoint ${targetWaypoint}`}</dd>

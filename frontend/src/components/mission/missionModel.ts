@@ -22,6 +22,11 @@ export function launchRequest(
 
 export const degrees = (radians: number) => (radians * 180) / Math.PI
 
+/** North is +Y and clockwise from north, matching the compass display. */
+export function headingDegrees(thetaRad: number): number {
+  return Math.round((((90 - degrees(thetaRad)) % 360) + 360) % 360) % 360
+}
+
 export function formatMetric(number: number | null | undefined, precision: number): string {
   return number === null || number === undefined || !Number.isFinite(number)
     ? '\u2014'

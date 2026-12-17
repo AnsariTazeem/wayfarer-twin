@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { makeEvent, makeFrame, makeWorld, TEST_RUN_ID } from '../../test/fixtures'
 import { EventFeed } from './EventFeed'
 import { TelemetryHud } from './TelemetryHud'
+import { headingDegrees } from './missionModel'
 
 it('formats real units including precision, docking label, and invalid ranges', () => {
   const frame = makeFrame(1)
@@ -15,7 +16,7 @@ it('formats real units including precision, docking label, and invalid ranges', 
   frame.sensors.lidar = { valid: false, frontRangeM: 0.3, minRangeM: 0.1, drops: 7, rangesM: [] }
   const view = render(<TelemetryHud frame={frame} world={world} />)
   const motion = screen.getByRole('region', { name: 'Position and motion' })
-  expect(motion).toHaveTextContent('Heading90.0 \u00b0')
+  expect(motion).toHaveTextContent('Heading0 \u00b0')
   expect(motion).toHaveTextContent('Observed X0.00 m')
   expect(motion).toHaveTextContent('Finish dock')
   const battery = screen.getByRole('region', { name: 'Battery and thermal' })
@@ -58,4 +59,10 @@ it('filters mixed sources, orders ties, and only makes replay events seekable', 
   expect(seek).toHaveBeenCalledExactlyOnceWith(2)
   expect(rows[2]).toHaveAttribute('data-reached', 'true')
   expect(rows[3]).not.toHaveAttribute('data-reached')
+})
+
+it('uses clockwise navigation bearings and wraps north without displaying 360 degrees', () => {
+  expect([Math.PI / 2, 0, -Math.PI / 2, Math.PI, Math.PI / 2 + 0.001].map(headingDegrees)).toEqual([
+    0, 90, 180, 270, 0,
+  ])
 })
