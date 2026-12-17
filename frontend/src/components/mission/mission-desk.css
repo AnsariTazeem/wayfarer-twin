@@ -1,0 +1,130 @@
+/* A single instrument column, not a stack of nested cards. */
+.mission-desk {
+  gap: var(--space-3);
+}
+.mission-desk .mission-switch {
+  gap: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line-subtle);
+  border-radius: 0;
+  padding: 0;
+  background: none;
+}
+.mission-desk .mission-switch .button {
+  justify-content: center;
+  min-height: 38px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+.mission-desk .mission-switch .button[aria-pressed='true'] {
+  border-bottom-color: currentColor;
+  color: var(--accent);
+  background: none;
+}
+.mission-desk .mission-switch .button:hover {
+  background: var(--control-hover-surface);
+}
+.mission-desk .mission-run-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  padding-block: var(--space-1);
+}
+.mission-run-status > div {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.mission-run-status > div:last-child {
+  text-align: end;
+}
+.mission-desk .desk-label,
+.mission-desk .mission-control-grid label {
+  color: var(--text-secondary);
+  font: 550 var(--type-caption)/1.35 var(--font-ui);
+}
+.mission-desk .mission-tag[role='status'] {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.mission-desk .mission-clock {
+  font-weight: 550;
+}
+.mission-desk .mission-control-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mission-desk .mission-control-grid label:last-child {
+  grid-template-columns: minmax(0, 1fr) minmax(4.25rem, auto);
+  align-items: center;
+}
+.mission-desk .mission-control-grid select {
+  background: var(--surface-panel);
+  font-size: var(--type-small);
+}
+.mission-desk .mission-library-link {
+  justify-content: flex-start;
+  width: 100%;
+  padding-inline: 0;
+  color: var(--text-secondary);
+  background: none;
+  border-color: transparent;
+}
+.mission-library-link svg:last-child {
+  margin-inline-start: auto;
+}
+.mission-desk .mission-library-link:is(:hover, :focus-visible) {
+  color: var(--text-main);
+  background: var(--control-hover-surface);
+}
+.mission-desk + .mission-actions > .button {
+  justify-content: center;
+  width: 100%;
+}
+.mission-catalog-dialog .mission-catalog {
+  gap: 0 var(--space-5);
+}
+.mission-catalog-dialog .mission-scenario {
+  gap: var(--space-2);
+  align-items: stretch;
+  padding: var(--space-4) 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-block-start: 1px solid var(--line-subtle);
+}
+.mission-catalog-dialog .scenario-duration {
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+.scenario-briefing {
+  min-width: 0;
+  font-size: var(--type-small);
+}
+.scenario-briefing summary {
+  width: fit-content;
+  display: list-item;
+  padding-block: var(--space-2);
+  color: var(--text-main);
+  cursor: pointer;
+}
+.scenario-briefing summary svg {
+  vertical-align: text-bottom;
+  margin-inline-end: 2px;
+}
+.scenario-briefing > :not(summary) {
+  margin-block: var(--space-2);
+}
+.mission-catalog-dialog .mission-scenario > .button {
+  align-self: start;
+}
+@media (pointer: coarse) {
+  .mission-desk .mission-switch .button,
+  .scenario-briefing summary {
+    min-height: 44px;
+  }
+}

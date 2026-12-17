@@ -46,6 +46,15 @@ it('uses API catalog metadata, validates seed, and restores focus on accepted la
   const card = within(modal).getByTestId('scenario-card-test-scenario-1')
   expect(card).toHaveTextContent('Active scenario')
   expect(card).toHaveTextContent('41 sim s')
+  const briefingToggle = within(card).getByText('Mission briefing')
+  const briefing = briefingToggle.closest('details')
+  expect(briefing).not.toHaveAttribute('open')
+  fireEvent.click(briefingToggle)
+  expect(briefing).toHaveAttribute('open')
+  expect(within(card).getByRole('heading', { name: 'What to observe' })).toBeVisible()
+  expect(briefing?.contains(within(card).getByRole('button', { name: 'Launch Scenario 1' }))).toBe(
+    false,
+  )
   expect(card).toHaveTextContent('Steady waypoint tracking')
   expect(card).toHaveTextContent('Nominal')
   expect(card).toHaveTextContent('baseline')

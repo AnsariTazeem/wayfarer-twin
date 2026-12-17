@@ -1,4 +1,4 @@
-import { Library, X } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Library, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import type { ScenarioInfo, StartRunRequest } from '../../types/generated'
 import { launchRequest, type CatalogState } from './missionModel'
@@ -49,7 +49,7 @@ export function ScenarioLibrary({
   return (
     <>
       <button
-        className="button button-secondary"
+        className="button mission-library-link"
         data-testid="btn-open-library"
         type="button"
         ref={opener}
@@ -57,17 +57,18 @@ export function ScenarioLibrary({
       >
         <Library size={16} aria-hidden="true" />
         Scenario library
+        <ArrowUpRight size={14} aria-hidden="true" />
       </button>
       <dialog
         ref={dialog}
-        className="mission-dialog"
+        className="mission-dialog mission-catalog-dialog"
         aria-labelledby={title}
         onClose={() => opener.current?.focus()}
       >
         <header className="mission-dialog-head">
           <div>
             <h2 id={title}>Scenario library</h2>
-            <p>Choose a simulated mission and see what to watch.</p>
+            <p>Compare missions, inspect their briefings, and choose a run.</p>
           </div>
           <button
             type="button"
@@ -137,27 +138,32 @@ export function ScenarioLibrary({
                 <h3>{scenario.name}</h3>
                 <p>{scenario.subtitle}</p>
               </header>
-              <ul className="mission-tags" aria-label="Tags">
-                {scenario.tags.map((tag) => (
-                  <li className="mission-tag" key={tag}>
-                    {tag}
-                  </li>
-                ))}
-              </ul>
-              <p>{scenario.description}</p>
-              <p>
+              <p className="scenario-duration">
                 <strong>Estimated:</strong> {scenario.estimatedDurationS} sim s
               </p>
-              {scenario.observe.length ? (
-                <div>
-                  <h4>What to observe</h4>
-                  <ul>
-                    {scenario.observe.map((note) => (
-                      <li key={note}>{note}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
+              <details className="scenario-briefing">
+                <summary>
+                  <BookOpen size={14} aria-hidden="true" /> Mission briefing
+                </summary>
+                <ul className="mission-tags" aria-label="Tags">
+                  {scenario.tags.map((tag) => (
+                    <li className="mission-tag" key={tag}>
+                      {tag}
+                    </li>
+                  ))}
+                </ul>
+                <p>{scenario.description}</p>
+                {scenario.observe.length ? (
+                  <div>
+                    <h4>What to observe</h4>
+                    <ul>
+                      {scenario.observe.map((note) => (
+                        <li key={note}>{note}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </details>
               <button
                 type="button"
                 className="button button-primary"
