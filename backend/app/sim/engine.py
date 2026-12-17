@@ -1,7 +1,7 @@
 """Run lifecycle engine: pace the deterministic simulation and persist telemetry.
 
-The supervisor advances a shared simulation session at 20 Hz sim time,
-broadcasts frames and events through the WebSocket hub, and buffers frames for
+The supervisor advances a shared simulation session at 100 Hz sim time,
+broadcasts 20 Hz frames and events through the WebSocket hub, and buffers frames for
 SQLite. The engine never awaits client I/O; persistence flushes use short
 transactions.
 """
@@ -12,7 +12,6 @@ import asyncio
 import contextlib
 import logging
 import secrets
-from bisect import bisect_left
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -24,6 +23,7 @@ from app.hub import ConnectionManager
 from app.schemas import (
     ROBOT_ID,
     SCHEMA_VERSION,
+    ErrorCode,
     Event,
     HelloMessage,
     RunMeta,
@@ -33,8 +33,8 @@ from app.schemas import (
     TelemetryFrame,
 )
 from app.schemas.api import MAX_SEED
-from app.schemas.telemetry import FRAME_PERIOD_S
 from app.sim.catalogue import DEFAULT_SEEDS, get_scenario
+from app.sim.pacing import SimulationClock
 from app.sim.simulation import SimulationSession, SimulationTick
 from app.sim.summary import summarize
 
@@ -42,7 +42,6 @@ logger = logging.getLogger(__name__)
 
 FLUSH_INTERVAL_WALL_S = 0.5
 FLUSH_FRAME_BATCH = 80
-MAX_CATCH_UP_FRAMES = 5
 MAX_LOOP_SLEEP_S = 0.02
 MIN_LOOP_SLEEP_S = 0.001
 
@@ -50,8 +49,7 @@ MIN_LOOP_SLEEP_S = 0.001
 @dataclass
 class ActiveRun:
     meta: RunMeta
-    speed: float
-    anchor_wall: float
+    clock: SimulationClock
     last_flush_wall: float
     session: SimulationSession
     pending_frames: list[TelemetryFrame] = field(default_factory=list)
@@ -77,6 +75,8 @@ class RunEngine:
     # -- lifecycle ---------------------------------------------------------
 
     async def start(self) -> None:
+        if self._task is not None and not self._task.done():
+            return
         self._stopping = False
         self._task = asyncio.create_task(self._run_loop(), name="wayfarer-engine-loop")
 
@@ -149,8 +149,7 @@ class RunEngine:
             now = loop.time()
             run = ActiveRun(
                 meta=meta,
-                speed=run_speed,
-                anchor_wall=now,
+                clock=SimulationClock(anchor_wall=now, speed=run_speed),
                 last_flush_wall=now,
                 session=session,
             )
@@ -170,6 +169,18 @@ class RunEngine:
             await self._abort_active(run, reason)
             return run.meta.id
 
+    async def set_speed(self, speed: float) -> float:
+        async with self._lock:
+            run = self._active
+            if run is None or run.session.finished:
+                raise ApiError(409, ErrorCode.NO_ACTIVE_RUN, "No run is active")
+            now = asyncio.get_running_loop().time()
+            self._reanchor_if_behind(run, now)
+            run.clock.change_speed(now, speed)
+            self._speed = speed
+            self._wake.set()
+            return speed
+
     # -- queries -----------------------------------------------------------
 
     def status(self) -> SimStatus:
@@ -188,7 +199,7 @@ class RunEngine:
             runId=run.meta.id,
             scenarioId=run.meta.scenarioId,
             simTimeS=sim_time,
-            speed=run.meta.speed,
+            speed=run.clock.speed,
         )
 
     def hello_message(self) -> dict[str, Any]:
@@ -208,7 +219,7 @@ class RunEngine:
                 activeRun=run.meta,
                 snapshotFrame=run.last_frame,
                 events=list(run.session.events),
-                simSpeed=run.meta.speed,
+                simSpeed=run.clock.speed,
                 simStatus=self.status(),
             )
         return message.model_dump(mode="json")
@@ -221,18 +232,18 @@ class RunEngine:
             wait_timeout: float | None = None
             has_run = False
             async with self._lock:
+                if self._stopping:
+                    return
                 run = self._active
                 if run is None:
                     self._wake.clear()
                 else:
                     has_run = True
-                    due_seq = int((loop.time() - run.anchor_wall) * run.speed / FRAME_PERIOD_S)
-                    # A suspended or lagging process catches up without monopolizing
-                    # command handling, client writers, or the lifecycle lock.
-                    due_seq = min(due_seq, len(run.session.frames) + MAX_CATCH_UP_FRAMES - 1)
-                    while len(run.session.frames) <= due_seq:
+                    now = loop.time()
+                    self._reanchor_if_behind(run, now)
+                    for _ in range(run.clock.due_count(now, run.session.tick_index)):
                         try:
-                            tick = run.session.advance_to_frame()
+                            tick = run.session.step()
                         except Exception:
                             logger.exception("Simulation failed for run %s", run.meta.id)
                             await self._abort_active(run, "internal_error")
@@ -254,10 +265,7 @@ class RunEngine:
                         ):
                             await self._flush(run, now)
                     if self._active is run:
-                        next_due = (
-                            run.anchor_wall + len(run.session.frames) * FRAME_PERIOD_S / run.speed
-                        )
-                        remaining = next_due - loop.time()
+                        remaining = run.clock.time_until_tick(loop.time(), run.session.tick_index)
                         wait_timeout = max(MIN_LOOP_SLEEP_S, min(remaining, MAX_LOOP_SLEEP_S))
                         self._wake.clear()
 
@@ -269,23 +277,23 @@ class RunEngine:
 
     # -- internals ---------------------------------------------------------
 
-    def _emit_tick(self, run: ActiveRun, tick: SimulationTick) -> None:
-        """Interleave physics events and the telemetry frame in simulation-time order."""
-        frame = tick.frame
-        if frame is None:
-            for event in tick.events:
-                self._broadcast_event(event)
-            return
+    def _reanchor_if_behind(self, run: ActiveRun, now: float) -> None:
+        lag = run.clock.reanchor_if_behind(now, run.session.tick_index)
+        if lag:
+            logger.warning(
+                "Simulation clock re-anchored for %s (%s ticks behind)", run.meta.id, lag
+            )
 
-        # An event may occur on a 100 Hz physics step between two 20 Hz frames.
-        split = bisect_left(tick.events, frame.t, key=lambda event: event.t)
-        for event in tick.events[:split]:
-            self._broadcast_event(event)
-        run.pending_frames.append(frame)
-        self._hub.broadcast(
-            {"type": "frame", "runId": run.meta.id, "frame": frame.model_dump(mode="json")}
-        )
-        for event in tick.events[split:]:
+    def _emit_tick(self, run: ActiveRun, tick: SimulationTick) -> None:
+        # Each 10 ms step can emit events, but only every fifth emits a frame.
+        # When a step has both, send its frame first and its events in eventSeq order.
+        frame = tick.frame
+        if frame is not None:
+            run.pending_frames.append(frame)
+            self._hub.broadcast(
+                {"type": "frame", "runId": run.meta.id, "frame": frame.model_dump(mode="json")}
+            )
+        for event in tick.events:
             self._broadcast_event(event)
 
     def _broadcast_event(self, event: Event) -> None:

@@ -254,3 +254,37 @@ def test_archive_list_is_newest_first(client: TestClient) -> None:
 
     listed = client.get("/api/runs").json()
     assert [item["id"] for item in listed] == list(reversed(run_ids))
+
+
+def test_live_speed_status_reconnect_and_carry_forward(client: TestClient) -> None:
+    endpoint = "/api/sim/speed"
+    idle = client.post(endpoint, json={"speed": 2.0})
+    assert idle.status_code == 409
+    assert idle.json()["error"]["code"] == "no_active_run"
+
+    started = client.post("/api/sim/start", json={"scenarioId": "wheel-slip", "speed": 1.0})
+    run_id = started.json()["run"]["id"]
+    assert client.post(endpoint, json={"speed": 4.0}).json() == {"speed": 4.0}
+    status = client.get("/api/sim/status").json()
+    assert status["runId"] == run_id
+    assert status["speed"] == 4.0
+
+    for speed in (0.49, 4.01, "not-a-speed", None):
+        invalid = client.post(endpoint, json={"speed": speed})
+        assert invalid.status_code == 422
+        assert invalid.json()["error"]["code"] == "invalid_request"
+    assert client.get("/api/sim/status").json()["speed"] == 4.0
+
+    with client.websocket_connect("/ws/live") as websocket:
+        hello = websocket.receive_json()
+        assert hello["type"] == "hello"
+        assert hello["activeRun"]["id"] == run_id
+        assert hello["activeRun"]["speed"] == 1.0  # Initial speed is stable run metadata.
+        assert hello["simSpeed"] == hello["simStatus"]["speed"] == 4.0
+
+    assert client.post(endpoint, json={"speed": 0.5}).json() == {"speed": 0.5}
+    assert client.post("/api/sim/stop").json()["runId"] == run_id
+    assert client.get("/api/sim/status").json()["speed"] == 0.5
+    assert client.get(f"/api/runs/{run_id}").json()["speed"] == 1.0
+    next_run = client.post("/api/sim/start", json={"scenarioId": "nominal-patrol"})
+    assert next_run.json()["run"]["speed"] == 0.5

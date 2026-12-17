@@ -128,7 +128,7 @@ def test_headless_validates_scenario_seed_and_speed() -> None:
 
 def test_abort_emits_event_without_another_frame() -> None:
     session = _session()
-    for _ in range(6):
+    for _ in range(7):
         session.step(START)
     frames_before = len(session.frames)
 
@@ -137,6 +137,7 @@ def test_abort_emits_event_without_another_frame() -> None:
     assert len(session.frames) == frames_before
     assert [event.type for event in events] == [EventType.RUN_ABORTED]
     assert events[0].data == {"reason": "user_stop"}
+    assert events[0].t == 0.06
     assert session.finished is True
     assert session.summary_status is SummaryStatus.ABORTED
     assert session.abort_reason == "user_stop"
