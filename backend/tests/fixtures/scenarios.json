@@ -1,0 +1,104 @@
+[
+  {
+    "id": "nominal-patrol",
+    "name": "Nominal Patrol",
+    "subtitle": "Healthy rover, clean dry floor",
+    "difficulty": "Nominal",
+    "tags": [
+      "baseline",
+      "patrol"
+    ],
+    "description": "Baseline run on a clean, dry floor with a healthy rover. The rover follows the full patrol route and returns to the dock.",
+    "observe": [
+      "Steady waypoint tracking on every leg",
+      "Tiny expected-vs-observed error from normal motor lag",
+      "No warnings or faults"
+    ],
+    "estimatedDurationS": 56
+  },
+  {
+    "id": "wheel-slip",
+    "name": "Wet Floor — Wheel Slip",
+    "subtitle": "Low-traction spill across the north aisle",
+    "difficulty": "Challenging",
+    "tags": [
+      "traction",
+      "drift"
+    ],
+    "description": "The rover crosses a low-traction spill in the north aisle. Wheels slip, odometry drifts and the expected twin pulls ahead until traction returns.",
+    "observe": [
+      "Wheel-slip warning at the spill entry",
+      "Odometry drift and position error grow across the zone",
+      "Error recovers after traction returns"
+    ],
+    "estimatedDurationS": 59
+  },
+  {
+    "id": "blocked-route",
+    "name": "Blocked Route — Obstacle Stop",
+    "subtitle": "Fallen crate on the south aisle",
+    "difficulty": "Moderate",
+    "tags": [
+      "obstacle",
+      "safety"
+    ],
+    "description": "A fallen crate blocks the south aisle. The rover stops at a safe clearance, waits, then resumes automatically once the path clears.",
+    "observe": [
+      "Obstacle appears and the guarded stop engages",
+      "Rover holds position while blocked",
+      "Automatic resume after the path clears"
+    ],
+    "estimatedDurationS": 68
+  },
+  {
+    "id": "sensor-fault",
+    "name": "Sensor Degradation",
+    "subtitle": "Degraded LiDAR, drifting gyro, noisy encoders",
+    "difficulty": "Moderate",
+    "tags": [
+      "sensors",
+      "fault"
+    ],
+    "description": "LiDAR scans drop, the gyro develops a growing bias and encoder readings get noisy. Pose tracking degrades gracefully without a crash.",
+    "observe": [
+      "Dropped LiDAR scans and invalid-scan frames",
+      "Gyro bias rises past the warning threshold",
+      "Pose error stays bounded through the fault"
+    ],
+    "estimatedDurationS": 56
+  },
+  {
+    "id": "battery-thermal",
+    "name": "Low Battery & Thermal Stress",
+    "subtitle": "Worn pack, heavy load, cooling fault",
+    "difficulty": "Severe",
+    "tags": [
+      "power",
+      "thermal"
+    ],
+    "description": "A worn battery pack with a cooling fault heats up under extra load. The rover warns, derates and returns to dock early.",
+    "observe": [
+      "Temperature climbs past the warning and derate thresholds",
+      "Low-battery warning triggers a return to dock",
+      "Rover docks early under reduced power"
+    ],
+    "estimatedDurationS": 69
+  },
+  {
+    "id": "aggressive-courier",
+    "name": "Aggressive Courier",
+    "subtitle": "Full-speed run with wide corners",
+    "difficulty": "Challenging",
+    "tags": [
+      "speed",
+      "handling"
+    ],
+    "description": "A fast run with wide corners and a higher turn gain. Motion stays within limits while motor lag and yaw disturbance show up in the error metrics.",
+    "observe": [
+      "Higher cruise and turning speeds",
+      "Larger expected-vs-observed error from yaw disturbance",
+      "Temperature rises with the heavier current draw"
+    ],
+    "estimatedDurationS": 34
+  }
+]

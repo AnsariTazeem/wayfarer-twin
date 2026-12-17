@@ -1,0 +1,207 @@
+{
+  "schemaVersion": "1.0",
+  "arena": {
+    "widthM": 14.0,
+    "depthM": 9.0,
+    "innerWidthM": 13.7,
+    "innerDepthM": 8.7,
+    "wallThicknessM": 0.3,
+    "wallHeightM": 0.55
+  },
+  "robot": {
+    "id": "RIL-ROVER-01",
+    "name": "Wayfarer Mk II",
+    "chassis": {
+      "lengthM": 0.44,
+      "widthM": 0.36,
+      "heightM": 0.22
+    },
+    "wheelRadiusM": 0.085,
+    "trackWidthM": 0.36,
+    "wheelWidthM": 0.045,
+    "maxSpeedMps": 0.62,
+    "lidarMount": {
+      "forwardM": 0.1,
+      "heightM": 0.3
+    }
+  },
+  "dock": {
+    "x": -5.2,
+    "y": -3.1,
+    "theta": 0.0,
+    "radiusM": 0.42
+  },
+  "waypoints": [
+    {
+      "index": 0,
+      "name": "Dock",
+      "x": -5.2,
+      "y": -3.1,
+      "kind": "dock"
+    },
+    {
+      "index": 1,
+      "name": "South Aisle",
+      "x": -1.2,
+      "y": -3.0,
+      "kind": "waypoint"
+    },
+    {
+      "index": 2,
+      "name": "South-East Corner",
+      "x": 3.2,
+      "y": -2.9,
+      "kind": "waypoint"
+    },
+    {
+      "index": 3,
+      "name": "East Corner",
+      "x": 5.2,
+      "y": -0.3,
+      "kind": "waypoint"
+    },
+    {
+      "index": 4,
+      "name": "North-East",
+      "x": 3.4,
+      "y": 2.6,
+      "kind": "waypoint"
+    },
+    {
+      "index": 5,
+      "name": "North Aisle",
+      "x": -0.9,
+      "y": 2.2,
+      "kind": "waypoint"
+    },
+    {
+      "index": 6,
+      "name": "North-West",
+      "x": -3.8,
+      "y": 2.7,
+      "kind": "waypoint"
+    },
+    {
+      "index": 7,
+      "name": "West Wall",
+      "x": -5.1,
+      "y": 0.0,
+      "kind": "waypoint"
+    },
+    {
+      "index": 8,
+      "name": "Dock Home",
+      "x": -5.2,
+      "y": -3.1,
+      "kind": "dock"
+    }
+  ],
+  "routeOrder": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "obstacles": [
+    {
+      "id": "support-pillar",
+      "kind": "cylinder",
+      "x": 0.6,
+      "y": -0.5,
+      "radiusM": 0.4,
+      "heightM": 0.95,
+      "mobile": false
+    },
+    {
+      "id": "crate-stack",
+      "kind": "box",
+      "x": 2.0,
+      "y": 0.4,
+      "widthM": 1.25,
+      "depthM": 1.0,
+      "rotationDeg": 18,
+      "heightM": 0.85,
+      "mobile": false
+    },
+    {
+      "id": "barrel-south",
+      "kind": "cylinder",
+      "x": -3.2,
+      "y": -1.0,
+      "radiusM": 0.34,
+      "heightM": 0.8,
+      "mobile": false
+    },
+    {
+      "id": "pallet-north",
+      "kind": "box",
+      "x": -3.0,
+      "y": 0.95,
+      "widthM": 0.9,
+      "depthM": 0.75,
+      "rotationDeg": -12,
+      "heightM": 0.14,
+      "mobile": false
+    },
+    {
+      "id": "crate-east",
+      "kind": "box",
+      "x": 5.8,
+      "y": 2.8,
+      "widthM": 0.7,
+      "depthM": 0.7,
+      "rotationDeg": 0,
+      "heightM": 0.55,
+      "mobile": false
+    },
+    {
+      "id": "barrel-north-west",
+      "kind": "cylinder",
+      "x": -5.9,
+      "y": 3.0,
+      "radiusM": 0.3,
+      "heightM": 0.8,
+      "mobile": false
+    },
+    {
+      "id": "crate-south",
+      "kind": "box",
+      "x": 1.4,
+      "y": -1.55,
+      "widthM": 0.8,
+      "depthM": 0.6,
+      "rotationDeg": -20,
+      "heightM": 0.5,
+      "mobile": false
+    }
+  ],
+  "features": {
+    "slipPatch": null,
+    "dynamicObstacles": [
+      {
+        "id": "fallen-crate",
+        "kind": "box",
+        "x": 0.75,
+        "y": -2.98,
+        "widthM": 0.55,
+        "depthM": 0.55,
+        "rotationDeg": 25,
+        "heightM": 0.5,
+        "mobile": true
+      }
+    ]
+  },
+  "lidarSpec": {
+    "rays": 240,
+    "fovDeg": 270,
+    "angleStartDeg": -135,
+    "angleEndDeg": 135,
+    "maxRangeM": 6.5,
+    "updateHz": 10
+  }
+}
