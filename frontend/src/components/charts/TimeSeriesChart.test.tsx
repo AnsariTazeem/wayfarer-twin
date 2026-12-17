@@ -1,0 +1,182 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { makeEvent, makeFrame, TEST_RUN_ID } from '../../test/fixtures'
+import { type ChartSeries, modelPlot, pixelAtTime, timeAtPixel } from './chartCanvas'
+import { MissionCharts } from './MissionCharts'
+import { TimeSeriesChart } from './TimeSeriesChart'
+
+const series: readonly ChartSeries[] = [
+  {
+    id: 'speed',
+    label: 'Velocity',
+    unit: 'm/s',
+    color: 'observed',
+    read: (frame) => frame.velocity.v,
+  },
+]
+const events = [makeEvent()]
+const frames = [
+  makeFrame(21, { t: 0 }),
+  makeFrame(22, { t: 1, velocity: { v: 0.32, omega: 0 } }),
+  makeFrame(23, { t: 2 }),
+]
+const context = {
+  setTransform: vi.fn(),
+  arc: vi.fn(),
+  fill: vi.fn(),
+  clearRect: vi.fn(),
+  beginPath: vi.fn(),
+  moveTo: vi.fn(),
+  lineTo: vi.fn(),
+  stroke: vi.fn(),
+  fillRect: vi.fn(),
+  fillText: vi.fn(),
+  setLineDash: vi.fn(),
+}
+
+describe('TimeSeriesChart', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 360,
+      bottom: 150,
+      width: 360,
+      height: 150,
+      toJSON: () => ({}),
+    })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      context as unknown as CanvasRenderingContext2D,
+    )
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('draws a DPR-aware canvas and captions the exact source frame', () => {
+    const { container, rerender } = render(
+      <TimeSeriesChart
+        title="Speed"
+        series={series}
+        frames={frames}
+        frameVersion={1}
+        events={events}
+        timeS={1}
+      />,
+    )
+    const canvas = container.querySelector('canvas')
+    expect(canvas?.width).toBe(360 * window.devicePixelRatio)
+    expect(context.setTransform).toHaveBeenCalled()
+    expect(context.lineTo).toHaveBeenCalled()
+    const data = screen.getByLabelText('Values at current time')
+    expect(data).toHaveAttribute('data-run-id', TEST_RUN_ID)
+    expect(data).toHaveAttribute('data-frame-seq', '22')
+    expect(data).toHaveTextContent('0.32 m/s')
+    const draws = context.clearRect.mock.calls.length
+    rerender(
+      <TimeSeriesChart
+        title="Speed"
+        series={series}
+        frames={frames}
+        frameVersion={1}
+        events={events}
+        timeS={2}
+      />,
+    )
+    expect(context.clearRect.mock.calls).toHaveLength(draws)
+    expect(data).toHaveAttribute('data-frame-seq', '23')
+  })
+
+  it('seeks and inspects real replay frames from the chart coordinates', () => {
+    const seek = vi.fn()
+    render(
+      <TimeSeriesChart
+        title="Speed"
+        series={series}
+        frames={frames}
+        frameVersion={2}
+        events={events}
+        timeS={0}
+        onSeek={seek}
+      />,
+    )
+    const plot = screen.getByRole('group', { name: /Speed plot, arrow keys/ })
+    const middleX = 43 + (360 - 43 - 12) / 2
+    fireEvent.pointerMove(plot, { pointerId: 1, clientX: middleX })
+    const tooltip = screen.getByRole('tooltip')
+    expect(tooltip).toHaveTextContent('Frame 22')
+    expect(tooltip).toHaveTextContent('0.32 m/s')
+    fireEvent.pointerDown(plot, { pointerId: 1, clientX: middleX, button: 0 })
+    expect(seek).toHaveBeenLastCalledWith(1)
+    fireEvent.pointerUp(plot, { pointerId: 1, clientX: 360 })
+    expect(seek).toHaveBeenLastCalledWith(2)
+    fireEvent.keyDown(plot, { key: 'ArrowRight' })
+    fireEvent.keyDown(plot, { key: 'Enter' })
+    expect(seek).toHaveBeenLastCalledWith(1)
+  })
+
+  it('renders honest empty states and live remains nonseekable', () => {
+    const { rerender } = render(
+      <TimeSeriesChart
+        title="Speed"
+        series={series}
+        frames={[]}
+        frameVersion={0}
+        events={events}
+        timeS={null}
+      />,
+    )
+    expect(screen.getByText('No telemetry yet')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Speed plot' })).not.toBeInTheDocument()
+    rerender(
+      <TimeSeriesChart
+        title="Speed"
+        series={series}
+        frames={frames}
+        frameVersion={1}
+        events={events}
+        timeS={0}
+      />,
+    )
+    const live = screen.getByRole('group', { name: 'Speed plot' })
+    expect(live).not.toHaveAttribute('tabindex')
+  })
+
+  it('renders three proper mission charts and updates a mutable live buffer via frameVersion', () => {
+    const buffer = [frames[0]]
+    const { rerender } = render(
+      <MissionCharts frames={buffer} frameVersion={1} events={events} timeS={0} />,
+    )
+    const titles = screen.getAllByRole('figure').map((ref) => ref.getAttribute('aria-labelledby'))
+    expect(titles).toHaveLength(3)
+    buffer.push(frames[1])
+    rerender(<MissionCharts frames={buffer} frameVersion={2} events={events} timeS={1} />)
+    const velocity = screen.getByRole('figure', { name: 'Velocity' })
+    expect(within(velocity).getByLabelText('Values at current time')).toHaveAttribute(
+      'data-frame-seq',
+      '22',
+    )
+    expect(context.fillText).toHaveBeenCalledWith('Warning', expect.any(Number), expect.any(Number))
+    expect(context.fillText).toHaveBeenCalledWith('Derate', expect.any(Number), expect.any(Number))
+  })
+})
+
+describe('chart model', () => {
+  it('breaks line segments across missing telemetry and refuses markers from other runs', () => {
+    const rows = [frames[0], { ...frames[1], velocity: { v: NaN, omega: 0 } }, frames[2]]
+    const local = makeEvent({ t: 1 })
+    const plot = modelPlot(rows, series, [local, makeEvent({ t: 1, runId: 'other' })], [])
+    expect(plot.series[0].dots).toEqual([
+      { t: 0, v: 0.45, gap: true },
+      { t: 2, v: 0.45, gap: true },
+    ])
+    expect(plot.events).toEqual([local])
+    expect(timeAtPixel(pixelAtTime(1, 360, plot), 360, plot)).toBe(1)
+  })
+})
