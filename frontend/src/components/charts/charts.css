@@ -1,8 +1,7 @@
 .mission-charts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
   gap: var(--space-3, 0.75rem);
-  container-type: inline-size;
 }
 .signal-chart {
   display: grid;
@@ -132,9 +131,4 @@
   margin: 0;
   color: var(--text-secondary, #afbfc9);
   font-size: 0.8rem;
-}
-@container (max-width: 54rem) {
-  .signal-chart {
-    grid-column: 1 / -1;
-  }
 }
