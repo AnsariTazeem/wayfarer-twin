@@ -1,76 +1,114 @@
 .mission-charts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
-  gap: var(--space-3, 0.75rem);
+  gap: var(--space-4);
 }
+
 .signal-chart {
   display: grid;
   grid-template-rows: auto 1fr auto;
+  gap: var(--space-2);
   min-width: 0;
   margin: 0;
-  padding: var(--space-3, 0.75rem);
-  color: var(--text-main, #edf2f7);
-  background: var(--surface-panel, #141c24);
-  border: 1px solid var(--line-subtle, #33414c);
-  border-radius: var(--radius-panel, 0.5rem);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line-subtle);
 }
+
 .signal-chart figcaption {
-  color: var(--text-main, #edf2f7);
-  font: 600 0.875rem/1.25 var(--font-ui, system-ui);
-}
-.signal-chart__summary {
   display: flex;
-  min-height: 2rem;
-  flex-wrap: wrap;
-  align-content: start;
-  gap: 0.2rem var(--space-3, 0.75rem);
-  padding-block: var(--space-2, 0.5rem);
-  color: var(--text-secondary, #afbfc9);
-  font: 0.72rem/1.35 var(--font-ui, system-ui);
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-main);
+  font: 650 var(--type-body) / 1.4 var(--font-ui);
+  letter-spacing: -0.015em;
 }
+
+.signal-chart figcaption svg {
+  flex: none;
+  width: var(--icon-md, 1rem);
+  height: var(--icon-md, 1rem);
+  color: var(--text-secondary);
+}
+
+.signal-chart__summary {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--type-caption, 0.75rem) / 1.4 var(--font-ui);
+}
+
 .signal-chart__reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+}
+
+.signal-chart__reading dt {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  white-space: nowrap;
+  gap: var(--space-2);
 }
-.signal-chart__reading strong,
-.signal-chart__tooltip {
-  font-family: var(--font-data, monospace);
+
+.signal-chart__reading dd,
+.signal-chart__tooltip dd {
+  margin: 0;
+  color: var(--text-main);
+  font-family: var(--font-data);
+  font-weight: 550;
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
+
+.signal-chart__reading dd {
+  margin-inline-start: auto;
+}
+
+.signal-chart__reading dd[data-missing='true'],
+.signal-chart__tooltip dd[data-missing='true'] {
+  color: var(--text-quiet);
+  font-family: var(--font-ui);
+  font-weight: 400;
+}
+
 .signal-chart__sample {
-  width: 1rem;
-  flex: 0 0 auto;
+  width: 1.125rem;
+  flex: none;
   border-top: 2px solid currentColor;
 }
+
 .signal-chart__observed {
-  color: var(--track-observed, currentColor);
+  color: var(--track-observed);
 }
 .signal-chart__reference {
-  color: var(--track-reference, currentColor);
+  color: var(--track-reference);
 }
 .signal-chart__odometry {
-  color: var(--track-odometry, currentColor);
+  color: var(--track-odometry);
 }
 .signal-chart__secondary {
-  color: var(--text-secondary, currentColor);
+  color: var(--text-secondary);
 }
 .signal-chart__good {
-  color: var(--signal-good, #74d9aa);
+  color: var(--signal-good);
 }
 .signal-chart__warn {
-  color: var(--signal-warn, #f8bd70);
+  color: var(--signal-warn);
 }
 .signal-chart__fault {
-  color: var(--signal-fault, #e89eaf);
+  color: var(--signal-fault);
 }
+
 .signal-chart__plot {
   position: relative;
-  height: 9.25rem;
+  height: 10.5rem;
+  border-radius: var(--radius-inset, 4px);
 }
 .signal-chart__plot:focus-visible {
-  outline: 2px solid var(--focus-ring, currentColor);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .signal-chart__plot--seek {
@@ -88,7 +126,7 @@
   inset-block: 16px 21px;
   left: 0;
   width: 1px;
-  background: var(--text-main, #edf2f7);
+  background: var(--text-main);
   pointer-events: none;
 }
 .signal-chart__cursor::before {
@@ -103,41 +141,51 @@
 }
 .signal-chart__hover {
   background: none;
-  border-inline-start: 2px dashed var(--text-secondary, #afbfc9);
+  border-inline-start: 2px dashed var(--text-secondary);
 }
 .signal-chart__tooltip {
   position: absolute;
   z-index: 2;
   top: 0;
   width: max-content;
-  max-width: min(12.5rem, 92%);
-  padding: var(--space-2, 0.5rem);
-  color: var(--text-main, #edf2f7);
-  background: var(--surface-raised, #22313e);
-  border: 1px solid var(--line-emphasis, #4f6472);
-  border-radius: var(--radius-panel, 0.5rem);
-  font-size: 0.71rem;
-  line-height: 1.3;
+  max-width: calc(100% - 1rem);
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-main);
+  background: var(--surface-panel);
+  border: 1px solid var(--line-emphasis);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-panel);
+  font: var(--type-caption, 0.75rem) / 1.4 var(--font-ui);
   pointer-events: none;
 }
-.signal-chart__tooltip dt {
-  color: var(--text-secondary, #afbfc9);
+.signal-chart__inspection-time {
+  display: block;
+  padding-block-end: var(--space-1);
+  border-block-end: 1px solid var(--line-subtle);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 .signal-chart__tooltip dl {
-  margin: 0.35rem 0 0;
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.1rem 0.5rem;
+  gap: 1px;
+  margin: var(--space-1) 0 0;
 }
-.signal-chart__tooltip dd {
-  margin: 0;
-  text-align: end;
+.signal-chart__tooltip dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.signal-chart__tooltip dt {
+  color: var(--text-secondary);
 }
 .signal-chart__empty {
   display: grid;
-  min-height: 9.25rem;
+  min-height: 3.5rem;
   place-items: center;
   margin: 0;
-  color: var(--text-secondary, #afbfc9);
-  font-size: 0.8rem;
+  color: var(--text-quiet);
+  background: var(--surface-quiet);
+  border-radius: var(--radius-inset, 4px);
+  font-size: var(--type-small);
 }
