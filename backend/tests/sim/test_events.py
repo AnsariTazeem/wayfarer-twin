@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from app.schemas import EventType, FrameStatus, SummaryStatus
+from app.sim.physics import PoseState
 from app.sim.simulation import EventDraft, SimulationSession
 
 
@@ -47,12 +48,24 @@ def test_maximum_duration_emits_abort_and_stops_the_session() -> None:
     assert all(event.type is not EventType.RUN_COMPLETED for event in session.events)
 
 
-def test_blocked_status_precedes_returning_status() -> None:
+def test_status_precedence_covers_blocked_returning_docking_turning_and_moving() -> None:
     session = SimulationSession("nominal-patrol", 1, "nominal-patrol-000001")
     session.returning = True
     session.blocked = True
-
     assert session._derive_status() is FrameStatus.BLOCKED
 
     session.blocked = False
+    session.target_waypoint = 8
+    session.physics.state.observed_pose = PoseState(-4.3, -3.1, 3.14)
     assert session._derive_status() is FrameStatus.RETURNING
+
+    session.physics.state.observed_pose = PoseState(-4.7, -3.1, 3.14)
+    assert session._derive_status() is FrameStatus.DOCKING
+
+    session.returning = False
+    session.target_waypoint = 1
+    session.physics.state.observed_pose = PoseState(-5.2, -3.1, 3.14)
+    assert session._derive_status() is FrameStatus.TURNING
+
+    session.physics.state.observed_pose = PoseState(-5.2, -3.1, 0.0)
+    assert session._derive_status() is FrameStatus.MOVING
