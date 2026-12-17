@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
 import { makeWorld } from '../test/fixtures'
-import { CAMERAS, CAMERA_TWEEN_SECONDS, cameraEase, chaseBlend, chasePose } from './cameraPresets'
+import { CAMERAS, CAMERA_TWEEN_SECONDS, cameraEase, dampChase, chasePose } from './cameraPresets'
 import { CameraRig } from './CameraRig'
 
 const rover = { x: 1, y: 2, theta: Math.PI / 2 }
@@ -40,8 +40,19 @@ describe('camera views', () => {
 
   it('eases preset changes and keeps the chase filter independent of frame subdivision', () => {
     expect([-2, 0.25, 0.5, 0.75, 2].map(cameraEase)).toEqual([0, 0.0625, 0.5, 0.9375, 1])
-    expect(chaseBlend(0)).toBe(0)
-    expect(1 - (1 - chaseBlend(0.05)) ** 4).toBeCloseTo(chaseBlend(0.2))
+    const position = new Vector3(),
+      velocity = new Vector3(),
+      goal = new Vector3(1, 2, 3)
+    const single = position.clone(),
+      singleVelocity = velocity.clone()
+    for (let i = 0; i < 4; i++) dampChase(position, velocity, goal, 0.05)
+    dampChase(single, singleVelocity, goal, 0.2)
+    expect(position.distanceTo(single)).toBeLessThan(1e-9)
+    expect(velocity.distanceTo(singleVelocity)).toBeLessThan(1e-9)
+    expect(position.x).toBeGreaterThan(0)
+    expect(position.x).toBeLessThan(1)
+    dampChase(single, singleVelocity, goal, 4)
+    expect(single.distanceTo(goal)).toBeLessThan(1e-9)
   })
 })
 

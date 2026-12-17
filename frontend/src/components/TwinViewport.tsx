@@ -1,10 +1,18 @@
-import { useEffect, useReducer, useRef } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 
 import { TwinStage } from '../three/TwinStage'
 import type { TelemetryFrame, WorldSnapshot } from '../types/generated'
 
 import { DEFAULT_LAYERS, LAYER_LABELS, toggleLayer, type Layer } from '../three/layers'
+import type { CameraPreset } from '../three/cameraPresets'
 import './viewport-controls.css'
+
+const CAMERA_LABELS = {
+  overview: 'Overview',
+  top: 'Top-down',
+  chase: 'Chase',
+  free: 'Free orbit',
+} as const
 
 const UNSUPPORTED_MESSAGE = '3D preview unavailable - WebGL is not enabled in this browser.'
 
@@ -26,6 +34,7 @@ function showFallback(container: HTMLElement): HTMLParagraphElement {
 }
 
 export function TwinViewport({ frame, world, speed, history, revealCount }: TwinViewportProps) {
+  const [camera, setCamera] = useState<CameraPreset>('overview')
   const [layers, toggle] = useReducer(toggleLayer, DEFAULT_LAYERS)
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<TwinStage | null>(null)
@@ -40,7 +49,7 @@ export function TwinViewport({ frame, world, speed, history, revealCount }: Twin
 
     let stage: TwinStage
     try {
-      stage = new TwinStage(container)
+      stage = new TwinStage(container, undefined, setCamera)
     } catch {
       const note = showFallback(container)
       return () => note.remove()
@@ -64,7 +73,8 @@ export function TwinViewport({ frame, world, speed, history, revealCount }: Twin
   useEffect(() => {
     const stage = stageRef.current
     if (!stage) return
-    if (frame) stage.applyFrame(frame, { appendTrail: !history, snap: revealCount !== undefined })
+    if (!frame || revealCount !== undefined) stage.setDisplayState(frame)
+    else stage.applyFrame(frame, { appendTrail: !history })
     if (history) {
       stage.prepareReplayTrails(history)
       stage.revealTrails(revealCount ?? history.length)
@@ -77,6 +87,23 @@ export function TwinViewport({ frame, world, speed, history, revealCount }: Twin
   return (
     <div className="twin-frame">
       <div className="twin-stage" ref={containerRef} data-testid="twin-stage" />
+      <div className="twin-camera-controls" role="group" aria-label="Camera views">
+        {(Object.keys(CAMERA_LABELS) as CameraPreset[]).map((mode) => (
+          <button
+            type="button"
+            key={mode}
+            aria-pressed={mode === camera}
+            onClick={() =>
+              stageRef.current?.setCamera(
+                mode,
+                window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+              )
+            }
+          >
+            {CAMERA_LABELS[mode]}
+          </button>
+        ))}
+      </div>
       <div className="twin-layer-controls" role="group" aria-label="Scene layers">
         {(Object.keys(LAYER_LABELS) as Layer[]).map((key) => (
           <button key={key} type="button" aria-pressed={layers[key]} onClick={() => toggle(key)}>

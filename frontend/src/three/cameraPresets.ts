@@ -29,8 +29,21 @@ export function cameraEase(alpha: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 }
 
-export function chaseBlend(dtSeconds: number): number {
-  return dtSeconds > 0 ? -Math.expm1(-dtSeconds * 4.5) : 0
+/** Exact critically damped response to a held target; velocity is in units per second. */
+export function dampChase(
+  value: CameraPoint,
+  velocity: CameraPoint,
+  goal: CameraPoint,
+  dt: number,
+) {
+  const omega = 9
+  const decay = Math.exp(-omega * dt)
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const offset = value[axis] - goal[axis]
+    const correction = velocity[axis] + omega * offset
+    value[axis] = goal[axis] + (offset + correction * dt) * decay
+    velocity[axis] = (velocity[axis] - omega * correction * dt) * decay
+  }
 }
 
 /** Compute a view behind the displayed heading in Three coordinates. Reuse out per frame. */
