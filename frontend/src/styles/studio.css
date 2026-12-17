@@ -262,7 +262,7 @@
     width: auto;
   }
 
-  .studio-header .workspace-appearance > span {
+  .studio-header .workspace-appearance > span:first-child {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
