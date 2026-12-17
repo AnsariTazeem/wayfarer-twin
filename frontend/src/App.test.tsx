@@ -140,6 +140,9 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Wayfarer Twin' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Mission Control' })).toBeInTheDocument()
     expect(screen.getByText('Connecting')).toBeInTheDocument()
+    expect(screen.getByLabelText('Displayed run')).toHaveTextContent('Arena preview')
+    expect(screen.getByLabelText('Simulator status')).toHaveTextContent('Awaiting simulator')
+    expect(screen.getByRole('combobox', { name: 'Theme' })).toHaveValue('system')
 
     expect(await screen.findByRole('option', { name: 'Nominal Patrol' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Wet Floor — Wheel Slip' })).toBeInTheDocument()
@@ -149,6 +152,8 @@ describe('App', () => {
     expect(socket.url).toMatch(/\/ws\/live$/)
     act(() => socket.open())
     expect(screen.getByText('Online')).toBeInTheDocument()
+    expect(screen.getByLabelText('Simulator status')).toHaveTextContent('Awaiting simulator')
+    expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled()
   })
 
   it('streams a live run over the socket and refreshes the saved runs list', async () => {
@@ -266,6 +271,9 @@ describe('App', () => {
     fireEvent.click(open)
     const playback = within(await screen.findByTestId('playback-bar'))
     expect(fetchCall(RUN_DETAIL + '/frames')).toBeTruthy()
+    act(() => FakeWebSocket.instances[0].close())
+    expect(screen.getByText('Reconnecting')).toBeInTheDocument()
+    expect(screen.getByLabelText('Displayed run')).toHaveTextContent('Saved replay')
     expect(playback.getByRole('button', { name: 'Pause' })).toBeEnabled()
     const events = within(screen.getByTestId('event-feed'))
     fireEvent.click(events.getByRole('button', { name: /Run started/u }))
@@ -273,6 +281,12 @@ describe('App', () => {
     expect(playback.getByRole('button', { name: 'Play' })).toBeEnabled()
     fireEvent.click(playback.getByRole('button', { name: 'Next frame' }))
     expect(screen.getByText('t = 0.05 s')).toBeInTheDocument()
+    const theme = screen.getByRole('combobox', { name: 'Theme' })
+    fireEvent.change(theme, { target: { value: 'light' } })
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+    expect(screen.getByText('t = 0.05 s')).toBeInTheDocument()
+    expect(playback.getByRole('button', { name: 'Play' })).toBeEnabled()
+    fireEvent.change(theme, { target: { value: 'system' } })
     fireEvent.change(playback.getByRole('combobox', { name: 'Playback speed' }), {
       target: { value: '4' },
     })
@@ -341,7 +355,7 @@ describe('App', () => {
     fireEvent.click(runButton)
     fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
     const displayed = screen.getByLabelText('Displayed run')
-    expect(await within(displayed).findByText('Replay')).toBeInTheDocument()
+    expect(await within(displayed).findByText('Saved replay')).toBeInTheDocument()
 
     const next = makeRunMeta({ id: 'subsequent-run', scenarioName: 'New live scenario', speed: 2 })
     const socket = FakeWebSocket.instances[0]
@@ -355,7 +369,7 @@ describe('App', () => {
       })
       socket.emit({ type: 'frame', runId: next.id, frame: makeFrame(140, { runId: next.id }) })
     })
-    expect(within(displayed).getByText('Replay')).toBeInTheDocument()
+    expect(within(displayed).getByText('Saved replay')).toBeInTheDocument()
     expect(screen.queryByText('Live-only event')).not.toBeInTheDocument()
     expect(screen.queryByText('t = 7.00 s')).not.toBeInTheDocument()
     const chartScope = within(screen.getByTestId('mission-charts'))
