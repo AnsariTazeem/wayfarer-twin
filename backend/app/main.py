@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from pathlib import PurePosixPath
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import MAX_SPEED, MIN_SPEED, Settings
 from app.database import Database
@@ -22,9 +26,41 @@ from app.sim.engine import RunEngine
 logger = logging.getLogger(__name__)
 
 
-def _error_response(status_code: int, code: ErrorCode, message: str) -> JSONResponse:
+def _error_response(
+    status_code: int, code: ErrorCode, message: str, headers: Mapping[str, str] | None = None
+) -> JSONResponse:
     envelope = ErrorEnvelope(error=ErrorDetail(code=code, message=message))
-    return JSONResponse(status_code=status_code, content=envelope.model_dump(mode="json"))
+    return JSONResponse(
+        status_code=status_code, content=envelope.model_dump(mode="json"), headers=headers
+    )
+
+
+async def _serve_frontend(request: Request, static: StaticFiles) -> Response | None:
+    if request.method not in {"GET", "HEAD"}:
+        return None
+    path = request.scope["path"]
+    root = request.scope.get("root_path", "")
+    if root and (path == root or path.startswith(f"{root}/")):
+        path = path[len(root) :]
+    first = path.lstrip("/").partition("/")[0]
+    if first in {"api", "ws"}:
+        return None
+
+    async def serve(file_path: str) -> Response | None:
+        try:
+            return await static.get_response(file_path, request.scope)
+        except StarletteHTTPException as exc:
+            # Missing or inaccessible static paths should not expose filesystem details.
+            if exc.status_code not in (401, 404):
+                raise
+            return None
+
+    response = await serve(static.get_path(request.scope))
+    if response is not None or first == "assets" or PurePosixPath(path).suffix:
+        return response
+    # Browser navigation must be refreshable without turning missing files
+    # or API/WebSocket routes into successful HTML responses.
+    return await serve("index.html")
 
 
 def _validation_message(exc: RequestValidationError) -> str:
@@ -73,6 +109,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.include_router(api_router)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved.allowed_origins,
+        allow_methods=("GET", "POST", "DELETE"),
+        allow_headers=("Content-Type",),
+    )
+    static = None
+    if resolved.static_dir is not None and (resolved.static_dir / "index.html").is_file():
+        static = StaticFiles(directory=resolved.static_dir)
+
+    @application.exception_handler(StarletteHTTPException)
+    async def _handle_http_error(request: Request, exc: StarletteHTTPException) -> Response:
+        if exc.status_code == 404 and static is not None:
+            response = await _serve_frontend(request, static)
+            if response is not None:
+                return response
+        code = ErrorCode.INTERNAL_ERROR if exc.status_code >= 500 else ErrorCode.INVALID_REQUEST
+        return _error_response(exc.status_code, code, str(exc.detail), exc.headers)
 
     @application.exception_handler(ApiError)
     async def _handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:
