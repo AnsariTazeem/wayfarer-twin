@@ -111,6 +111,10 @@ async def export_run(run_id: str, request: Request, response: Response) -> Expor
 
 @router.delete("/runs/{run_id}", status_code=204, response_class=Response)
 async def delete_run(run_id: str, request: Request) -> Response:
+    # Also protect a run whose SQL commit landed during an interrupted final
+    # write, before the engine has had a chance to confirm and broadcast it.
+    if _engine(request).status().runId == run_id:
+        raise ApiError(409, ErrorCode.RUN_ACTIVE, "Stop the active run before deleting it")
     result = await _database(request).delete_run(run_id)
     if result is DeleteRunResult.ACTIVE:
         raise ApiError(409, ErrorCode.RUN_ACTIVE, "Stop the active run before deleting it")
