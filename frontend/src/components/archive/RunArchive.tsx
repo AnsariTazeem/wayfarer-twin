@@ -1,3 +1,4 @@
+import { Archive, Download, Play, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { RunDetail, RunListItem } from '../../types/generated'
@@ -113,6 +114,7 @@ export function RunArchive({
           </p>
         </div>
         <button type="button" onClick={onRefresh} disabled={list.status === 'loading'}>
+          <RefreshCw size={16} aria-hidden="true" />
           Refresh
         </button>
       </header>
@@ -150,7 +152,10 @@ export function RunArchive({
           {list.status === 'loading' && <p role="status">Loading recorded runs…</p>}
           {list.status === 'error' && <p role="alert">{list.message}</p>}
           {list.status === 'ready' && archived.length === 0 && (
-            <p>No recorded runs yet. Launch a scenario to save a run here.</p>
+            <div className="run-archive__empty">
+              <Archive size={20} aria-hidden="true" />
+              <p>No recorded runs yet. Launch a scenario to save a run here.</p>
+            </div>
           )}
           {archived.length > 0 && rows.length === 0 && <p>No runs match these filters.</p>}
           {rows.length > 0 && (
@@ -204,6 +209,7 @@ export function RunArchive({
                   disabled={deletingShownRun || openingShownRun}
                   onClick={() => onOpenReplay(shown)}
                 >
+                  <Play size={16} aria-hidden="true" />
                   {openingShownRun ? 'Opening replay.' : 'Open replay'}
                 </button>
                 <a
@@ -214,6 +220,7 @@ export function RunArchive({
                     if (!deletingShownRun) onExport?.(shown.id)
                   }}
                 >
+                  <Download size={16} aria-hidden="true" />
                   Export JSON
                 </a>
                 <button
@@ -223,6 +230,7 @@ export function RunArchive({
                   onClick={() => setRemoval({ id: shown.id, status: 'confirm' })}
                   disabled={openingShownRun || removal?.status === 'deleting'}
                 >
+                  <Trash2 size={16} aria-hidden="true" />
                   Delete run
                 </button>
               </div>
