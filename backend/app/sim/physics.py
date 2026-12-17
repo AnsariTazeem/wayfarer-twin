@@ -16,14 +16,17 @@ The draws for each :meth:`PhysicsModel.step` call are fixed:
 3. On telemetry ticks (``tick_index % 5 == 0``): observed-pose noise x, y,
    theta, then encoder noise left, right.
 
-Power and IMU models extend this sequence: the battery current noise is drawn
-by the engine before :meth:`PhysicsModel.step` on telemetry ticks, and IMU
-noise plus the 10 Hz LiDAR scan draws follow the step (after odometry).
+Sensor models extend this sequence: on telemetry ticks the engine passes a
+``telemetry_pre_draw`` hook that is invoked immediately before the
+observed-pose draws; the battery current noise is drawn there. IMU noise
+(ax, ay, yaw rate) and the 10 Hz LiDAR scan draws follow the step (after
+odometry), matching the blueprint order.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from numpy.random import Generator
@@ -227,11 +230,14 @@ class PhysicsModel:
         *,
         expected_v_cmd: float | None = None,
         expected_omega_cmd: float | None = None,
+        telemetry_pre_draw: Callable[[Generator], None] | None = None,
     ) -> None:
         """Advance physics one tick using the caller-held commands.
 
         When the reference-twin commands are omitted, the twin follows the
         actual commands under ideal conditions (full traction, no disturbance).
+        ``telemetry_pre_draw``, when given, is called at the start of the
+        telemetry-tick RNG block before the observed-pose draws.
         """
         cfg = self.config
         state = self.state
@@ -312,6 +318,8 @@ class PhysicsModel:
 
         # 6. Held 20 Hz localization and encoder readings.
         if tick % TELEMETRY_EVERY == 0:
+            if telemetry_pre_draw is not None:
+                telemetry_pre_draw(rng)
             true_pose = state.true_pose
             state.observed_pose.x = _clamp_position(
                 true_pose.x + OBS_X_SIGMA_M * float(rng.normal())
