@@ -1,0 +1,49 @@
+"""Seeded scenario replay must produce stable canonical hashes."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+import pytest
+from app.schemas.api import MAX_SEED
+from app.sim.simulation import run_headless
+
+
+def canonical_hash(scenario_id: str, seed: int) -> str:
+    result = run_headless(scenario_id, seed=seed)
+    frames: list[dict[str, Any]] = []
+    for frame in result.frames:
+        payload = frame.model_dump(mode="json")
+        payload["runId"] = "normalized-run"
+        payload["wallTime"] = "normalized-time"
+        frames.append(payload)
+
+    events = [event.model_dump(mode="json") for event in result.events]
+    for event in events:
+        event["runId"] = "normalized-run"
+
+    canonical = json.dumps(
+        {"frames": frames, "events": events},
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def test_same_scenario_and_seed_have_identical_hashes() -> None:
+    assert canonical_hash("wheel-slip", 2) == canonical_hash("wheel-slip", 2)
+
+
+def test_different_seed_changes_noise_sensitive_run_hash() -> None:
+    assert canonical_hash("sensor-fault", 4) != canonical_hash("sensor-fault", 6)
+
+
+def test_headless_inputs_follow_api_bounds() -> None:
+    with pytest.raises(KeyError, match="missing-scenario"):
+        run_headless("missing-scenario")
+    with pytest.raises(ValueError, match=f"0 and {MAX_SEED}"):
+        run_headless("nominal-patrol", seed=MAX_SEED + 1)
+    with pytest.raises(ValueError, match="0.5 and 4.0"):
+        run_headless("nominal-patrol", speed=4.1)
