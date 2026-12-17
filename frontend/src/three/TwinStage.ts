@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 
+import { getAppearance, subscribeAppearance } from '../theme/appearance'
+import { scenePalette, type ScenePalette } from './scenePalette'
 import { InterpolatedFrame } from './interpolation'
 import type { ReplayPoses } from '../replay/replaySource'
 import { CameraRig } from './CameraRig'
@@ -13,20 +15,27 @@ import { LidarScan } from './lidar'
 import { DEFAULT_LAYERS, type LayerState } from './layers'
 
 const FRAME_INTERVAL_MS = 50
-const SCENE_BACKGROUND = 0x101b26
 const DEFAULT_DOCK: Pose = { x: -5.2, y: -3.1, theta: 0 }
 
 export class TwinStage {
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 85)
-  private readonly trails = new TrailSet()
+  private palette = scenePalette(
+    getAppearance().resolved,
+    getComputedStyle(document.documentElement),
+  )
+  private readonly trails = new TrailSet(this.palette)
+  private readonly unsubscribeAppearance: () => void
   private scan: LidarScan | null = null
   private layers: LayerState = { ...DEFAULT_LAYERS }
   private rover: RoverScene | null = null
   private robotKey = ''
-  private readonly key = new THREE.DirectionalLight(0xfff0d5, 2.7)
-  private readonly dockLight = new THREE.PointLight(0x46ebec, 4, 3, 2)
+  private readonly sky = new THREE.HemisphereLight()
+  private readonly key = new THREE.DirectionalLight()
+  private readonly rim = new THREE.DirectionalLight()
+  private readonly dockLight = new THREE.PointLight(0xffffff, 4, 3, 2)
+  private readonly fill = new THREE.PointLight(0xffffff, 9, 7, 2)
   private readonly resizeObserver: ResizeObserver | null
   private arena: ArenaScene | null = null
   private rafId: number | null = null
@@ -64,17 +73,15 @@ export class TwinStage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.12
     this.renderer.shadowMap.enabled = true
     // Current Three.js applies soft PCF filtering with PCFShadowMap.
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.domElement.setAttribute('aria-label', 'Simulated rover and route in the arena')
     this.renderer.domElement.setAttribute('role', 'img')
     container.appendChild(this.renderer.domElement)
-    this.scene.background = new THREE.Color(SCENE_BACKGROUND)
-    this.scene.fog = new THREE.FogExp2(SCENE_BACKGROUND, 0.023)
+    this.scene.background = new THREE.Color()
+    this.scene.fog = new THREE.FogExp2(0, 0.023)
     this.rig = new CameraRig(this.camera, this.renderer.domElement, onPresetChange)
-    const hemi = new THREE.HemisphereLight(0xd4e9f9, 0x273446, 1.55)
     this.key.position.set(5.5, 11, 4.5)
     this.key.castShadow = true
     this.key.shadow.mapSize.set(2048, 2048)
@@ -90,18 +97,50 @@ export class TwinStage {
     this.key.shadow.bias = -0.00035
     this.key.shadow.normalBias = 0.018
     this.key.shadow.radius = 2
-    const rim = new THREE.DirectionalLight(0x73b3e8, 0.8)
-    rim.position.set(-7, 6, -6)
-    const warm = new THREE.PointLight(0xffb071, 9, 7, 2)
-    warm.position.set(4.6, 2.3, 2.6)
-    this.scene.add(this.trails.group)
-    this.scene.add(hemi, this.key, rim, this.dockLight, warm)
+    this.rim.position.set(-7, 6, -6)
+    this.fill.position.set(4.6, 2.3, 2.6)
+    this.scene.add(this.trails.group, this.sky, this.key, this.rim, this.dockLight, this.fill)
+    this.applyPalette(this.palette)
+    this.unsubscribeAppearance = subscribeAppearance(() => {
+      const { resolved } = getAppearance()
+      if (!this.disposed && resolved !== this.palette.mode) {
+        this.applyPalette(scenePalette(resolved, getComputedStyle(document.documentElement)))
+        this.schedule()
+      }
+    })
     this.resizeObserver =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(this.resize) : null
     this.resizeObserver?.observe(container)
     window.addEventListener('resize', this.resize)
     document.addEventListener('visibilitychange', this.schedule)
     this.resize()
+  }
+
+  private applyPalette(next: ScenePalette) {
+    const { colors } = next
+    const daylight = next.mode === 'light'
+    this.palette = next
+    if (this.scene.background instanceof THREE.Color) this.scene.background.set(colors.background)
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.set(colors.background)
+      this.scene.fog.density = daylight ? 0.014 : 0.023
+    }
+    this.sky.color.set(colors.sky)
+    this.sky.groundColor.set(colors.bounce)
+    this.sky.intensity = daylight ? 1.25 : 1.55
+    this.key.color.set(colors.key)
+    this.key.intensity = daylight ? 2.0 : 2.7
+    this.rim.color.set(colors.rim)
+    this.rim.intensity = daylight ? 0.5 : 0.8
+    this.fill.color.set(colors.fill)
+    this.fill.intensity = daylight ? 2 : 9
+    this.dockLight.color.set(colors.dockRing)
+    this.dockLight.intensity = daylight ? 1 : 4
+    this.renderer.toneMappingExposure = daylight ? 1.0 : 1.12
+    this.trails.setPalette(next)
+    this.rover?.setPalette(next)
+    this.scan?.setPalette(next)
+    this.arena?.setPalette(next)
   }
 
   setWorld(world: WorldSnapshot | null) {
@@ -115,7 +154,7 @@ export class TwinStage {
       }
       this.robotKey = robotKey
       if (world) {
-        this.rover = buildRover(world.robot)
+        this.rover = buildRover(world.robot, this.palette)
         this.scene.add(this.rover.group)
       }
     }
@@ -127,7 +166,7 @@ export class TwinStage {
       this.scan = null
     }
     if (world) {
-      this.scan = new LidarScan(world.lidarSpec, world.robot.lidarMount.forwardM)
+      this.scan = new LidarScan(world.lidarSpec, world.robot.lidarMount.forwardM, this.palette)
       this.scene.add(this.scan.group)
     }
     this.world = world
@@ -137,7 +176,7 @@ export class TwinStage {
       this.arena = null
     }
     if (world) {
-      this.arena = buildArena(world, this.renderer.capabilities.getMaxAnisotropy())
+      this.arena = buildArena(world, this.renderer.capabilities.getMaxAnisotropy(), this.palette)
       this.scene.add(this.arena.group)
       this.dockLight.position.set(world.dock.x, 0.5, -world.dock.y)
     }
@@ -219,6 +258,7 @@ export class TwinStage {
   dispose() {
     if (this.disposed) return
     this.disposed = true
+    this.unsubscribeAppearance()
     this.schedule()
     window.removeEventListener('resize', this.resize)
     document.removeEventListener('visibilitychange', this.schedule)

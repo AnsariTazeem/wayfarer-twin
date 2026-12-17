@@ -2,17 +2,18 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 import type { FrameStatus, Pose, RobotSpec, TelemetryFrame } from '../types/generated'
+import { scenePalette, type SceneColors, type ScenePalette } from './scenePalette'
 import { disposeTree } from './arenaMesh'
 
-export const STATUS_COLORS: Record<FrameStatus, number> = {
-  moving: 0x22d3ee,
-  turning: 0x22d3ee,
-  blocked: 0xfbbf24,
-  returning: 0xfb923c,
-  docking: 0x818cf8,
-  docked: 0x4ade80,
-  aborted: 0xf87171,
-}
+const statusRole = {
+  moving: 'observed',
+  turning: 'observed',
+  blocked: 'warning',
+  returning: 'returning',
+  docking: 'reference',
+  docked: 'good',
+  aborted: 'fault',
+} satisfies Record<FrameStatus, keyof SceneColors>
 
 export function wheelAngle(start: number, radPerSecond: number, seconds: number) {
   // Local +X points forward. Rolling about -Z cancels the contact patch's forward velocity.
@@ -92,7 +93,7 @@ function makeWheel(
   return group
 }
 
-export function buildRover(spec: RobotSpec) {
+export function buildRover(spec: RobotSpec, initial = scenePalette('dark')) {
   const observed = new THREE.Group()
   observed.name = 'Wayfarer Mk II'
   const aluminium = metal(0xc3d2d4, 0.72, 0.34),
@@ -104,8 +105,8 @@ export function buildRover(spec: RobotSpec) {
     emissiveIntensity: 0.45,
   })
   const led = new THREE.MeshStandardMaterial({
-    color: STATUS_COLORS.docked,
-    emissive: STATUS_COLORS.docked,
+    color: initial.colors.good,
+    emissive: initial.colors.good,
     emissiveIntensity: 1.2,
   })
   const lamp = new THREE.MeshBasicMaterial({ color: 0xffefd2, toneMapped: false })
@@ -229,9 +230,10 @@ export function buildRover(spec: RobotSpec) {
   )
   const ghost = observed.clone(true),
     ghostMaterial = new THREE.MeshBasicMaterial({
-      color: 0x848dff,
+      color: initial.colors.reference,
+      toneMapped: false,
       transparent: true,
-      opacity: 0.19,
+      opacity: initial.mode === 'light' ? 0.32 : 0.25,
       depthWrite: false,
     })
   ghost.name = 'Expected rover'
@@ -251,6 +253,11 @@ export function buildRover(spec: RobotSpec) {
     toT = 0,
     status: FrameStatus = 'docked',
     hasFrame = false
+  let palette = initial
+  const updateLED = () => {
+    led.color.set(palette.colors[statusRole[status]])
+    led.emissive.copy(led.color)
+  }
   const place = (obj: THREE.Object3D, p: Pose) => {
     obj.position.set(p.x, 0, -p.y)
     obj.rotation.y = p.theta
@@ -264,6 +271,12 @@ export function buildRover(spec: RobotSpec) {
     rotor,
     led,
     ghostMaterial,
+    setPalette(next: ScenePalette) {
+      palette = next
+      ghostMaterial.color.set(next.colors.reference)
+      ghostMaterial.opacity = next.mode === 'light' ? 0.32 : 0.25
+      updateLED()
+    },
     pose(actual: Pose, expected: Pose) {
       place(observed, actual)
       place(ghost, expected)
@@ -273,8 +286,7 @@ export function buildRover(spec: RobotSpec) {
       fromL = toL = fromR = toR = fromT = toT = 0
       status = 'docked'
       left.rotation.z = right.rotation.z = rotor.rotation.y = 0
-      led.color.setHex(STATUS_COLORS.docked)
-      led.emissive.setHex(STATUS_COLORS.docked)
+      updateLED()
       led.emissiveIntensity = 1.2
     },
     frame(f: TelemetryFrame, snap: boolean) {
@@ -285,10 +297,11 @@ export function buildRover(spec: RobotSpec) {
       toR = wheelAngle(snap ? 0 : toR, f.sensors.wheels.rightRadS, dt)
       fromT = snap || !hasFrame ? f.t : toT
       toT = f.t
-      status = f.status
+      if (status !== f.status) {
+        status = f.status
+        updateLED()
+      }
       hasFrame = true
-      led.color.setHex(STATUS_COLORS[status])
-      led.emissive.setHex(STATUS_COLORS[status])
     },
     update(alpha: number) {
       const a = THREE.MathUtils.clamp(alpha, 0, 1),

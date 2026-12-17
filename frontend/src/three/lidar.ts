@@ -1,12 +1,13 @@
 import * as THREE from 'three'
 
 import type { LidarData, LidarSpec, Pose } from '../types/generated'
+import { scenePalette, type ScenePalette } from './scenePalette'
 import { disposeTree } from './arenaMesh'
 
 export class LidarScan {
   readonly group = new THREE.Group()
-  readonly rays: THREE.LineSegments
-  readonly points: THREE.Points
+  readonly rays: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>
+  readonly points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>
   private readonly hits: THREE.BufferAttribute
   private readonly lines: THREE.BufferAttribute
   private readonly cos: Float32Array
@@ -16,6 +17,7 @@ export class LidarScan {
   constructor(
     private readonly spec: LidarSpec,
     private readonly sensorOffset: number,
+    palette = scenePalette('dark'),
   ) {
     const count = spec.rays
     this.cos = new Float32Array(count)
@@ -42,29 +44,32 @@ export class LidarScan {
     this.points = new THREE.Points(
       gp,
       new THREE.PointsMaterial({
-        color: 0x56d9f1,
+        toneMapped: false,
         size: 0.045,
         sizeAttenuation: true,
         transparent: true,
         opacity: 0.94,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
       }),
     )
     this.rays = new THREE.LineSegments(
       gr,
       new THREE.LineBasicMaterial({
-        color: 0x46a9bf,
+        toneMapped: false,
         transparent: true,
-        opacity: 0.085,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
       }),
     )
     this.points.frustumCulled = this.rays.frustumCulled = false
     this.group.name = 'LiDAR scan'
     this.group.add(this.rays, this.points)
     this.group.visible = false
+    this.setPalette(palette)
+  }
+  setPalette({ mode, colors }: ScenePalette) {
+    this.points.material.color.set(colors.scan)
+    this.rays.material.color.set(colors.scan)
+    this.rays.material.opacity = mode === 'light' ? 0.22 : 0.17
   }
   setEnabled(next: boolean) {
     this.enabled = next
