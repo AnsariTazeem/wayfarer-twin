@@ -1,35 +1,21 @@
 import * as THREE from 'three'
 
-import { lerpPose, toThreeXZ } from '../lib/pose'
-import type { FrameStatus, Pose, TelemetryFrame, WorldSnapshot } from '../types/generated'
-import { buildArena, disposeTree, type ArenaScene } from './arenaMesh'
+import { lerpPose } from '../lib/pose'
+import type { Pose, TelemetryFrame, WorldSnapshot } from '../types/generated'
+import { buildArena, type ArenaScene } from './arenaMesh'
+
+import { buildRover, type RoverScene } from './rover'
 
 const FRAME_INTERVAL_MS = 50
 const SCENE_BACKGROUND = 0x101b26
 const DEFAULT_DOCK: Pose = { x: -5.2, y: -3.1, theta: 0 }
-const STATUS_COLORS: Record<FrameStatus, number> = {
-  moving: 0x22d3ee,
-  turning: 0x22d3ee,
-  blocked: 0xfbbf24,
-  returning: 0xfb923c,
-  docking: 0x818cf8,
-  docked: 0x4ade80,
-  aborted: 0xf87171,
-}
 
 export class TwinStage {
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 85)
-  private readonly roverGroup = new THREE.Group()
-  private readonly expectedGroup = new THREE.Group()
-  private readonly roverMaterial = new THREE.MeshStandardMaterial({
-    color: 0x22d3ee,
-    emissive: 0x22d3ee,
-    emissiveIntensity: 0.85,
-    roughness: 0.35,
-    metalness: 0.2,
-  })
+  private rover: RoverScene | null = null
+  private robotKey = ''
   private readonly key = new THREE.DirectionalLight(0xfff0d5, 2.7)
   private readonly dockLight = new THREE.PointLight(0x46ebec, 4, 3, 2)
   private readonly resizeObserver: ResizeObserver | null
@@ -102,8 +88,6 @@ export class TwinStage {
     const warm = new THREE.PointLight(0xffb071, 9, 7, 2)
     warm.position.set(4.6, 2.3, 2.6)
     this.scene.add(hemi, this.key, rim, this.dockLight, warm)
-    this.buildRoverDot()
-    this.scene.add(this.roverGroup, this.expectedGroup)
     this.resizeObserver =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(this.resize) : null
     this.resizeObserver?.observe(container)
@@ -114,6 +98,20 @@ export class TwinStage {
 
   setWorld(world: WorldSnapshot | null) {
     if (this.disposed || this.world === world) return
+    const robotKey = world ? JSON.stringify(world.robot) : ''
+    if (robotKey !== this.robotKey) {
+      if (this.rover) {
+        this.scene.remove(this.rover.group)
+        this.rover.dispose()
+        this.rover = null
+      }
+      this.robotKey = robotKey
+      if (world) {
+        this.rover = buildRover(world.robot)
+        this.scene.add(this.rover.group)
+      }
+    }
+    this.rover?.reset()
     this.world = world
     if (this.arena) {
       this.scene.remove(this.arena.group)
@@ -148,9 +146,7 @@ export class TwinStage {
     this.prevExpected = snap ? frame.expectedPose : this.displayExpected
     this.nextExpected = frame.expectedPose
     this.arena?.setActive(frame.activeObstacles)
-    const color = STATUS_COLORS[frame.status]
-    this.roverMaterial.color.setHex(color)
-    this.roverMaterial.emissive.setHex(color)
+    this.rover?.frame(frame, Boolean(snap))
   }
   dispose() {
     if (this.disposed) return
@@ -164,39 +160,10 @@ export class TwinStage {
       this.scene.remove(this.arena.group)
       this.arena.dispose()
     }
-    disposeTree(this.roverGroup)
-    disposeTree(this.expectedGroup)
+    this.rover?.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
     this.renderer.domElement.remove()
-  }
-  private buildRoverDot() {
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.14, 24, 16), this.roverMaterial)
-    body.scale.y = 0.62
-    body.castShadow = true
-    const heading = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.18, 16), this.roverMaterial)
-    heading.rotation.z = -Math.PI / 2
-    heading.position.x = 0.23
-    this.roverGroup.add(body, heading)
-    this.roverGroup.position.y = 0.14
-    const expected = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 20, 12),
-      new THREE.MeshBasicMaterial({
-        color: 0x818cf8,
-        transparent: true,
-        opacity: 0.4,
-        depthWrite: false,
-      }),
-    )
-    expected.scale.y = 0.62
-    this.expectedGroup.add(expected)
-    this.expectedGroup.position.y = 0.09
-  }
-  private place(group: THREE.Group, pose: Pose) {
-    const { x, z } = toThreeXZ(pose.x, pose.y)
-    group.position.x = x
-    group.position.z = z
-    group.rotation.y = pose.theta
   }
   private schedule = () => {
     const canDraw =
@@ -240,8 +207,8 @@ export class TwinStage {
     const alpha = (now - this.frameStartedAt) / this.intervalMs
     this.displayPose = lerpPose(this.prevPose, this.nextPose, alpha)
     this.displayExpected = lerpPose(this.prevExpected, this.nextExpected, alpha)
-    this.place(this.roverGroup, this.displayPose)
-    this.place(this.expectedGroup, this.displayExpected)
+    this.rover?.pose(this.displayPose, this.displayExpected)
+    this.rover?.update(alpha)
     this.arena?.update(dt)
     this.renderer.render(this.scene, this.camera)
     this.schedule()

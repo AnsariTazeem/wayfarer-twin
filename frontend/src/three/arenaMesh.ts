@@ -12,6 +12,7 @@ export function disposeTree(group: THREE.Object3D) {
     materials = new Set<THREE.Material>(),
     textures = new Set<THREE.Texture>()
   group.traverse((node) => {
+    if (node instanceof THREE.InstancedMesh) node.dispose()
     const obj = node as THREE.Mesh
     // Sprite.geometry is shared by all THREE.Sprite instances.
     if (obj.geometry && !(node instanceof THREE.Sprite)) geometries.add(obj.geometry)
