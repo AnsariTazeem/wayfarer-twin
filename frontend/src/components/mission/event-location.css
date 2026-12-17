@@ -1,0 +1,32 @@
+.event-location {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+  flex-wrap: wrap;
+  padding: var(--space-3, 12px);
+  border-inline-start: 3px solid var(--accent);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+
+.event-location > div {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.event-location strong,
+.event-location p {
+  font-size: 0.85rem;
+}
+
+.event-location p {
+  margin: 0.25rem 0 0;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mission-event-row[aria-current='true'] {
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 600;
+}

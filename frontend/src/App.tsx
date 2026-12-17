@@ -10,17 +10,24 @@ import { RunArchive, useRunArchive, type ArchiveReplayRequest } from './componen
 import { MissionCharts } from './components/charts/MissionCharts'
 import { MissionActions, MissionControls } from './components/mission/MissionControls'
 import { TelemetryHud } from './components/mission/TelemetryHud'
-import { EventFeed } from './components/mission/EventFeed'
+import { EventFeed, EventLocation } from './components/mission/EventFeed'
 import { useMissionControls } from './components/mission/useMissionControls'
 import { TwinViewport } from './components/TwinViewport'
 import { useLiveSocket } from './hooks/useLiveSocket'
 import { api, ApiError } from './lib/api'
 import { createDashboardStore, type DashboardStore, type ViewMode } from './state/dashboardStore'
 import { selectLiveDisplay, selectReplayDisplay, type DisplaySource } from './state/displaySource'
-import { makeReplaySource } from './replay/replaySource'
-import { createReplayStore } from './replay/replayStore'
+import { indexAtOrBefore, makeReplaySource, type ReplaySource } from './replay/replaySource'
+import { createReplayStore, type ReplayState } from './replay/replayStore'
 import { useReplayTransport } from './replay/useReplayTransport'
-import type { RunDetail, ScenarioInfo, StartRunRequest, WorldSnapshot } from './types/generated'
+import type {
+  Event as MissionEvent,
+  RunDetail,
+  ScenarioInfo,
+  StartRunRequest,
+  TelemetryFrame,
+  WorldSnapshot,
+} from './types/generated'
 import type { WsMessage } from './types/ws'
 
 const CONNECTION_LABELS = {
@@ -43,7 +50,38 @@ interface PaneProps {
   world: WorldSnapshot | null
   replayView: DisplaySource | null
 }
-function Viewport({ store, world, replayView }: PaneProps) {
+type FrameIdentity = Pick<TelemetryFrame, 'runId' | 'seq'>
+type EventOrigin = 'timeline' | 'feed'
+interface EventSelection {
+  source: ReplaySource
+  event: MissionEvent
+  seekVersion: number
+  origin: EventOrigin
+  frame: TelemetryFrame | null
+  located: boolean
+}
+
+function isCurrentEvent(
+  selection: EventSelection | null,
+  state: ReplayState,
+  mode: ViewMode,
+): selection is EventSelection {
+  return (
+    selection !== null &&
+    mode === 'replay' &&
+    state.source === selection.source &&
+    !state.playing &&
+    state.seekVersion === selection.seekVersion &&
+    state.playheadS === selection.event.t
+  )
+}
+
+function Viewport({
+  store,
+  world,
+  replayView,
+  locatedFrame,
+}: PaneProps & { locatedFrame: FrameIdentity | null }) {
   const raw = useSyncExternalStore(store.subscribeRaw, store.getRaw)
   const source = replayView ?? selectLiveDisplay(raw, world)
   return (
@@ -54,6 +92,7 @@ function Viewport({ store, world, replayView }: PaneProps) {
       history={source.history}
       revealCount={source.visibleCount}
       replay={source.replay}
+      locatedFrame={locatedFrame}
     />
   )
 }
@@ -86,6 +125,8 @@ export default function App() {
   const [replay] = useState(createReplayStore)
   const replayState = useSyncExternalStore(replay.subscribe, replay.getSnapshot)
   const savedReplay = replayState.source
+  const [selection, setSelection] = useState<EventSelection | null>(null)
+  const selected = isCurrentEvent(selection, replayState, viewMode) ? selection : null
   useReplayTransport(replay, viewMode === 'replay', replayState.playing)
   const [scenarios, setScenarios] = useState<ScenarioInfo[]>([])
   const [world, setWorld] = useState<WorldSnapshot | null>(null)
@@ -159,6 +200,7 @@ export default function App() {
   }
   const handleMode = (mode: ViewMode) => {
     if (mode === 'live') {
+      setSelection(null)
       cancelReplayLoad()
       replay.pause()
       store.setViewMode('live')
@@ -213,6 +255,7 @@ export default function App() {
       const frames = await api.getFrames(detail.id)
       if (!current()) return
       const saved = makeReplaySource(detail, frames)
+      setSelection(null)
       replay.load(saved)
       store.setViewMode('replay')
       setReplayRequest(null)
@@ -237,6 +280,7 @@ export default function App() {
     } catch (error) {
       if (error instanceof ApiError && error.code === 'run_not_found') {
         if (replay.getSnapshot().source?.runId === runId) {
+          setSelection(null)
           replay.clear()
           store.setViewMode('live')
         }
@@ -244,6 +288,7 @@ export default function App() {
       throw error
     }
     if (replay.getSnapshot().source?.runId === runId) {
+      setSelection(null)
       replay.clear()
       store.setViewMode('live')
     }
@@ -254,6 +299,45 @@ export default function App() {
     [replayState, viewMode, world],
   )
   const source = replayView ?? selectLiveDisplay(snapshot, world)
+  const selectEvent = (candidate: MissionEvent, origin: EventOrigin) => {
+    const active = replay.getSnapshot().source
+    if (store.getRaw().viewMode !== 'replay' || !active || candidate.runId !== active.runId) return
+    const event = active.detail.events.find((item) => item.eventSeq === candidate.eventSeq)
+    if (!event || !Number.isFinite(event.t) || event.t < 0 || event.t > active.durationS) return
+    replay.seekEvent(event.t)
+    // Events carry a timestamp, not a location. Use a recorded sample, never an interpolated pose.
+    const frame = active.frames[indexAtOrBefore(active.frames, event.t)]
+    setSelection({
+      source: active,
+      event,
+      seekVersion: replay.getSnapshot().seekVersion,
+      origin,
+      frame:
+        frame?.runId === active.runId &&
+        Number.isFinite(frame.pose?.x) &&
+        Number.isFinite(frame.pose?.y)
+          ? frame
+          : null,
+      located: false,
+    })
+  }
+  const location = selected ? (
+    <EventLocation
+      event={selected.event}
+      frame={selected.frame}
+      located={selected.located}
+      showMessage={selected.origin === 'timeline'}
+      onLocate={() => {
+        if (
+          !selected.frame ||
+          !isCurrentEvent(selected, replay.getSnapshot(), store.getRaw().viewMode)
+        )
+          return
+        setSelection({ ...selected, located: true })
+        arenaRegion.current?.focus()
+      }}
+    />
+  ) : null
   const { run: displayRun, frame: displayFrame, speed } = source
   const sourceLabel = replayView
     ? 'Saved replay'
@@ -359,8 +443,21 @@ export default function App() {
                 </div>
               ) : null}
             </dl>
-            <Viewport store={store} world={world} replayView={replayView} />
-            {viewMode === 'replay' ? <PlaybackBar replay={replay} state={replayState} /> : null}
+            <Viewport
+              store={store}
+              world={world}
+              replayView={replayView}
+              locatedFrame={selected?.located ? selected.frame : null}
+            />
+            {viewMode === 'replay' ? (
+              <PlaybackBar
+                replay={replay}
+                state={replayState}
+                selectedEventSeq={selected?.event.eventSeq}
+                onSelectEvent={(event) => selectEvent(event, 'timeline')}
+              />
+            ) : null}
+            {selected?.origin === 'timeline' ? location : null}
           </section>
           <section
             className="panel chart-slot"
@@ -478,7 +575,10 @@ export default function App() {
                 mode={viewMode}
                 events={source.events}
                 playheadS={source.playheadS}
-                onSeek={replayView?.run ? replay.seekEvent : undefined}
+                onSelectEvent={replayView?.run ? (event) => selectEvent(event, 'feed') : undefined}
+                selectedEventSeq={selected?.event.eventSeq}
+                durationS={savedReplay?.durationS}
+                detail={selected?.origin === 'feed' ? location : null}
               />
             </div>
           </section>

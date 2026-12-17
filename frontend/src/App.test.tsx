@@ -14,7 +14,7 @@ import {
   makeWorld,
   TEST_RUN_ID,
 } from './test/fixtures'
-import type { RunListItem, TelemetryFrame } from './types/generated'
+import type { Event as MissionEvent, RunListItem, TelemetryFrame } from './types/generated'
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = []
@@ -52,6 +52,7 @@ class FakeWebSocket {
 interface MockServer {
   runs: RunListItem[]
   frames: TelemetryFrame[]
+  events?: MissionEvent[]
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -99,7 +100,10 @@ describe('App', () => {
         return jsonResponse(
           makeRunDetail({
             ...saved,
-            events: makeRunDetail().events.map((event) => ({ ...event, runId: saved.id })),
+            events: (server.events ?? makeRunDetail().events).map((event) => ({
+              ...event,
+              runId: saved.id,
+            })),
           }),
         )
       }
@@ -295,6 +299,54 @@ describe('App', () => {
     fireEvent.keyDown(document, { key: 'Home' })
     expect(playback.getByTestId('playhead-time')).toHaveTextContent('0.00 s / 1.00 s')
   })
+  it('locates a selected timeline event at the last recorded pose, not an interpolated point', async () => {
+    server.runs = [makeRunListItem()]
+    server.events = [makeEvent({ eventSeq: 4, t: 0.075, message: 'Wheel slip' })]
+    server.frames = [
+      makeFrame(1, { pose: { x: 2, y: -3, theta: 0 } }),
+      makeFrame(2, { pose: { x: 8, y: 6, theta: 0 } }),
+    ]
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
+    const timeline = within(await screen.findByRole('group', { name: 'Timeline events' }))
+    const mark = timeline.getByRole('button', { name: /Seek to Wheel slip/ })
+    fireEvent.click(mark)
+    expect(mark).toHaveAttribute('aria-current', 'true')
+    const feed = within(screen.getByTestId('event-feed'))
+    expect(feed.getByRole('button', { name: /Wheel slip/ })).toHaveAttribute('aria-current', 'true')
+    const location = within(screen.getByRole('group', { name: 'Selected event location' }))
+    expect(location.getByText(/Recorded rover pose at T\+0\.05 s/)).toHaveTextContent(
+      'X 2.00 m, Y -3.00 m',
+    )
+    expect(screen.queryByText('Located rover pose')).not.toBeInTheDocument()
+    fireEvent.click(location.getByRole('button', { name: 'Locate' }))
+    expect(screen.getByText('Located rover pose')).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: 'Replay timeline' })).toHaveValue('0.075')
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled()
+    fireEvent.click(feed.getByRole('button', { name: /Wheel slip/ }))
+    expect(feed.getByRole('button', { name: 'Locate' })).toBeEnabled()
+    expect(screen.getAllByRole('group', { name: 'Selected event location' })).toHaveLength(1)
+    expect(screen.queryByText('Located rover pose')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next frame' }))
+    expect(screen.queryByRole('group', { name: 'Selected event location' })).not.toBeInTheDocument()
+    expect(feed.getByRole('button', { name: /Wheel slip/ })).not.toHaveAttribute('aria-current')
+  })
+
+  it('does not borrow a later pose for an event before the first recorded frame', async () => {
+    server.runs = [makeRunListItem()]
+    server.frames = [makeFrame(1)]
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
+    const feed = within(await screen.findByTestId('event-feed'))
+    fireEvent.click(await feed.findByRole('button', { name: /Run started/ }))
+    expect(feed.getByText(/No recorded rover pose at or before this event/)).toBeInTheDocument()
+    expect(feed.getByRole('button', { name: 'Locate' })).toBeDisabled()
+    expect(screen.queryByText('Located rover pose')).not.toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: 'Replay timeline' })).toHaveValue('0')
+  })
+
   it('uses one exact archived frame for the charts and canonical replay clock', async () => {
     server.runs = [makeRunListItem()]
     server.frames.push(makeFrame(3))
@@ -356,6 +408,9 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
     const displayed = screen.getByLabelText('Displayed run')
     expect(await within(displayed).findByText('Saved replay')).toBeInTheDocument()
+    const feed = within(screen.getByTestId('event-feed'))
+    fireEvent.click(feed.getByRole('button', { name: /Run started/ }))
+    fireEvent.click(feed.getByRole('button', { name: 'Locate' }))
 
     const next = makeRunMeta({ id: 'subsequent-run', scenarioName: 'New live scenario', speed: 2 })
     const socket = FakeWebSocket.instances[0]
@@ -370,6 +425,7 @@ describe('App', () => {
       socket.emit({ type: 'frame', runId: next.id, frame: makeFrame(140, { runId: next.id }) })
     })
     expect(within(displayed).getByText('Saved replay')).toBeInTheDocument()
+    expect(screen.getByText('Located rover pose')).toBeInTheDocument()
     expect(screen.queryByText('Live-only event')).not.toBeInTheDocument()
     expect(screen.queryByText('t = 7.00 s')).not.toBeInTheDocument()
     const chartScope = within(screen.getByTestId('mission-charts'))
@@ -385,6 +441,7 @@ describe('App', () => {
       }),
     )
     expect(within(displayed).getByText('New live scenario')).toBeInTheDocument()
+    expect(screen.queryByText('Located rover pose')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
     expect(screen.getByText('Live-only event')).toBeInTheDocument()
     expect(screen.getByText('t = 7.00 s')).toBeInTheDocument()
@@ -393,6 +450,14 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Live speed'), { target: { value: '4' } })
     await waitFor(() => expect(within(displayed).getByText('4\u00d7')).toBeInTheDocument())
     expect(JSON.parse(String(fetchCall('/api/sim/speed', 'POST')?.body))).toEqual({ speed: 4 })
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'View mode' })).getByRole('button', {
+        name: 'Replay',
+      }),
+    )
+    expect(within(displayed).getByText('Saved replay')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Selected event location' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Located rover pose')).not.toBeInTheDocument()
   })
 
   it('ignores details arriving out of order and does not switch away from the selected row', async () => {

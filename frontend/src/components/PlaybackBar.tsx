@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
-import { memo, useId, useRef } from 'react'
+import { useCallback, useId, useRef } from 'react'
 
 import {
   REPLAY_SPEEDS,
@@ -8,44 +8,40 @@ import {
   type ReplayStore,
 } from '../replay/replayStore'
 import type { Event } from '../types/generated'
+import { ReplayEventMarkers } from './ReplayEventMarkers'
 import './playback.css'
 
-const TimeMarkers = memo(function TimeMarkers({
-  events,
-  duration,
-}: {
-  events: readonly Event[]
-  duration: number
-}) {
-  return (
-    <div className="playback-markers" aria-hidden="true">
-      {events
-        .filter((event) => event.t >= 0 && event.t <= duration)
-        .map((event) => (
-          <span
-            key={event.eventSeq}
-            data-tone={event.severity}
-            style={{ left: (event.t / duration) * 100 + '%' }}
-          />
-        ))}
-    </div>
-  )
-})
+interface PlaybackBarProps {
+  replay: ReplayStore
+  state: ReplayState
+  selectedEventSeq?: number
+  onSelectEvent?(event: Event): void
+}
 
-export function PlaybackBar({ replay, state }: { replay: ReplayStore; state: ReplayState }) {
+export function PlaybackBar({ replay, state, selectedEventSeq, onSelectEvent }: PlaybackBarProps) {
   const id = useId()
-  const resume = useRef(false)
+  const resume = useRef<ReplayState['source']>(null)
   const { source, playheadS, playing, speed } = state
+  const selectEvent = useCallback(
+    (event: Event) => {
+      if (!source || replay.getSnapshot().source !== source || event.runId !== source.runId) return
+      resume.current = null
+      if (onSelectEvent) onSelectEvent(event)
+      else replay.seekEvent(event.t)
+    },
+    [source, replay, onSelectEvent],
+  )
   if (!source) return null
-  const available = source.frames.length > 0 && source.durationS > 0
+  const available =
+    source.frames.length > 0 && Number.isFinite(source.durationS) && source.durationS > 0
   const duration = source.durationS
   const beginScrub = () => {
-    resume.current = replay.getSnapshot().playing
+    resume.current = replay.getSnapshot().playing ? source : null
     if (resume.current) replay.pause()
   }
   const endScrub = () => {
-    if (resume.current) {
-      resume.current = false
+    if (resume.current && resume.current === replay.getSnapshot().source) {
+      resume.current = null
       // Do not jump to the start when the user lets go at the end.
       if (replay.getSnapshot().playheadS < duration) replay.play()
     }
@@ -126,7 +122,12 @@ export function PlaybackBar({ replay, state }: { replay: ReplayStore; state: Rep
               onPointerCancel={endScrub}
               onLostPointerCapture={endScrub}
             />
-            <TimeMarkers events={source.detail.events} duration={duration} />
+            <ReplayEventMarkers
+              key={source.runId}
+              source={source}
+              onSelectEvent={selectEvent}
+              selectedEventSeq={selectedEventSeq}
+            />
           </div>
         </>
       ) : (

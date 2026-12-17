@@ -31,6 +31,7 @@ export class TwinStage {
   private layers: LayerState = { ...DEFAULT_LAYERS }
   private rover: RoverScene | null = null
   private robotKey = ''
+  private locatedRing: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | null = null
   private readonly sky = new THREE.HemisphereLight()
   private readonly key = new THREE.DirectionalLight()
   private readonly rim = new THREE.DirectionalLight()
@@ -120,6 +121,7 @@ export class TwinStage {
     const { colors } = next
     const daylight = next.mode === 'light'
     this.palette = next
+    this.locatedRing?.material.color.set(colors.labelInk)
     if (this.scene.background instanceof THREE.Color) this.scene.background.set(colors.background)
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.set(colors.background)
@@ -185,6 +187,32 @@ export class TwinStage {
     this.replayVersion = null
     this.replayPoses = null
     this.setDisplayState(null)
+  }
+
+  /** A selection identifies the observed rover at a recorded sample, not an event location. */
+  setLocatedPose(pose: Pick<Pose, 'x' | 'y'> | null) {
+    if (this.disposed) return
+    if (!pose || !this.world || !Number.isFinite(pose.x) || !Number.isFinite(pose.y)) {
+      if (this.locatedRing) this.locatedRing.visible = false
+      return
+    }
+    if (!this.locatedRing) {
+      this.locatedRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.88, 1, 48),
+        new THREE.MeshBasicMaterial({
+          color: this.palette.colors.labelInk,
+          depthTest: false,
+          toneMapped: false,
+        }),
+      )
+      this.locatedRing.rotation.x = -Math.PI / 2
+      this.locatedRing.renderOrder = 3
+      this.scene.add(this.locatedRing)
+    }
+    const chassis = this.world.robot.chassis
+    this.locatedRing.scale.setScalar(0.72 * Math.hypot(chassis.lengthM, chassis.widthM))
+    this.locatedRing.position.set(pose.x, 0.03, -pose.y)
+    this.locatedRing.visible = true
   }
 
   setCamera(mode: CameraPreset, snap = false) {
@@ -271,6 +299,8 @@ export class TwinStage {
     this.rover?.dispose()
     this.scan?.dispose()
     this.trails.dispose()
+    this.locatedRing?.geometry.dispose()
+    this.locatedRing?.material.dispose()
     this.rig.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
