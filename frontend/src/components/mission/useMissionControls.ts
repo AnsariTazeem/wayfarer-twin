@@ -16,6 +16,7 @@ export interface MissionControlsProps {
   runStatus?: RunStatus | null
   frame: TelemetryFrame | null
   speed: number
+  hasLiveSnapshot?: boolean
   connection: ConnectionStatus
   stale: boolean
   pending: boolean
@@ -38,6 +39,7 @@ export function useMissionControls(props: MissionControlsProps) {
     frame,
     speed,
     connection,
+    hasLiveSnapshot = true,
     stale,
     pending,
     error,
@@ -59,7 +61,7 @@ export function useMissionControls(props: MissionControlsProps) {
   const replay = mode === 'replay'
   const blockLaunch = replay
     ? 'Return to Live to start a scenario.'
-    : !online
+    : !online || !hasLiveSnapshot
       ? 'Connect to the simulator to launch a scenario.'
       : activeRun
         ? 'Stop the active run before launching another scenario.'
@@ -97,17 +99,18 @@ export function useMissionControls(props: MissionControlsProps) {
     ? LIVE_SPEEDS
     : [controlSpeed, ...LIVE_SPEEDS].sort((a, b) => a - b)
   const liveFrame = activeRun && frame?.runId === activeRun.id ? frame : null
+  const known = online && hasLiveSnapshot
   const state = activeRun
-    ? !online
-      ? 'Link unavailable'
-      : stale
-        ? 'Telemetry stale'
-        : 'Running'
+    ? !known || stale
+      ? 'Last known: running'
+      : 'Running'
     : runStatus === 'completed'
       ? 'Completed'
       : runStatus === 'aborted'
         ? 'Aborted'
-        : 'Idle'
+        : known
+          ? 'Idle'
+          : 'Awaiting simulator'
   const errorText = actionError || error
 
   return {

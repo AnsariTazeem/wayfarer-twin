@@ -32,8 +32,10 @@ describe('dashboard store', () => {
   it('marks a stalled active run stale, and restores snapshot and speed on reconnect', () => {
     const store = createDashboardStore()
     store.setConnection('online')
+    expect(store.getHud().hasLiveSnapshot).toBe(false)
     const run = makeRunMeta()
     store.receive({ type: 'run_started', run })
+    expect(store.getHud().hasLiveSnapshot).toBe(true)
     vi.advanceTimersByTime(1000)
     expect(store.getHud().stale).toBe(false)
     vi.advanceTimersByTime(1)
@@ -41,6 +43,7 @@ describe('dashboard store', () => {
     expect(store.getHud().connection).toBe('online')
 
     store.setConnection('reconnecting')
+    expect(store.getHud().hasLiveSnapshot).toBe(false)
     store.receive({
       type: 'hello',
       activeRun: run,
@@ -57,6 +60,7 @@ describe('dashboard store', () => {
     })
     store.setConnection('online')
     expect(store.getHud().stale).toBe(false)
+    expect(store.getHud().hasLiveSnapshot).toBe(true)
     expect(store.getHud().live.frame?.seq).toBe(12)
     expect(store.getRaw().liveSpeed).toBe(4)
     expect(store.getRaw().history.map((frame) => frame.seq)).toEqual([12])
