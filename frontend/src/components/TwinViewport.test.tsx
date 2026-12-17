@@ -54,6 +54,8 @@ it('reports unavailable WebGL without rendering another arena', async () => {
     '3D preview unavailable - WebGL is not enabled in this browser.',
   )
   expect(container.querySelector('canvas, svg')).toBeNull()
+  expect(screen.queryByRole('group', { name: 'Camera view' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Scene layers' })).not.toBeInTheDocument()
   expect(screen.queryByRole('radio', { name: /^Plan$/ })).not.toBeInTheDocument()
 })
 
@@ -79,6 +81,8 @@ it('highlights only the located sample in the existing 3D viewport', async () =>
   expect(container.querySelector('canvas')).toBe(canvas)
   expect(stage.locate).toHaveBeenLastCalledWith(frame.pose)
   expect(screen.getByText('Located rover pose')).toBeVisible()
+  expect(screen.getByText('X 3.00 m')).toBeVisible()
+  expect(screen.getByText('Y -2.00 m')).toBeVisible()
   rerender(<TwinViewport {...props} locatedFrame={{ runId: 'wrong', seq: frame.seq }} />)
   expect(stage.locate).toHaveBeenLastCalledWith(null)
   expect(screen.queryByText('Located rover pose')).not.toBeInTheDocument()
