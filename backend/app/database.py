@@ -236,7 +236,17 @@ class Database:
             (rows[0][0], min(row[1] for row in rows), max(row[1] for row in rows)),
         )
         by_seq = {row["seq"]: (row["t"], row["payload"]) for row in stored}
-        if any(by_seq.get(seq) != (t, payload) for _, seq, t, payload in rows):
+        for _, seq, t, payload in rows:
+            existing = by_seq.get(seq)
+            if existing == (t, payload):
+                continue
+            # A prior encoder may spell equivalent JSON values differently.
+            if (
+                existing is not None
+                and existing[0] == t
+                and json.loads(existing[1]) == json.loads(payload)
+            ):
+                continue
             raise aiosqlite.IntegrityError("Conflicting frame for an existing sequence")
 
     async def flush_batch(
@@ -246,7 +256,7 @@ class Database:
         events: Sequence[Event],
     ) -> int:
         """Persist buffered frames and the full event list in one transaction."""
-        rows = [(run_id, frame.seq, frame.t, canonical_json(frame)) for frame in frames]
+        rows = [(run_id, frame.seq, frame.t, frame.model_dump_json()) for frame in frames]
         events_json = canonical_json(events)
         async with self._write_transaction() as conn:
             await self._insert_frames(conn, rows)
@@ -266,7 +276,7 @@ class Database:
         """Write the remaining frames and the final run status atomically."""
         if meta.endedAt is None or meta.durationS is None:
             raise ValueError("finished runs require endedAt and durationS")
-        rows = [(meta.id, frame.seq, frame.t, canonical_json(frame)) for frame in frames_tail]
+        rows = [(meta.id, frame.seq, frame.t, frame.model_dump_json()) for frame in frames_tail]
         async with self._write_transaction() as conn:
             await self._insert_frames(conn, rows)
             await self._set_run_result(
