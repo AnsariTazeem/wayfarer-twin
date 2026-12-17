@@ -3,6 +3,7 @@ import { useCallback, useEffect, useReducer, useState } from 'react'
 import { TwinViewport } from './components/TwinViewport'
 import { useLiveSocket } from './hooks/useLiveSocket'
 import { api, ApiError } from './lib/api'
+import { FrameJournal } from './lib/frameJournal'
 import { initialLiveState, reduceLive } from './lib/wsReducer'
 import type {
   FramesResponse,
@@ -51,9 +52,11 @@ export default function App() {
   const [actionPending, setActionPending] = useState(false)
   const [archive, setArchive] = useState<ArchiveSelection | null>(null)
   const [live, dispatch] = useReducer(reduceLive, initialLiveState)
+  const [journal] = useState(() => new FrameJournal())
   const connection = useLiveSocket(
     useCallback(
       (message: { type: string }) => {
+        journal.ingest(message)
         dispatch(message)
         if (message.type === 'run_finished') {
           void api
@@ -62,7 +65,7 @@ export default function App() {
             .catch((loadError: unknown) => setError(describeError(loadError)))
         }
       },
-      [dispatch],
+      [dispatch, journal],
     ),
   )
 
@@ -156,7 +159,12 @@ export default function App() {
 
       <div className="layout">
         <section className="panel stage-panel" aria-label="Live 3D twin">
-          <TwinViewport frame={displayFrame} world={displayWorld} speed={speed} />
+          <TwinViewport
+            frame={displayFrame}
+            world={displayWorld}
+            speed={speed}
+            history={!live.activeRun && archive ? archive.frames.frames : journal.frames}
+          />
           <div className="stage-caption">
             <span>{displayRun?.scenarioName ?? 'Arena overview'}</span>
             <span>{displayFrame ? `t = ${displayFrame.t.toFixed(2)} s` : 'idle'}</span>

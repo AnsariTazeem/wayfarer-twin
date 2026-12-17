@@ -1,14 +1,19 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useReducer, useRef } from 'react'
 
 import { TwinStage } from '../three/TwinStage'
 import type { TelemetryFrame, WorldSnapshot } from '../types/generated'
 
-const UNSUPPORTED_MESSAGE = '3D preview unavailable — WebGL is not enabled in this browser.'
+import { DEFAULT_LAYERS, LAYER_LABELS, toggleLayer, type Layer } from '../three/layers'
+import './viewport-controls.css'
+
+const UNSUPPORTED_MESSAGE = '3D preview unavailable - WebGL is not enabled in this browser.'
 
 interface TwinViewportProps {
   frame: TelemetryFrame | null
   world: WorldSnapshot | null
   speed: number
+  history?: readonly TelemetryFrame[]
+  revealCount?: number
 }
 
 function showFallback(container: HTMLElement): HTMLParagraphElement {
@@ -20,7 +25,8 @@ function showFallback(container: HTMLElement): HTMLParagraphElement {
   return note
 }
 
-export function TwinViewport({ frame, world, speed }: TwinViewportProps) {
+export function TwinViewport({ frame, world, speed, history, revealCount }: TwinViewportProps) {
+  const [layers, toggle] = useReducer(toggleLayer, DEFAULT_LAYERS)
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<TwinStage | null>(null)
 
@@ -56,8 +62,28 @@ export function TwinViewport({ frame, world, speed }: TwinViewportProps) {
   }, [speed])
 
   useEffect(() => {
-    if (frame) stageRef.current?.applyFrame(frame)
-  }, [frame, world])
+    const stage = stageRef.current
+    if (!stage) return
+    if (frame) stage.applyFrame(frame, { appendTrail: !history, snap: revealCount !== undefined })
+    if (history) {
+      stage.prepareReplayTrails(history)
+      stage.revealTrails(revealCount ?? history.length)
+    }
+  }, [frame, world, history, revealCount])
+  useEffect(() => {
+    stageRef.current?.setLayers(layers)
+  }, [layers])
 
-  return <div className="twin-stage" ref={containerRef} data-testid="twin-stage" />
+  return (
+    <div className="twin-frame">
+      <div className="twin-stage" ref={containerRef} data-testid="twin-stage" />
+      <div className="twin-layer-controls" role="group" aria-label="Scene layers">
+        {(Object.keys(LAYER_LABELS) as Layer[]).map((key) => (
+          <button key={key} type="button" aria-pressed={layers[key]} onClick={() => toggle(key)}>
+            {LAYER_LABELS[key]}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 }
