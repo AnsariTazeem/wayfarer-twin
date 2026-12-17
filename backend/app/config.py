@@ -8,6 +8,8 @@ from pathlib import Path
 
 MIN_SPEED = 0.5
 MAX_SPEED = 4.0
+DEFAULT_STATIC_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+DEFAULT_ALLOWED_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 
 
 @dataclass(frozen=True)
@@ -16,6 +18,8 @@ class Settings:
 
     database_path: Path = Path("./data/wayfarer.db")
     sim_speed_default: float = 1.0
+    static_dir: Path | None = DEFAULT_STATIC_DIR
+    allowed_origins: tuple[str, ...] = DEFAULT_ALLOWED_ORIGINS
 
     def __post_init__(self) -> None:
         if not MIN_SPEED <= self.sim_speed_default <= MAX_SPEED:
@@ -24,7 +28,13 @@ class Settings:
     @classmethod
     def from_env(cls) -> Settings:
         env = os.environ
+        static_dir = env.get("STATIC_DIR", str(DEFAULT_STATIC_DIR)).strip()
+        origins = env.get("ALLOWED_ORIGINS", ",".join(DEFAULT_ALLOWED_ORIGINS))
         return cls(
+            static_dir=Path(static_dir) if static_dir else None,
+            allowed_origins=tuple(
+                origin.strip() for origin in origins.split(",") if origin.strip()
+            ),
             database_path=Path(env.get("DATABASE_PATH", "./data/wayfarer.db")),
             sim_speed_default=float(env.get("SIM_SPEED_DEFAULT", "1.0")),
         )
