@@ -1,3 +1,4 @@
+import { Library, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import type { ScenarioInfo, StartRunRequest } from '../../types/generated'
 import { launchRequest, type CatalogState } from './missionModel'
@@ -54,6 +55,7 @@ export function ScenarioLibrary({
         ref={opener}
         onClick={() => dialog.current?.showModal()}
       >
+        <Library size={16} aria-hidden="true" />
         Scenario library
       </button>
       <dialog
@@ -72,6 +74,7 @@ export function ScenarioLibrary({
             className="button button-secondary"
             onClick={() => dialog.current?.close()}
           >
+            <X size={16} aria-hidden="true" />
             Close
           </button>
         </header>

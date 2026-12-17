@@ -52,7 +52,7 @@ export function TelemetryHud({
           <Metric label="Observed X" value={pose.x} unit="m" />
           <Metric label="Observed Y" value={pose.y} unit="m" />
           <Metric label="Heading" value={headingDegrees(pose.theta)} unit="°" precision={0} />
-          <div className="mission-metric">
+          <div className="mission-metric mission-metric--text">
             <dt>Target</dt>
             <dd>{target?.name ?? `Waypoint ${targetWaypoint}`}</dd>
           </div>
