@@ -46,6 +46,13 @@ it.each([
     check('focus-ring', surface, 3)
     check('line-emphasis', surface, 3)
   }
+  for (const surface of ['control-hover-surface', 'control-selected-surface']) {
+    for (const ink of ['text-main', 'text-secondary', 'text-quiet', 'accent']) {
+      check(ink, surface, 4.5)
+    }
+    check('focus-ring', surface, 3)
+    check('line-emphasis', surface, 3)
+  }
   check('on-accent', 'accent', 4.5)
   for (const role of ['track-observed', 'track-reference', 'track-odometry']) {
     check(role, 'scene-floor', 3)

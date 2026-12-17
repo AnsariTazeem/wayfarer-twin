@@ -5,15 +5,20 @@
   --font-ui: 'Inter Variable', system-ui, sans-serif;
   --font-data: 'JetBrains Mono Variable', ui-monospace, monospace;
   --type-label: 0.6875rem;
-  --type-small: 0.75rem;
+  --type-caption: 0.75rem;
+  --type-small: 0.8125rem;
   --type-body: 0.875rem;
-  --type-title: 1rem;
-  --surface-base: #0d1014;
-  --surface-panel: #15181e;
-  --surface-quiet: #111318;
-  --surface-raised: #1d222b;
-  --line-subtle: #303641;
-  --line-emphasis: #778393;
+  --type-title: 1.0625rem;
+  --type-metric: 1.125rem;
+  --icon-sm: 0.875rem;
+  --icon-md: 1rem;
+  --icon-lg: 1.25rem;
+  --surface-base: #101216;
+  --surface-panel: #191c21;
+  --surface-quiet: #14171b;
+  --surface-raised: #24292f;
+  --line-subtle: #353c43;
+  --line-emphasis: #78848d;
   --text-main: #edf1f4;
   --text-secondary: #b3bdc9;
   --text-quiet: #9ba6b5;
@@ -43,10 +48,11 @@
   --space-4: 1rem;
   --space-5: 1.25rem;
   --space-6: 1.5rem;
-  --radius-control: 0.375rem;
-  --radius-panel: 0.625rem;
+  --radius-inset: 0.25rem;
+  --radius-control: 0.4375rem;
+  --radius-panel: 0.75rem;
   --radius-pill: 999px;
-  --shadow-panel: 0 12px 24px #0002;
+  --shadow-panel: 0 1px 2px #0003, 0 4px 12px #00000012;
   --top-bar-height: 56px;
   --inspector-width: 392px;
   --z-skip: 10;
@@ -55,12 +61,12 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --surface-base: #f3f4ef;
+  --surface-base: #f1f1eb;
   --surface-panel: #fcfcf8;
-  --surface-quiet: #f0f2ec;
+  --surface-quiet: #f4f5ee;
   --surface-raised: #e8ede7;
-  --line-subtle: #c8d1c9;
-  --line-emphasis: #6d7b73;
+  --line-subtle: #cdd2c6;
+  --line-emphasis: #65766c;
   --text-main: #18221e;
   --text-secondary: #3e5149;
   --text-quiet: #52635b;
@@ -81,14 +87,14 @@
   --scene-grid-major: #83978d;
   --surface-pattern: #243c3021;
   --scrim: #14251e61;
-  --shadow-panel: 0 2px 8px #18291b0a;
+  --shadow-panel: 0 1px 2px #2633240d, 0 4px 12px #26332406;
 }
 
 /* Keep the first canvas readable if scripting is unavailable. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     color-scheme: light;
-    --surface-base: #f3f4ef;
+    --surface-base: #f1f1eb;
     --text-main: #18221e;
   }
 }
