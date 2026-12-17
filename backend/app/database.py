@@ -9,16 +9,18 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import logging
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 import aiosqlite
 from pydantic import BaseModel
 
+from app.logging_setup import EventLogger, LogEvent
+from app.metrics import Metrics
 from app.schemas import (
     EVENT_CATALOGUE,
     Event,
@@ -34,8 +36,6 @@ from app.schemas import (
 )
 from app.schemas.base import format_utc_ms
 from app.sim.summary import summarize
-
-logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
 
@@ -100,8 +100,16 @@ class DeleteRunResult(StrEnum):
 class Database:
     """Durable store for archived runs and their telemetry frames."""
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(
+        self,
+        path: str | Path,
+        *,
+        metrics: Metrics | None = None,
+        event_log: EventLogger | None = None,
+    ) -> None:
         self.path = Path(path)
+        self._metrics = metrics
+        self._event_log = event_log or EventLogger()
         self._writer: aiosqlite.Connection | None = None
         self._write_lock = asyncio.Lock()
 
@@ -119,7 +127,8 @@ class Database:
             await conn.execute_fetchall("PRAGMA foreign_keys = ON")
             await conn.commit()
             await self._migrate(conn)
-            await self._recover_orphans()
+            recovered = await self._recover_orphans()
+            self._event_log.emit(__name__, LogEvent.DB_READY, recovered_orphans=recovered)
         except BaseException:
             self._writer = None
             await conn.close()
@@ -134,7 +143,6 @@ class Database:
             except BaseException:
                 await conn.rollback()
                 raise
-            logger.info("Initialised database schema version %s", SCHEMA_VERSION)
         elif version == SCHEMA_VERSION:
             return
         else:
@@ -217,9 +225,9 @@ class Database:
     @staticmethod
     async def _insert_frames(
         conn: aiosqlite.Connection, rows: Sequence[tuple[str, int, float, str]]
-    ) -> None:
+    ) -> int:
         if not rows:
-            return
+            return 0
         async with conn.executemany(
             """
             INSERT INTO frames (run_id, seq, t, payload) VALUES (?, ?, ?, ?)
@@ -227,8 +235,9 @@ class Database:
             """,
             rows,
         ) as cursor:
-            if cursor.rowcount == len(rows):
-                return
+            inserted = cursor.rowcount
+            if inserted == len(rows):
+                return inserted
         # An interrupted commit may have landed. Accept an exact repeat, but
         # never replace a frame already on disk with a different payload.
         stored = await conn.execute_fetchall(
@@ -248,6 +257,24 @@ class Database:
             ):
                 continue
             raise aiosqlite.IntegrityError("Conflicting frame for an existing sequence")
+        return inserted
+
+    @contextlib.asynccontextmanager
+    async def _frame_transaction(
+        self, rows: Sequence[tuple[str, int, float, str]]
+    ) -> AsyncIterator[aiosqlite.Connection]:
+        started = perf_counter()
+        committed_rows = 0
+        try:
+            async with self._write_transaction() as conn:
+                inserted = await self._insert_frames(conn, rows)
+                yield conn
+            committed_rows = inserted
+        finally:
+            if self._metrics is not None:
+                self._metrics.record_db_flush(
+                    perf_counter() - started, committed_rows=committed_rows
+                )
 
     async def flush_batch(
         self,
@@ -258,8 +285,7 @@ class Database:
         """Persist buffered frames and the full event list in one transaction."""
         rows = [(run_id, frame.seq, frame.t, frame.model_dump_json()) for frame in frames]
         events_json = canonical_json(events)
-        async with self._write_transaction() as conn:
-            await self._insert_frames(conn, rows)
+        async with self._frame_transaction(rows) as conn:
             await conn.execute(
                 "UPDATE runs SET events_json = ? WHERE id = ?",
                 (events_json, run_id),
@@ -277,8 +303,7 @@ class Database:
         if meta.endedAt is None or meta.durationS is None:
             raise ValueError("finished runs require endedAt and durationS")
         rows = [(meta.id, frame.seq, frame.t, frame.model_dump_json()) for frame in frames_tail]
-        async with self._write_transaction() as conn:
-            await self._insert_frames(conn, rows)
+        async with self._frame_transaction(rows) as conn:
             await self._set_run_result(
                 conn, meta.id, meta.endedAt, meta.durationS, meta.status, summary, events
             )
@@ -309,11 +334,12 @@ class Database:
             ),
         )
 
-    async def _recover_orphans(self) -> None:
+    async def _recover_orphans(self) -> int:
         """Archive unfinished runs using only telemetry already saved to disk."""
         async with self._write_transaction() as conn:
             rows = await conn.execute_fetchall(
-                "SELECT id, events_json FROM runs WHERE status = ?", (RunStatus.RUNNING.value,)
+                "SELECT id, scenario_id, events_json FROM runs WHERE status = ?",
+                (RunStatus.RUNNING.value,),
             )
             ended_at = datetime.now(UTC)
             event_type = EventType.RUN_ABORTED
@@ -338,8 +364,16 @@ class Database:
                 await self._set_run_result(
                     conn, run_id, ended_at, summary.durationS, RunStatus.ABORTED, summary, events
                 )
-        if rows:
-            logger.info("Recovered %d unfinished runs", len(rows))
+        for row in rows:
+            if self._metrics is not None:
+                self._metrics.run_finalized(SummaryStatus.ABORTED)
+            self._event_log.emit(
+                __name__,
+                LogEvent.RUN_ORPHAN_RECOVERED,
+                run_id=row["id"],
+                scenario_id=row["scenario_id"],
+            )
+        return len(rows)
 
     async def delete_run(self, run_id: str) -> DeleteRunResult:
         """Delete an archived run and its frames without racing finalization."""

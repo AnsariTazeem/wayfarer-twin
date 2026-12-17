@@ -20,6 +20,7 @@ class Settings:
     sim_speed_default: float = 1.0
     static_dir: Path | None = DEFAULT_STATIC_DIR
     allowed_origins: tuple[str, ...] = DEFAULT_ALLOWED_ORIGINS
+    metrics_enabled: bool = True
 
     def __post_init__(self) -> None:
         if not MIN_SPEED <= self.sim_speed_default <= MAX_SPEED:
@@ -30,7 +31,11 @@ class Settings:
         env = os.environ
         static_dir = env.get("STATIC_DIR", str(DEFAULT_STATIC_DIR)).strip()
         origins = env.get("ALLOWED_ORIGINS", ",".join(DEFAULT_ALLOWED_ORIGINS))
+        raw_metrics = env.get("METRICS_ENABLED", "true").strip().lower()
+        if raw_metrics not in {"true", "false", "1", "0"}:
+            raise ValueError("METRICS_ENABLED must be true or false")
         return cls(
+            metrics_enabled=raw_metrics in {"true", "1"},
             static_dir=Path(static_dir) if static_dir else None,
             allowed_origins=tuple(
                 origin.strip() for origin in origins.split(",") if origin.strip()

@@ -47,10 +47,12 @@ python -m venv .venv
 # macOS/Linux: source .venv/bin/activate
 pip install -r backend/requirements-dev.txt
 cd backend
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8000 --no-access-log
 ```
 
-Health check: <http://127.0.0.1:8000/api/health>
+Health check: <http://127.0.0.1:8000/api/health>. The application writes structured events to
+stdout. The launch above disables raw server access logs. The local Prometheus scrape endpoint is
+`/metrics`; set `METRICS_ENABLED=false` if it is not in use. Do not route scrapes to a public ingress.
 
 ### Frontend
 
