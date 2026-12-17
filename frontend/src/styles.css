@@ -341,8 +341,8 @@ p {
 .chart-slot {
   min-block-size: 98px;
 }
-.chart-slot > .hint {
-  padding: 0 var(--space-4) var(--space-3);
+.chart-slot > .mission-charts {
+  margin: 0 var(--space-4) var(--space-4);
 }
 
 .field-label,

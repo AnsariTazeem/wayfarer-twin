@@ -31,6 +31,8 @@ export interface SeriesChartData {
   frameVersion: number
   events: readonly Event[]
   timeS: number | null
+  /** Optional exact frame already selected by the shared playback scope. */
+  displayFrame?: TelemetryFrame | null
   onSeek?: (seconds: number) => void
 }
 
@@ -60,6 +62,7 @@ export function TimeSeriesChart({
   frameVersion,
   events,
   timeS,
+  displayFrame,
   onSeek,
 }: TimeSeriesChartProps) {
   const titleId = useId()
@@ -204,7 +207,7 @@ export function TimeSeriesChart({
 
   function seekByKey(event: KeyboardEvent<HTMLDivElement>) {
     if (!onSeek) return
-    const time = keyboardTime ?? timeS ?? plot.first
+    const time = keyboardTime ?? displayFrame?.t ?? timeS ?? plot.first
     if (event.key === 'Enter') {
       event.preventDefault()
       const target = frames[nearestIndexByTime(frames, time)]
@@ -221,7 +224,12 @@ export function TimeSeriesChart({
     }
   }
 
-  const chosen = timeS === null ? undefined : frames[nearestIndexByTime(frames, timeS)]
+  const chosen =
+    displayFrame !== undefined
+      ? displayFrame
+      : timeS === null
+        ? undefined
+        : frames[nearestIndexByTime(frames, timeS)]
   const hover = hoverTime ?? keyboardTime
   const inspected = hover === null ? undefined : frames[nearestIndexByTime(frames, hover)]
   const relative =

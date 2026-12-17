@@ -2,6 +2,7 @@ import { Activity, Archive, Radio, Waypoints } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { HintTooltip, MetricValue } from './components/ShellPrimitives'
+import { MissionCharts } from './components/charts/MissionCharts'
 import { MissionActions, MissionControls } from './components/mission/MissionControls'
 import { TelemetryHud } from './components/mission/TelemetryHud'
 import { EventFeed } from './components/mission/EventFeed'
@@ -45,6 +46,23 @@ function Viewport({ store, world }: { store: DashboardStore; world: WorldSnapsho
       speed={source.speed ?? 1}
       history={source.history}
       revealCount={source.visibleCount}
+    />
+  )
+}
+
+function ChartPane({ store, world }: { store: DashboardStore; world: WorldSnapshot | null }) {
+  const raw = useSyncExternalStore(store.subscribeRaw, store.getRaw)
+  const source = selectDisplaySource(raw, world)
+  const savedRun = raw.viewMode === 'replay' ? source.run?.id : undefined
+  return (
+    <MissionCharts
+      key={raw.viewMode + ':' + (source.run?.id ?? 'no-run')}
+      frames={source.history}
+      frameVersion={source.history.at(-1)?.seq ?? -1}
+      events={source.events}
+      timeS={source.playheadS ?? source.frame?.t ?? null}
+      displayFrame={source.frame}
+      onSeek={savedRun ? (seconds) => store.seekArchive(savedRun, seconds) : undefined}
     />
   )
 }
@@ -315,7 +333,7 @@ export default function App() {
                 <h2 id="chart-title">Telemetry timeline</h2>
               </div>
             </div>
-            <p className="hint">The archive retains a summary and telemetry for completed runs.</p>
+            <ChartPane store={store} world={world} />
           </section>
         </div>
 

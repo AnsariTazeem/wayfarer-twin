@@ -112,12 +112,14 @@ describe('App', () => {
         404,
       )
     })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     vi.stubGlobal('fetch', fetchMock)
     vi.stubGlobal('WebSocket', FakeWebSocket)
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('renders the shell, loads scenarios and connects the live socket', async () => {
@@ -243,6 +245,57 @@ describe('App', () => {
     fireEvent.click(events.getByRole('button', { name: /Run started/u }))
     expect(screen.getByText('t = 0.00 s')).toBeInTheDocument()
   })
+  it('uses one exact archived frame for the charts and existing saved preview cursor', async () => {
+    server.runs = [makeRunListItem()]
+    server.frames.push(makeFrame(3))
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    const charts = within(screen.getByTestId('mission-charts'))
+    const scopeReadings = () => charts.getAllByLabelText('Values at current time')
+    await waitFor(() => {
+      expect(scopeReadings().map((item) => item.getAttribute('data-frame-seq'))).toEqual([
+        '3',
+        '3',
+        '3',
+      ])
+    })
+    const plot = charts.getByRole('group', { name: /Velocity plot, arrow keys/ })
+    vi.spyOn(plot, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 300,
+      bottom: 146,
+      width: 300,
+      height: 146,
+      toJSON: () => ({}),
+    })
+    const x = 43 + (300 - 86) * 0.53
+    fireEvent.pointerDown(plot, { pointerId: 1, clientX: x, button: 0 })
+    fireEvent.pointerUp(plot, { pointerId: 1, clientX: x, button: 0 })
+    expect(screen.getByText('t = 0.05 s')).toBeInTheDocument()
+    expect(scopeReadings().map((item) => item.getAttribute('data-frame-seq'))).toEqual([
+      '1',
+      '1',
+      '1',
+    ])
+    expect(scopeReadings().map((item) => item.getAttribute('data-run-id'))).toEqual([
+      TEST_RUN_ID,
+      TEST_RUN_ID,
+      TEST_RUN_ID,
+    ])
+
+    fireEvent.keyDown(plot, { key: 'ArrowRight' })
+    fireEvent.keyDown(plot, { key: 'Enter' })
+    expect(screen.getByText('t = 0.10 s')).toBeInTheDocument()
+    expect(scopeReadings().map((item) => item.getAttribute('data-frame-seq'))).toEqual([
+      '2',
+      '2',
+      '2',
+    ])
+  })
+
   it('keeps a saved source selected while a different live run starts, then restores live on switch', async () => {
     server.runs = [makeRunListItem()]
     render(<App />)
@@ -267,6 +320,12 @@ describe('App', () => {
     expect(within(displayed).getByText('Saved view')).toBeInTheDocument()
     expect(screen.queryByText('Live-only event')).not.toBeInTheDocument()
     expect(screen.queryByText('t = 7.00 s')).not.toBeInTheDocument()
+    const chartScope = within(screen.getByTestId('mission-charts'))
+    const chartRunIds = () =>
+      chartScope
+        .getAllByLabelText('Values at current time')
+        .map((panel) => panel.getAttribute('data-run-id'))
+    expect(chartRunIds()).toEqual([TEST_RUN_ID, TEST_RUN_ID, TEST_RUN_ID])
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
     fireEvent.click(
       within(screen.getByRole('group', { name: 'View mode' })).getByRole('button', {
@@ -277,6 +336,7 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
     expect(screen.getByText('Live-only event')).toBeInTheDocument()
     expect(screen.getByText('t = 7.00 s')).toBeInTheDocument()
+    expect(chartRunIds()).toEqual([next.id, next.id, next.id])
     expect(screen.getByLabelText('Live speed')).toHaveValue('2')
     fireEvent.change(screen.getByLabelText('Live speed'), { target: { value: '4' } })
     await waitFor(() => expect(within(displayed).getByText('4\u00d7')).toBeInTheDocument())
