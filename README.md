@@ -72,7 +72,8 @@ cd frontend && npm run lint && npm run format:check && npm run typecheck && npm 
 ## Architecture
 
 See [docs/architecture.md](docs/architecture.md) for the system context, components, data flow and
-deployment topology.
+deployment topology, and [docs/telemetry-schema.md](docs/telemetry-schema.md) for the telemetry
+contract, generated types and fixture layout.
 
 ## License
 
