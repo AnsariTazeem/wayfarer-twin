@@ -37,6 +37,7 @@ export class CameraRig {
     camera.position.copy(CAMERAS.overview.position)
     camera.lookAt(this.desired.target.copy(CAMERAS.overview.target))
     this.controls = new OrbitControls(camera, canvas)
+    this.controls.enableRotate = false
     this.controls.enableDamping = true
     this.controls.dampingFactor = 0.08
     this.controls.minDistance = 1.6
@@ -78,7 +79,7 @@ export class CameraRig {
     if (mode === 'free') {
       this.elapsed = null
     } else {
-      // Flush old pan/rotation damping without moving the viewport when a button is pressed.
+      // Flush old pan damping without moving the viewport when a button is pressed.
       this.fromPosition.copy(this.camera.position)
       this.fromTarget.copy(this.controls.target)
       this.controls.enableDamping = false

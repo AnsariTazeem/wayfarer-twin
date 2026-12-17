@@ -1,4 +1,4 @@
-import { Box, ChevronDown, Focus, Layers, Orbit, Scan } from 'lucide-react'
+import { Box, ChevronDown, Focus, Layers, Move, Scan } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 
 import type { CameraPreset } from '../three/cameraPresets'
@@ -9,7 +9,7 @@ const CAMERAS = [
   ['overview', 'Overview', 'Look across the whole arena', Box],
   ['top', 'Top-down', 'Look down on the arena', Scan],
   ['chase', 'Chase', 'Follow the displayed rover', Focus],
-  ['free', 'Free orbit', 'Rotate, pan and zoom freely', Orbit],
+  ['free', 'Pan & zoom', 'Pan or zoom while keeping the current angle', Move],
 ] as const
 
 const LAYER_HINTS: Record<Layer, string> = {
