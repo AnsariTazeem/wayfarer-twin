@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from statistics import median
+from time import perf_counter
 
 import aiosqlite
 import pytest
-from app.database import Database
+from app.database import Database, DeleteRunResult
 from app.schemas import EventType, RunStatus, SummaryStatus
 
 from tests.helpers import make_event, make_frame, make_run_meta, make_summary
@@ -35,6 +38,10 @@ async def test_fresh_database_uses_wal_and_schema_version_one(tmp_path: Path) ->
             )
         assert str(journal[0][0]).lower() == "wal"
         assert version[0][0] == 1
+        writer = db._require_writer()
+        for pragma, expected in (("synchronous", 1), ("busy_timeout", 5000), ("foreign_keys", 1)):
+            settings = await writer.execute_fetchall(f"PRAGMA {pragma}")
+            assert settings[0][0] == expected
         names = {(row[0], row[1]) for row in objects}
         assert ("table", "runs") in names
         assert ("table", "frames") in names
@@ -187,3 +194,148 @@ async def test_finished_runs_survive_reconnect_and_wal_is_checkpointed(tmp_path:
         assert detail.events == [started]
     finally:
         await reopened.close()
+
+
+async def test_future_schema_is_rejected_without_replacing_database(tmp_path: Path) -> None:
+    path = tmp_path / "future.db"
+    async with aiosqlite.connect(path) as conn:
+        await conn.execute("PRAGMA user_version = 2")
+    database = Database(path)
+    with pytest.raises(RuntimeError, match="Unsupported database schema version 2"):
+        await database.connect()
+    async with aiosqlite.connect(path) as conn:
+        version = await conn.execute_fetchall("PRAGMA user_version")
+        assert version[0][0] == 2
+
+
+async def test_orphan_recovery_preserves_frames_and_runs_once(tmp_path: Path) -> None:
+    path = tmp_path / "orphans.db"
+    db = Database(path)
+    full = make_run_meta()
+    empty = make_run_meta(run_id="nominal-patrol-abc124")
+    frames = [make_frame(full.id, seq) for seq in range(3)]
+    started = make_event(full.id, 0, EventType.RUN_STARTED)
+    await db.connect()
+    try:
+        await db.create_run(full)
+        await db.create_run(empty)
+        await db.flush_batch(full.id, frames, [started])
+    finally:
+        await db.close(checkpoint=False)
+
+    for _ in range(2):
+        reopened = Database(path)
+        await reopened.connect()
+        try:
+            assert {item.id for item in await reopened.list_runs()} == {full.id, empty.id}
+            for meta, expected_frames, prior_events in ((full, frames, [started]), (empty, [], [])):
+                detail = await reopened.get_run_detail(meta.id)
+                assert detail is not None
+                assert detail.status is RunStatus.ABORTED
+                assert detail.endedAt is not None
+                assert detail.durationS == (expected_frames[-1].t if expected_frames else 0.0)
+                assert detail.summary is not None
+                assert detail.summary.status is SummaryStatus.ABORTED
+                assert detail.summary.eventCounts.critical == 1
+                assert detail.events[:-1] == prior_events
+                terminal = detail.events[-1]
+                assert terminal.type is EventType.RUN_ABORTED
+                assert terminal.eventSeq == len(prior_events)
+                assert terminal.t == detail.durationS
+                assert terminal.data == {"reason": "server_restart"}
+                assert await reopened.get_frames(meta.id) == expected_frames
+        finally:
+            await reopened.close()
+
+
+async def test_batch_failure_rolls_back_then_allows_exact_retry(database: Database) -> None:
+    meta = make_run_meta()
+    await database.create_run(meta)
+    frame = make_frame(meta.id, 0)
+    event = make_event(meta.id, 0, EventType.RUN_STARTED)
+    conn = database._require_writer()
+    await conn.execute(
+        "CREATE TEMP TRIGGER reject_events BEFORE UPDATE OF events_json ON runs "
+        "BEGIN SELECT RAISE(ABORT, 'write interrupted'); END"
+    )
+    with pytest.raises(aiosqlite.IntegrityError, match="write interrupted"):
+        await database.flush_batch(meta.id, [frame], [event])
+    assert await database.get_frames(meta.id) == []
+    await conn.execute("DROP TRIGGER reject_events")
+
+    for _ in range(2):
+        assert await database.flush_batch(meta.id, [frame], [event]) == 1
+    altered = frame.model_copy(update={"targetWaypoint": 2})
+    with pytest.raises(aiosqlite.IntegrityError, match="Conflicting frame"):
+        await database.flush_batch(meta.id, [altered, make_frame(meta.id, 1)], [])
+    assert await database.get_frames(meta.id) == [frame]
+    detail = await database.get_run_detail(meta.id)
+    assert detail is not None and detail.events == [event]
+
+
+async def test_cancelled_batch_rolls_back_before_next_writer(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    meta = make_run_meta()
+    await database.create_run(meta)
+    frame = make_frame(meta.id, 0)
+    row_written = asyncio.Event()
+    release_writer = asyncio.Event()
+    original_insert = database._insert_frames
+
+    async def wait_after_insert(conn, rows) -> None:
+        await original_insert(conn, rows)
+        row_written.set()
+        await release_writer.wait()
+
+    monkeypatch.setattr(database, "_insert_frames", wait_after_insert)
+    flush = asyncio.create_task(database.flush_batch(meta.id, [frame], []))
+    try:
+        await asyncio.wait_for(row_written.wait(), timeout=5.0)
+    finally:
+        flush.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await flush
+
+    assert await database.get_frames(meta.id) == []
+    release_writer.set()
+    assert await database.flush_batch(meta.id, [frame], []) == 1
+    assert await database.get_frames(meta.id) == [frame]
+
+
+async def test_export_uses_one_snapshot_even_if_deleted_concurrently(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    meta = make_run_meta()
+    frame = make_frame(meta.id, 0)
+    await database.create_run(meta)
+    assert await database.delete_run(meta.id) is DeleteRunResult.ACTIVE
+    final = meta.model_copy(
+        update={"endedAt": meta.startedAt, "durationS": 0.0, "status": RunStatus.COMPLETED}
+    )
+    await database.finish_run(final, make_summary(duration_s=0.0), [], [frame])
+    original_read_frames = database._read_frames
+
+    async def read_after_delete(conn, run_id):
+        assert await database.delete_run(run_id) is DeleteRunResult.DELETED
+        return await original_read_frames(conn, run_id)
+
+    monkeypatch.setattr(database, "_read_frames", read_after_delete)
+    bundle = await database.export_run(meta.id)
+    assert bundle is not None and bundle.run.id == meta.id and bundle.frames == [frame]
+    assert await database.export_run(meta.id) is None
+    async with aiosqlite.connect(database.path) as conn:
+        counts = await conn.execute_fetchall("SELECT COUNT(*) FROM frames")
+        assert counts[0][0] == 0
+
+
+async def test_eighty_frame_batch_fits_ci_budget(database: Database) -> None:
+    times = []
+    for ordinal in range(5):
+        meta = make_run_meta(run_id=f"nominal-patrol-{ordinal:06x}")
+        await database.create_run(meta)
+        frames = [make_frame(meta.id, seq) for seq in range(80)]
+        start = perf_counter()
+        assert await database.flush_batch(meta.id, frames, []) == 80
+        times.append(perf_counter() - start)
+    assert median(times) < 0.1, f"80-frame flush median: {median(times) * 1000:.1f} ms"

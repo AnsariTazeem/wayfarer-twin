@@ -11,6 +11,8 @@ import contextlib
 import json
 import logging
 from collections.abc import AsyncIterator, Sequence
+from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -18,14 +20,20 @@ import aiosqlite
 from pydantic import BaseModel
 
 from app.schemas import (
+    EVENT_CATALOGUE,
     Event,
+    EventType,
+    ExportBundle,
     RunDetail,
     RunListItem,
     RunMeta,
+    RunStatus,
     RunSummary,
+    SummaryStatus,
     TelemetryFrame,
 )
 from app.schemas.base import format_utc_ms
+from app.sim.summary import summarize
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +91,12 @@ def canonical_json(value: Any) -> str:
     )
 
 
+class DeleteRunResult(StrEnum):
+    MISSING = "missing"
+    ACTIVE = "active"
+    DELETED = "deleted"
+
+
 class Database:
     """Durable store for archived runs and their telemetry frames."""
 
@@ -105,7 +119,8 @@ class Database:
             await conn.execute_fetchall("PRAGMA foreign_keys = ON")
             await conn.commit()
             await self._migrate(conn)
-        except Exception:
+            await self._recover_orphans()
+        except BaseException:
             self._writer = None
             await conn.close()
             raise
@@ -116,9 +131,8 @@ class Database:
         if version == 0:
             try:
                 await conn.executescript(f"BEGIN;\n{DDL_V1}\nCOMMIT;")
-            except Exception:
-                with contextlib.suppress(Exception):
-                    await conn.execute("ROLLBACK")
+            except BaseException:
+                await conn.rollback()
                 raise
             logger.info("Initialised database schema version %s", SCHEMA_VERSION)
         elif version == SCHEMA_VERSION:
@@ -133,6 +147,20 @@ class Database:
         if self._writer is None:
             raise RuntimeError("Database is not connected")
         return self._writer
+
+    @contextlib.asynccontextmanager
+    async def _write_transaction(self) -> AsyncIterator[aiosqlite.Connection]:
+        async with self._write_lock:
+            conn = self._require_writer()
+            try:
+                await conn.execute("BEGIN IMMEDIATE")
+                yield conn
+                await conn.commit()
+            except BaseException:
+                # The worker may still run a statement after its await is cancelled.
+                # Queuing rollback before releasing the writer lock isolates it.
+                await conn.rollback()
+                raise
 
     @contextlib.asynccontextmanager
     async def _reader(self) -> AsyncIterator[aiosqlite.Connection]:
@@ -165,32 +193,51 @@ class Database:
             "scenario": meta.scenario,
             "lidarSpec": meta.lidarSpec,
         }
-        async with self._write_lock:
-            conn = self._require_writer()
-            try:
-                await conn.execute(
-                    """
-                    INSERT INTO runs (
-                        id, scenario_id, scenario_name, robot_id, seed, started_at, status,
-                        events_json, world_json, meta_json, lidar_spec_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, 'running', '[]', ?, ?, ?)
-                    """,
-                    (
-                        meta.id,
-                        meta.scenarioId,
-                        meta.scenarioName,
-                        meta.robotId,
-                        meta.seed,
-                        format_utc_ms(meta.startedAt),
-                        canonical_json(meta.world),
-                        canonical_json(meta_blob),
-                        canonical_json(meta.lidarSpec),
-                    ),
-                )
-                await conn.commit()
-            except Exception:
-                await conn.rollback()
-                raise
+        async with self._write_transaction() as conn:
+            await conn.execute(
+                """
+                INSERT INTO runs (
+                    id, scenario_id, scenario_name, robot_id, seed, started_at, status,
+                    events_json, world_json, meta_json, lidar_spec_json
+                ) VALUES (?, ?, ?, ?, ?, ?, 'running', '[]', ?, ?, ?)
+                """,
+                (
+                    meta.id,
+                    meta.scenarioId,
+                    meta.scenarioName,
+                    meta.robotId,
+                    meta.seed,
+                    format_utc_ms(meta.startedAt),
+                    canonical_json(meta.world),
+                    canonical_json(meta_blob),
+                    canonical_json(meta.lidarSpec),
+                ),
+            )
+
+    @staticmethod
+    async def _insert_frames(
+        conn: aiosqlite.Connection, rows: Sequence[tuple[str, int, float, str]]
+    ) -> None:
+        if not rows:
+            return
+        async with conn.executemany(
+            """
+            INSERT INTO frames (run_id, seq, t, payload) VALUES (?, ?, ?, ?)
+            ON CONFLICT (run_id, seq) DO NOTHING
+            """,
+            rows,
+        ) as cursor:
+            if cursor.rowcount == len(rows):
+                return
+        # An interrupted commit may have landed. Accept an exact repeat, but
+        # never replace a frame already on disk with a different payload.
+        stored = await conn.execute_fetchall(
+            "SELECT seq, t, payload FROM frames WHERE run_id = ? AND seq BETWEEN ? AND ?",
+            (rows[0][0], min(row[1] for row in rows), max(row[1] for row in rows)),
+        )
+        by_seq = {row["seq"]: (row["t"], row["payload"]) for row in stored}
+        if any(by_seq.get(seq) != (t, payload) for _, seq, t, payload in rows):
+            raise aiosqlite.IntegrityError("Conflicting frame for an existing sequence")
 
     async def flush_batch(
         self,
@@ -200,23 +247,13 @@ class Database:
     ) -> int:
         """Persist buffered frames and the full event list in one transaction."""
         rows = [(run_id, frame.seq, frame.t, canonical_json(frame)) for frame in frames]
-        async with self._write_lock:
-            conn = self._require_writer()
-            try:
-                await conn.execute("BEGIN IMMEDIATE")
-                if rows:
-                    await conn.executemany(
-                        "INSERT INTO frames (run_id, seq, t, payload) VALUES (?, ?, ?, ?)",
-                        rows,
-                    )
-                await conn.execute(
-                    "UPDATE runs SET events_json = ? WHERE id = ?",
-                    (canonical_json(events), run_id),
-                )
-                await conn.commit()
-            except Exception:
-                await conn.rollback()
-                raise
+        events_json = canonical_json(events)
+        async with self._write_transaction() as conn:
+            await self._insert_frames(conn, rows)
+            await conn.execute(
+                "UPDATE runs SET events_json = ? WHERE id = ?",
+                (events_json, run_id),
+            )
         return len(rows)
 
     async def finish_run(
@@ -230,35 +267,80 @@ class Database:
         if meta.endedAt is None or meta.durationS is None:
             raise ValueError("finished runs require endedAt and durationS")
         rows = [(meta.id, frame.seq, frame.t, canonical_json(frame)) for frame in frames_tail]
-        async with self._write_lock:
-            conn = self._require_writer()
-            try:
-                await conn.execute("BEGIN IMMEDIATE")
-                if rows:
-                    await conn.executemany(
-                        "INSERT INTO frames (run_id, seq, t, payload) VALUES (?, ?, ?, ?)",
-                        rows,
+        async with self._write_transaction() as conn:
+            await self._insert_frames(conn, rows)
+            await self._set_run_result(
+                conn, meta.id, meta.endedAt, meta.durationS, meta.status, summary, events
+            )
+
+    @staticmethod
+    async def _set_run_result(
+        conn: aiosqlite.Connection,
+        run_id: str,
+        ended_at: datetime,
+        duration_s: float,
+        status: RunStatus,
+        summary: RunSummary,
+        events: Sequence[Event],
+    ) -> None:
+        await conn.execute(
+            """
+            UPDATE runs
+               SET ended_at = ?, duration_s = ?, status = ?, summary_json = ?, events_json = ?
+             WHERE id = ?
+            """,
+            (
+                format_utc_ms(ended_at),
+                duration_s,
+                status.value,
+                canonical_json(summary),
+                canonical_json(events),
+                run_id,
+            ),
+        )
+
+    async def _recover_orphans(self) -> None:
+        """Archive unfinished runs using only telemetry already saved to disk."""
+        async with self._write_transaction() as conn:
+            rows = await conn.execute_fetchall(
+                "SELECT id, events_json FROM runs WHERE status = ?", (RunStatus.RUNNING.value,)
+            )
+            ended_at = datetime.now(UTC)
+            event_type = EventType.RUN_ABORTED
+            for row in rows:
+                run_id = row["id"]
+                frames = await self._read_frames(conn, run_id)
+                events = [
+                    Event.model_validate(event) for event in json.loads(row["events_json"] or "[]")
+                ]
+                events.append(
+                    Event(
+                        eventSeq=max((event.eventSeq for event in events), default=-1) + 1,
+                        runId=run_id,
+                        type=event_type,
+                        severity=EVENT_CATALOGUE[event_type][0],
+                        t=frames[-1].t if frames else 0.0,
+                        message="Run aborted: server restarted",
+                        data={"reason": "server_restart"},
                     )
-                await conn.execute(
-                    """
-                    UPDATE runs
-                       SET ended_at = ?, duration_s = ?, status = ?, summary_json = ?,
-                           events_json = ?
-                     WHERE id = ?
-                    """,
-                    (
-                        format_utc_ms(meta.endedAt),
-                        meta.durationS,
-                        meta.status.value,
-                        canonical_json(summary),
-                        canonical_json(events),
-                        meta.id,
-                    ),
                 )
-                await conn.commit()
-            except Exception:
-                await conn.rollback()
-                raise
+                summary = summarize(frames, events, SummaryStatus.ABORTED)
+                await self._set_run_result(
+                    conn, run_id, ended_at, summary.durationS, RunStatus.ABORTED, summary, events
+                )
+        if rows:
+            logger.info("Recovered %d unfinished runs", len(rows))
+
+    async def delete_run(self, run_id: str) -> DeleteRunResult:
+        """Delete an archived run and its frames without racing finalization."""
+        async with self._write_transaction() as conn:
+            rows = await conn.execute_fetchall("SELECT status FROM runs WHERE id = ?", (run_id,))
+            if not rows:
+                return DeleteRunResult.MISSING
+            if rows[0]["status"] == RunStatus.RUNNING.value:
+                return DeleteRunResult.ACTIVE
+            await conn.execute("DELETE FROM runs WHERE id = ?", (run_id,))
+            return DeleteRunResult.DELETED
 
     async def list_runs(self) -> list[RunListItem]:
         """Return archived runs (newest first); the active running run is hidden."""
@@ -297,7 +379,10 @@ class Database:
             rows = await conn.execute_fetchall("SELECT * FROM runs WHERE id = ?", (run_id,))
         if not rows:
             return None
-        row = rows[0]
+        return self._run_detail_from_row(rows[0])
+
+    @staticmethod
+    def _run_detail_from_row(row: aiosqlite.Row) -> RunDetail:
         meta = json.loads(row["meta_json"])
         payload = {
             "schemaVersion": meta["schemaVersion"],
@@ -322,10 +407,28 @@ class Database:
     async def get_frames(self, run_id: str) -> list[TelemetryFrame] | None:
         """Return every frame ordered by seq, or None when the run does not exist."""
         async with self._reader() as conn:
+            await conn.execute("BEGIN")
             exists = await conn.execute_fetchall("SELECT 1 FROM runs WHERE id = ?", (run_id,))
             if not exists:
                 return None
-            rows = await conn.execute_fetchall(
-                "SELECT payload FROM frames WHERE run_id = ? ORDER BY seq ASC", (run_id,)
-            )
+            return await self._read_frames(conn, run_id)
+
+    @staticmethod
+    async def _read_frames(conn: aiosqlite.Connection, run_id: str) -> list[TelemetryFrame]:
+        rows = await conn.execute_fetchall(
+            "SELECT payload FROM frames WHERE run_id = ? ORDER BY seq ASC", (run_id,)
+        )
         return [TelemetryFrame.model_validate_json(row["payload"]) for row in rows]
+
+    async def export_run(self, run_id: str) -> ExportBundle | None:
+        """Read metadata and frames from the same SQLite snapshot."""
+        async with self._reader() as conn:
+            await conn.execute("BEGIN")
+            rows = await conn.execute_fetchall("SELECT * FROM runs WHERE id = ?", (run_id,))
+            if not rows:
+                return None
+            frames = await self._read_frames(conn, run_id)
+            run = self._run_detail_from_row(rows[0])
+        return ExportBundle(
+            formatVersion="1.0", exportedAt=datetime.now(UTC), run=run, frames=frames
+        )
