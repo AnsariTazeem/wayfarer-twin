@@ -5,8 +5,48 @@ from __future__ import annotations
 from collections import Counter
 
 import pytest
-from app.schemas import EventType, FrameStatus, RunStatus, SummaryStatus
+from app.schemas import Event, EventType, FrameStatus, RunStatus, SummaryStatus
 from app.sim.simulation import run_headless
+
+
+def expected_event_message(event: Event, scenario_name: str, seed: int) -> str:
+    data = event.data
+    match event.type:
+        case EventType.RUN_STARTED:
+            return f"Run started — {scenario_name} (seed {seed})"
+        case EventType.WAYPOINT_REACHED:
+            return f"Waypoint {data['waypoint']} reached"
+        case EventType.WHEEL_SLIP:
+            return f"Low traction detected — wheel slip on {data['zoneId']}"
+        case EventType.TRACTION_RESTORED:
+            return f"Traction restored — leaving {data['zoneId']}"
+        case EventType.OBSTACLE_APPEARED:
+            return f"Obstacle {data['obstacleId']} appeared on the route"
+        case EventType.OBSTACLE_DETECTED:
+            return f"Front clearance {data['frontRangeM']} m — guarded stop engaged"
+        case EventType.PATH_CLEAR:
+            return f"Path clear after {data['blockedForS']} s — resuming patrol"
+        case EventType.LIDAR_DROPPED:
+            return f"LiDAR scan dropped ({data['drops']} total)"
+        case EventType.IMU_BIAS_HIGH:
+            return f"Gyro bias {data['biasRadS']} rad/s exceeds warning threshold"
+        case EventType.TEMP_WARN:
+            return f"Motor temperature {data['temperatureC']} °C — above warning threshold"
+        case EventType.MOTOR_DERATE:
+            return (
+                f"Thermal derate engaged at {data['temperatureC']} °C (output × {data['factor']})"
+            )
+        case EventType.LOW_BATTERY:
+            return f"Battery {data['socPct']}% — low battery"
+        case EventType.RETURNING_TO_DOCK:
+            return "Returning to dock along remaining waypoints"
+        case EventType.RUN_COMPLETED:
+            return (
+                f"Mission complete in {data['durationS']} s — "
+                f"{data['waypointsReached']} waypoints reached"
+            )
+        case EventType.RUN_ABORTED:
+            return f"Run aborted ({data['reason']})"
 
 
 @pytest.mark.parametrize(
@@ -37,6 +77,10 @@ def test_default_seed_scenario_targets(scenario_id: str) -> None:
     assert [frame.seq for frame in result.frames] == list(range(len(result.frames)))
     assert all(frame.t == pytest.approx(frame.seq * 0.05) for frame in result.frames)
     assert [event.eventSeq for event in result.events] == list(range(len(result.events)))
+    assert all(
+        event.message == expected_event_message(event, result.meta.scenarioName, result.meta.seed)
+        for event in result.events
+    )
     assert non_waypoint_types[0] is EventType.RUN_STARTED
     assert non_waypoint_types[-1] is EventType.RUN_COMPLETED
 

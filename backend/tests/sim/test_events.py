@@ -44,6 +44,7 @@ def test_maximum_duration_emits_abort_and_stops_the_session() -> None:
     assert session.frames[-1].t == 0.1
     assert session.events[-1].type is EventType.RUN_ABORTED
     assert session.events[-1].data == {"reason": "max_duration"}
+    assert session.events[-1].message == "Run aborted (max_duration)"
     assert all(frame.status is not FrameStatus.ABORTED for frame in session.frames)
     assert all(event.type is not EventType.RUN_COMPLETED for event in session.events)
 
