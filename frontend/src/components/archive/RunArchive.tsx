@@ -1,0 +1,263 @@
+import { useEffect, useRef, useState } from 'react'
+
+import type { RunDetail, RunListItem } from '../../types/generated'
+import { RunDetailPanel } from './RunDetailPanel'
+import {
+  archiveDate,
+  archiveExport,
+  archiveValue,
+  deleteFailure,
+  filterArchivedRuns,
+  type ArchiveFilter,
+} from './archiveModel'
+
+import './archive.css'
+
+export type ArchiveListState =
+  | { status: 'loading'; runs?: readonly RunListItem[] }
+  | { status: 'ready'; runs: readonly RunListItem[] }
+  | { status: 'error'; message: string; runs?: readonly RunListItem[] }
+
+export type ArchiveDetailState =
+  | { status: 'idle' }
+  | { status: 'loading'; runId: string }
+  | { status: 'ready'; run: RunDetail }
+  | { status: 'error'; runId: string; message: string }
+
+interface RunArchiveProps {
+  list: ArchiveListState
+  detail: ArchiveDetailState
+  selectedRunId: string | null
+  activeRunId?: string | null
+  onRefresh(): void
+  onSelectRun(runId: string): void
+  onOpenReplay(run: RunDetail): void
+  onExport?(runId: string): void
+  onDeleteRun(runId: string): Promise<void> | void
+}
+
+type Removal =
+  { id: string; status: 'confirm' | 'deleting' } | { id: string; status: 'error'; message: string }
+
+export function RunArchive({
+  list,
+  detail,
+  selectedRunId,
+  activeRunId = null,
+  onRefresh,
+  onSelectRun,
+  onOpenReplay,
+  onExport,
+  onDeleteRun,
+}: RunArchiveProps) {
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<ArchiveFilter>('all')
+  const [removal, setRemoval] = useState<Removal | null>(null)
+  const keepButton = useRef<HTMLButtonElement>(null)
+  const deleteButton = useRef<HTMLButtonElement>(null)
+  const archived = filterArchivedRuns(list.runs ?? [], activeRunId, '', 'all')
+  const rows = filterArchivedRuns(archived, activeRunId, query, filter)
+  const selected = archived.find((run) => run.id === selectedRunId)
+  const shown =
+    selected &&
+    detail.status === 'ready' &&
+    detail.run.id === selected.id &&
+    detail.run.status !== 'running'
+      ? detail.run
+      : null
+  const pending = selected && detail.status === 'loading' && detail.runId === selected.id
+  const detailError =
+    selected && detail.status === 'error' && detail.runId === selected.id ? detail.message : null
+  const openRemoval = shown && removal?.id === shown.id ? removal : null
+  const needsFocus = openRemoval?.status === 'confirm'
+  const deletingShownRun = openRemoval?.status === 'deleting'
+
+  useEffect(() => {
+    if (needsFocus) keepButton.current?.focus()
+  }, [needsFocus])
+
+  function cancelRemoval() {
+    setRemoval(null)
+    deleteButton.current?.focus()
+  }
+
+  async function confirmRemoval(run: RunDetail) {
+    if (openRemoval?.id !== run.id || openRemoval.status === 'deleting') return
+    setRemoval({ id: run.id, status: 'deleting' })
+    try {
+      await onDeleteRun(run.id)
+      setRemoval((current) => (current?.id === run.id ? null : current))
+    } catch (error) {
+      setRemoval((current) =>
+        current?.id === run.id
+          ? { id: run.id, status: 'error', message: deleteFailure(error) }
+          : current,
+      )
+    }
+  }
+
+  return (
+    <section className="run-archive" aria-label="Run archive">
+      <header className="run-archive__header">
+        <div>
+          <h2>Run archive</h2>
+          <p>
+            {archived.length} {archived.length === 1 ? 'recorded run' : 'recorded runs'}
+          </p>
+        </div>
+        <button type="button" onClick={onRefresh} disabled={list.status === 'loading'}>
+          Refresh
+        </button>
+      </header>
+
+      <div className="run-archive__layout">
+        <section
+          className="run-archive__catalogue"
+          aria-label="Recorded runs"
+          aria-busy={list.status === 'loading'}
+        >
+          {archived.length > 0 && (
+            <div className="run-archive__filters">
+              <label>
+                Search runs
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Scenario, run ID or seed"
+                />
+              </label>
+              <label>
+                Run status
+                <select
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value as ArchiveFilter)}
+                >
+                  <option value="all">All statuses</option>
+                  <option value="completed">Completed</option>
+                  <option value="aborted">Aborted</option>
+                </select>
+              </label>
+            </div>
+          )}
+          {list.status === 'loading' && <p role="status">Loading recorded runs…</p>}
+          {list.status === 'error' && <p role="alert">{list.message}</p>}
+          {list.status === 'ready' && archived.length === 0 && (
+            <p>No recorded runs yet. Launch a scenario to save a run here.</p>
+          )}
+          {archived.length > 0 && rows.length === 0 && <p>No runs match these filters.</p>}
+          {rows.length > 0 && (
+            <ul className="run-archive__list">
+              {rows.map((run) => (
+                <li key={run.id}>
+                  <button
+                    type="button"
+                    className="run-archive__row"
+                    aria-pressed={run.id === selectedRunId}
+                    onClick={() => {
+                      if (removal?.status !== 'deleting') setRemoval(null)
+                      onSelectRun(run.id)
+                    }}
+                  >
+                    <span className="run-archive__row-title">
+                      <strong>{run.scenarioName}</strong>
+                      <span className="run-archive__mono">{run.id}</span>
+                    </span>
+                    <span className="run-archive__badge" data-status={run.status}>
+                      {run.status}
+                    </span>
+                    <time dateTime={run.startedAt}>{archiveDate(run.startedAt)}</time>
+                    <span className="run-archive__mono">
+                      {archiveValue(run.durationS, 1, ' s')} · Seed {run.seed}
+                    </span>
+                    <span className="run-archive__row-stats">
+                      <span>Max error {archiveValue(run.summary?.maxPositionErrorM, 2, ' m')}</span>
+                      <span>Waypoints {archiveValue(run.summary?.waypointsReached, 0)}</span>
+                      <span>Warnings {archiveValue(run.summary?.eventCounts.warning, 0)}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="run-archive__detail" aria-label="Selected run">
+          {!selected && <p>Select a recorded run to see its details.</p>}
+          {pending && <p role="status">Loading run details…</p>}
+          {detailError && <p role="alert">{detailError}</p>}
+          {selected && !shown && !pending && !detailError && <p>Run details are not loaded.</p>}
+          {shown && (
+            <>
+              <RunDetailPanel detail={shown} />
+              <div className="run-archive__actions">
+                <button
+                  type="button"
+                  className="run-archive__primary"
+                  disabled={deletingShownRun}
+                  onClick={() => onOpenReplay(shown)}
+                >
+                  Open replay
+                </button>
+                <a
+                  href={deletingShownRun ? undefined : archiveExport(shown.id).href}
+                  download={archiveExport(shown.id).filename}
+                  aria-disabled={deletingShownRun || undefined}
+                  onClick={() => {
+                    if (!deletingShownRun) onExport?.(shown.id)
+                  }}
+                >
+                  Export JSON
+                </a>
+                <button
+                  type="button"
+                  ref={deleteButton}
+                  className="run-archive__danger"
+                  onClick={() => setRemoval({ id: shown.id, status: 'confirm' })}
+                  disabled={removal?.status === 'deleting'}
+                >
+                  Delete run
+                </button>
+              </div>
+              {openRemoval && (
+                <div
+                  className="run-archive__confirm"
+                  role="group"
+                  aria-label="Confirm run deletion"
+                  aria-busy={openRemoval.status === 'deleting'}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape' && openRemoval.status !== 'deleting') {
+                      event.stopPropagation()
+                      cancelRemoval()
+                    }
+                  }}
+                >
+                  <p>Delete this run? Its recorded frames will be permanently removed.</p>
+                  {openRemoval.status === 'error' && <p role="alert">{openRemoval.message}</p>}
+                  <div className="run-archive__actions">
+                    <button
+                      type="button"
+                      ref={keepButton}
+                      onClick={cancelRemoval}
+                      disabled={openRemoval.status === 'deleting'}
+                    >
+                      Keep run
+                    </button>
+                    <button
+                      type="button"
+                      className="run-archive__danger"
+                      onClick={() => void confirmRemoval(shown)}
+                      disabled={openRemoval.status === 'deleting'}
+                    >
+                      {openRemoval.status === 'deleting' ? 'Deleting…' : 'Delete recording'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </section>
+  )
+}
