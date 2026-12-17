@@ -1,13 +1,10 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { runInNewContext } from 'node:vm'
-
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import bootstrap from '../../public/appearance.js?raw'
 import { createAppearanceStore } from './appearance'
 
 const key = 'wayfarer.appearance'
-const bootstrap = readFileSync(resolve('public/appearance.js'), 'utf8')
+const applyBootstrap = new Function('document', 'window', bootstrap)
 const stores: ReturnType<typeof createAppearanceStore>[] = []
 function start() {
   const store = createAppearanceStore(window)
@@ -45,7 +42,7 @@ describe('appearance', () => {
   ] as const)('matches the first paint for %s on %s', (saved, system, expected) => {
     systemPreference(system)
     if (saved !== null) localStorage.setItem(key, saved)
-    runInNewContext(bootstrap, { document, window })
+    applyBootstrap(document, window)
     expect(document.documentElement.dataset.theme).toBe(expected)
     expect(document.documentElement.style.colorScheme).toBe(expected)
     const store = start()
@@ -86,7 +83,7 @@ describe('appearance', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('Denied', 'SecurityError')
     })
-    runInNewContext(bootstrap, { document, window })
+    applyBootstrap(document, window)
     const store = start()
     expect(store.get()).toEqual({ preference: 'system', resolved: 'light' })
     store.set('dark')
@@ -96,7 +93,7 @@ describe('appearance', () => {
 
   it('uses a defined fallback without matchMedia', () => {
     vi.stubGlobal('matchMedia', undefined)
-    runInNewContext(bootstrap, { document, window })
+    applyBootstrap(document, window)
     expect(document.documentElement.dataset.theme).toBe('dark')
     const store = start()
     expect(store.get()).toEqual({ preference: 'system', resolved: 'dark' })
