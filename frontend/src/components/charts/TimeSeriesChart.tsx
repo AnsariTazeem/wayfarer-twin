@@ -6,11 +6,12 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
 } from 'react'
 
 import { useAppearance } from '../../theme/appearance'
+import { useChartInspection, type ChartInspection } from './useChartInspection'
 import { nearestIndexByTime } from '../../lib/chartMath'
+import { indexAtOrBefore } from '../../replay/replaySource'
 import type { Event, TelemetryFrame } from '../../types/generated'
 import {
   type Axis,
@@ -39,6 +40,8 @@ export interface SeriesChartData {
 }
 
 interface TimeSeriesChartProps extends SeriesChartData {
+  inspection?: ChartInspection
+  tooltipSeries?: readonly ChartSeries[]
   title: string
   series: readonly ChartSeries[]
   thresholds?: readonly Threshold[]
@@ -58,6 +61,8 @@ function reading(value: number | null | undefined, unit: string) {
 export function TimeSeriesChart({
   title,
   series,
+  inspection,
+  tooltipSeries = series,
   thresholds = NO_THRESHOLDS,
   include,
   frames,
@@ -84,8 +89,11 @@ export function TimeSeriesChart({
   const activePointer = useRef<number | null>(null)
   const lastDragAt = useRef(-Infinity)
   const lastSeekTime = useRef<number | null>(null)
-  const [hoverTime, setHoverTime] = useState<number | null>(null)
-  const [keyboardTime, setKeyboardTime] = useState<number | null>(null)
+  const localInspection = useChartInspection(frames, replaying)
+  const { selection, show, clear } = inspection ?? localInspection
+  const inspected = selection?.frame
+  const ownsInspection = selection?.owner === titleId
+  const tooltipId = titleId + '-inspection'
 
   // Append-only live buffers may retain identity while their revision advances.
   const plot = useMemo(() => {
@@ -170,30 +178,39 @@ export function TimeSeriesChart({
     return timeAtPixel(event.clientX - rect.left, rect.width, plot)
   }
 
+  function seekPoint(event: PointerEvent<HTMLDivElement>) {
+    const time = pointerTime(event)
+    if (time === lastSeekTime.current) return
+    lastSeekTime.current = time
+    onSeek?.(time)
+  }
+
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
     if (activePointer.current === event.pointerId && onSeek) {
       const now = performance.now()
       if (now - lastDragAt.current >= DRAG_SEEK_MS) {
         lastDragAt.current = now
-        const time = pointerTime(event)
-        if (time !== lastSeekTime.current) onSeek(time)
-        lastSeekTime.current = time
+        seekPoint(event)
       }
       return
     }
-    setHoverTime(pointerTime(event))
+    // Match the recorded sample a continuous seek would display, not a future reading.
+    const time = pointerTime(event)
+    show(
+      titleId,
+      replaying ? indexAtOrBefore(frames, time) : nearestIndexByTime(frames, time),
+      'pointer',
+    )
   }
 
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
     if (!onSeek || event.button !== 0 || activePointer.current !== null) return
     activePointer.current = event.pointerId
     lastDragAt.current = performance.now()
-    setHoverTime(null)
-    setKeyboardTime(null)
+    clear(titleId)
+    lastSeekTime.current = null
     event.currentTarget.setPointerCapture?.(event.pointerId)
-    const time = pointerTime(event)
-    lastSeekTime.current = time
-    onSeek(time)
+    seekPoint(event)
   }
 
   function clearDrag(event: PointerEvent<HTMLDivElement>) {
@@ -202,15 +219,20 @@ export function TimeSeriesChart({
 
   function pointerUp(event: PointerEvent<HTMLDivElement>) {
     if (activePointer.current !== event.pointerId) return
-    const seconds = pointerTime(event)
+    seekPoint(event)
     clearDrag(event)
-    if (seconds !== lastSeekTime.current) onSeek?.(seconds)
     lastSeekTime.current = null
   }
 
   function seekByKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.key === 'Escape' && ownsInspection) {
+      event.preventDefault()
+      clear(titleId)
+      return
+    }
     if (!onSeek) return
-    const time = keyboardTime ?? displayFrame?.t ?? timeS ?? plot.first
+    const time = (ownsInspection ? inspected?.t : null) ?? displayFrame?.t ?? timeS ?? plot.first
     if (event.key === 'Enter') {
       event.preventDefault()
       const target = frames[nearestIndexByTime(frames, time)]
@@ -222,8 +244,7 @@ export function TimeSeriesChart({
       const next = event.shiftKey
         ? nearestIndexByTime(frames, time + direction * 5)
         : Math.max(0, Math.min(frames.length - 1, base + direction))
-      setKeyboardTime(frames[next]?.t ?? null)
-      setHoverTime(null)
+      show(titleId, next, 'keyboard')
     }
   }
 
@@ -233,8 +254,6 @@ export function TimeSeriesChart({
       : timeS === null
         ? undefined
         : frames[nearestIndexByTime(frames, timeS)]
-  const hover = hoverTime ?? keyboardTime
-  const inspected = hover === null ? undefined : frames[nearestIndexByTime(frames, hover)]
   const relative =
     inspected && plot.last > plot.first ? (inspected.t - plot.first) / (plot.last - plot.first) : 0
   const inspectRatio = inspected ? (inspected.t - plot.first) / (plot.end - plot.first) : 0
@@ -291,33 +310,49 @@ export function TimeSeriesChart({
           onPointerUp={pointerUp}
           onLostPointerCapture={clearDrag}
           onPointerCancel={clearDrag}
-          onPointerLeave={() => setHoverTime(null)}
-          onBlur={() => setKeyboardTime(null)}
+          onPointerLeave={() => clear(titleId, 'pointer')}
+          onFocus={() => {
+            if (replaying && activePointer.current === null)
+              show(
+                titleId,
+                nearestIndexByTime(frames, displayFrame?.t ?? timeS ?? plot.first),
+                'keyboard',
+              )
+          }}
+          onBlur={() => clear(titleId, 'keyboard')}
+          aria-describedby={ownsInspection ? tooltipId : undefined}
           onKeyDown={seekByKey}
         >
           <canvas ref={canvas} aria-hidden="true" />
           <div ref={cursor} className="signal-chart__cursor" aria-hidden="true" hidden />
           {inspected && (
-            <>
-              <div className="signal-chart__hover" aria-hidden="true" style={{ left: hoverX }} />
-              <div
-                className="signal-chart__tooltip"
-                role="tooltip"
-                style={tooltipSide}
-                data-frame-seq={inspected.seq}
-                data-run-id={inspected.runId}
-              >
-                {numberFormat.format(inspected.t) + ' s · Frame ' + inspected.seq}
-                <dl>
-                  {series.map((line) => (
-                    <div key={line.id} style={{ display: 'contents' }}>
-                      <dt>{line.label}</dt>
-                      <dd>{reading(line.read(inspected), line.unit)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </>
+            <div
+              className="signal-chart__hover"
+              aria-hidden="true"
+              data-frame-seq={inspected.seq}
+              style={{ left: hoverX }}
+            />
+          )}
+          {inspected && ownsInspection && (
+            <div
+              id={tooltipId}
+              className="signal-chart__tooltip"
+              role="tooltip"
+              aria-live={selection.input === 'keyboard' ? 'polite' : undefined}
+              style={tooltipSide}
+              data-frame-seq={inspected.seq}
+              data-run-id={inspected.runId}
+            >
+              {'Inspecting T+' + numberFormat.format(inspected.t) + ' s · Frame ' + inspected.seq}
+              <dl>
+                {tooltipSeries.map((line) => (
+                  <div key={line.id} style={{ display: 'contents' }}>
+                    <dt>{line.label}</dt>
+                    <dd>{reading(line.read(inspected), line.unit)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           )}
         </div>
       )}

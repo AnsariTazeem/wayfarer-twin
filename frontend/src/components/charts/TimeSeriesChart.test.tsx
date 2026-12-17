@@ -180,6 +180,84 @@ describe('TimeSeriesChart', () => {
     expect(seek).toHaveBeenLastCalledWith(1)
   })
 
+  it('shares one real sample across replay charts without seeking or repainting the canvas', () => {
+    const seek = vi.fn()
+    const samples = [
+      frames[0],
+      { ...frames[1], commanded: { ...frames[1].commanded, v: NaN } },
+      frames[2],
+    ]
+    const { container } = render(
+      <MissionCharts frames={samples} frameVersion={3} events={events} timeS={0} onSeek={seek} />,
+    )
+    const chart = screen.getByRole('group', { name: /Tracking Error plot/ })
+    const draws = context.clearRect.mock.calls.length
+    fireEvent.pointerMove(chart, { pointerId: 1, clientX: 263 })
+    const tooltip = screen.getByRole('tooltip')
+    expect(chart).toHaveAttribute('aria-describedby', tooltip.id)
+    expect(tooltip).toHaveTextContent('Inspecting T+1 s')
+    expect(tooltip).toHaveTextContent('Frame 22')
+    expect(tooltip).toHaveTextContent('Actual velocity0.32 m/s')
+    expect(tooltip).toHaveTextContent('Temperature31.5 °C')
+    expect(tooltip).toHaveTextContent('Commanded velocityNo reading')
+    const guides = Array.from(container.querySelectorAll<HTMLElement>('.signal-chart__hover'))
+    expect(guides).toHaveLength(3)
+    expect(guides.every((guide) => guide.dataset.frameSeq === '22')).toBe(true)
+    expect(new Set(guides.map((guide) => guide.style.left)).size).toBe(1)
+    for (const summary of screen.getAllByLabelText('Values at current time'))
+      expect(summary).toHaveAttribute('data-frame-seq', '21')
+    expect(seek).not.toHaveBeenCalled()
+    expect(context.clearRect).toHaveBeenCalledTimes(draws)
+    fireEvent.pointerDown(chart, { pointerId: 1, clientX: 263, button: 0 })
+    fireEvent.pointerUp(chart, { pointerId: 1, clientX: 263 })
+    expect(seek).toHaveBeenCalledTimes(1)
+    expect(seek.mock.calls[0][0]).toBeCloseTo(((263 - 43) / (360 - 86)) * 2)
+    fireEvent.pointerMove(chart, { pointerId: 1, clientX: 300 })
+    fireEvent.pointerLeave(chart)
+    expect(container.querySelector('.signal-chart__hover')).toBeNull()
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('lets keyboard focus inspect, step, commit and dismiss independently of the transport', () => {
+    const seek = vi.fn()
+    const { container } = render(
+      <MissionCharts frames={frames} frameVersion={3} events={events} timeS={0} onSeek={seek} />,
+    )
+    const plot = screen.getByRole('group', { name: /Velocity plot/ })
+    fireEvent.focus(plot)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Frame 21')
+    // A prevented key must not reach the document playback handler as a transport command.
+    expect(fireEvent.keyDown(plot, { key: 'ArrowRight' })).toBe(false)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Frame 22')
+    expect(container.querySelectorAll('.signal-chart__hover[data-frame-seq="22"]')).toHaveLength(3)
+    expect(seek).not.toHaveBeenCalled()
+    fireEvent.keyDown(plot, { key: 'Enter' })
+    expect(seek.mock.calls).toEqual([[1]])
+    fireEvent.keyDown(plot, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.keyDown(plot, { key: 'ArrowRight' })
+    fireEvent.blur(plot)
+    expect(container.querySelector('.signal-chart__hover')).toBeNull()
+  })
+
+  it('drops inspection when a recording is replaced or the workspace returns to live', () => {
+    const seek = vi.fn()
+    const data = { frames, frameVersion: 3, events, timeS: 0, onSeek: seek }
+    const { container, rerender } = render(<MissionCharts {...data} />)
+    const plot = screen.getByRole('group', { name: /Tracking Error plot/ })
+    fireEvent.pointerMove(plot, { pointerId: 1, clientX: 263 })
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Frame 22')
+    rerender(<MissionCharts {...data} frames={frames.slice()} />)
+    expect(container.querySelector('.signal-chart__hover')).toBeNull()
+    fireEvent.pointerMove(plot, { pointerId: 1, clientX: 263 })
+    rerender(<MissionCharts {...data} onSeek={undefined} />)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.pointerMove(plot, { pointerId: 1, clientX: 263 })
+    expect(container.querySelectorAll('.signal-chart__hover')).toHaveLength(1)
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('Battery charge')
+    expect(seek).not.toHaveBeenCalled()
+  })
+
   it('renders honest empty states and live remains nonseekable', () => {
     const { rerender } = render(
       <TimeSeriesChart

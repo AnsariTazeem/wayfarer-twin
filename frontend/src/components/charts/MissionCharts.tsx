@@ -4,6 +4,7 @@ import {
   type SeriesChartData,
   type Threshold,
 } from './TimeSeriesChart'
+import { useChartInspection } from './useChartInspection'
 import './charts.css'
 
 const tracking: readonly ChartSeries[] = [
@@ -75,19 +76,25 @@ const powerLines: readonly Threshold[] = [
 const trackingBounds = { left: [0, 0] } as const
 const chargeBounds = { left: [0, 100] } as const
 
+const allSeries = [...tracking, ...velocity, ...power]
+
 /** Takes the same run frames and single time cursor used by the viewport. */
 export function MissionCharts(props: SeriesChartData) {
+  const inspection = useChartInspection(props.frames, !!props.onSeek)
+  const shared = props.onSeek ? { inspection, tooltipSeries: allSeries } : undefined
   return (
     <div className="mission-charts">
       <TimeSeriesChart
         {...props}
+        {...shared}
         title="Tracking Error"
         series={tracking}
         include={trackingBounds}
       />
-      <TimeSeriesChart {...props} title="Velocity" series={velocity} />
+      <TimeSeriesChart {...props} {...shared} title="Velocity" series={velocity} />
       <TimeSeriesChart
         {...props}
+        {...shared}
         title="Power & Thermal"
         series={power}
         thresholds={powerLines}
