@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.schemas import (
+    EVENT_CATALOGUE,
     Event,
-    EventSeverity,
     EventType,
     RunMeta,
     RunStatus,
@@ -55,11 +55,7 @@ def make_event(
     message: str = "Test event",
     data: dict[str, str | int | float | bool] | None = None,
 ) -> Event:
-    severity_by_type = {
-        EventType.RUN_STARTED: EventSeverity.INFO,
-        EventType.RUN_COMPLETED: EventSeverity.INFO,
-        EventType.RUN_ABORTED: EventSeverity.CRITICAL,
-    }
+    severity = EVENT_CATALOGUE[event_type][0]
     if data is None:
         if event_type is EventType.RUN_STARTED:
             data = {"scenarioId": "nominal-patrol", "seed": 1}
@@ -73,7 +69,7 @@ def make_event(
         eventSeq=event_seq,
         runId=run_id,
         type=event_type,
-        severity=severity_by_type[event_type],
+        severity=severity,
         t=t,
         message=message,
         data=data,
