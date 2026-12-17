@@ -1,3 +1,4 @@
+import { LocateFixed } from 'lucide-react'
 import { useEffect, useReducer, useRef, useState } from 'react'
 
 import { TwinStage } from '../three/TwinStage'
@@ -106,30 +107,38 @@ export function TwinViewport({
 
   return (
     <div className="twin-frame">
-      {located && (
-        <p className="viewport-located">
-          <strong>Located rover pose</strong> · X {frame.pose.x.toFixed(2)} m, Y{' '}
-          {frame.pose.y.toFixed(2)} m
-        </p>
-      )}
-      <div className="twin-stage" ref={containerRef} data-testid="twin-stage">
-        {failure && (
-          <p className="stage-fallback" role="status">
-            {failure}
+      <div className="viewport-screen">
+        <div className="twin-stage" ref={containerRef} data-testid="twin-stage">
+          {failure && (
+            <p className="stage-fallback" role="status">
+              {failure}
+            </p>
+          )}
+        </div>
+        {located && (
+          <p className="viewport-located">
+            <strong>
+              <LocateFixed size={14} aria-hidden="true" />
+              Located rover pose
+            </strong>
+            <span>X {frame.pose.x.toFixed(2)} m</span>
+            <span>Y {frame.pose.y.toFixed(2)} m</span>
           </p>
         )}
       </div>
-      <ViewportControls
-        camera={camera}
-        layers={layers}
-        onCameraChange={(mode) =>
-          stageRef.current?.setCamera(
-            mode,
-            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
-          )
-        }
-        onLayerToggle={toggle}
-      />
+      {failure === null && (
+        <ViewportControls
+          camera={camera}
+          layers={layers}
+          onCameraChange={(mode) =>
+            stageRef.current?.setCamera(
+              mode,
+              window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+            )
+          }
+          onLayerToggle={toggle}
+        />
+      )}
     </div>
   )
 }

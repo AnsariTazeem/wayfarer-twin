@@ -1,79 +1,161 @@
 .twin-frame {
+  container: viewport / inline-size;
+}
+.viewport-screen {
   position: relative;
+  isolation: isolate;
+  border-block-start: 1px solid var(--line-subtle);
+}
+.viewport-located {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-start: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  max-inline-size: calc(100% - 2 * var(--space-3));
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line-emphasis);
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
+  color: var(--text-secondary);
+  font-size: var(--type-caption, 0.75rem);
+  pointer-events: none;
+}
+.viewport-located strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-main);
+}
+.viewport-located strong svg {
+  color: var(--accent);
+}
+.viewport-located span {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
 }
 .viewport-controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
-  gap: var(--space-2) var(--space-5);
-  padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--line-subtle);
-  background: var(--surface-quiet);
-}
-.twin-frame:has(.stage-fallback) .viewport-controls {
-  display: none;
-}
-.viewport-located {
-  margin: 0;
-  padding: var(--space-2) var(--space-4);
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-4);
   border-block-start: 1px solid var(--line-subtle);
-  color: var(--text-secondary);
   background: var(--surface-quiet);
-  font-size: var(--type-small);
-}
-.viewport-located strong {
-  color: var(--text-main);
 }
 .viewport-control-group {
-  min-width: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   margin: 0;
   padding: 0;
   border: 0;
 }
 .viewport-control-group legend {
+  margin-block-end: var(--space-1);
   padding: 0;
   color: var(--text-quiet);
-  font: 650 var(--type-label) var(--font-ui);
-  letter-spacing: 0.06em;
+  font: 650 var(--type-label) / 1.3 var(--font-ui);
+  letter-spacing: 0.07em;
   text-transform: uppercase;
 }
-.viewport-options {
-  display: flex;
-  flex-wrap: wrap;
+.viewport-cameras {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
   gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
 }
-.viewport-choice {
+.viewport-camera {
+  position: relative;
+  cursor: pointer;
+}
+.viewport-camera input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.viewport-camera span,
+.viewport-layer {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
-  padding-inline: 5px;
-  border-radius: var(--radius-control);
+  min-block-size: 32px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-inset, 4px);
   color: var(--text-secondary);
-  font-size: var(--type-small);
-  cursor: pointer;
+  font: 550 var(--type-caption, 0.75rem) / 1.3 var(--font-ui);
+  white-space: nowrap;
 }
-.viewport-choice:hover {
+.viewport-camera span {
+  justify-content: center;
+  inline-size: 100%;
+  border: 1px solid transparent;
+}
+.viewport-camera:hover span,
+.viewport-layer:hover {
   background: var(--control-hover-surface);
-}
-.viewport-choice:has(input:checked) {
   color: var(--text-main);
 }
-.viewport-choice input {
+.viewport-camera input:checked + span {
+  border-color: var(--accent);
+  background: var(--control-selected-surface);
+  color: var(--accent);
+}
+.viewport-camera input:focus-visible + span,
+.viewport-layer:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.viewport-layers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-block-size: 38px;
+  gap: 2px;
+}
+.viewport-layer {
+  padding-inline: 5px;
+  cursor: pointer;
+}
+.viewport-layer input {
   inline-size: 14px;
   block-size: 14px;
   margin: 0;
   accent-color: var(--accent);
 }
-.viewport-choice:has(input:focus-visible) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -1px;
+.viewport-layer:has(input:checked) {
+  color: var(--text-main);
 }
-.viewport-choice input:focus-visible {
+.viewport-layer input:focus-visible {
   outline: none;
+  box-shadow: none;
+}
+@container viewport (max-width: 24rem) {
+  .viewport-control-group {
+    inline-size: 100%;
+  }
+  .viewport-cameras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (pointer: coarse) {
-  .viewport-choice {
-    min-height: 44px;
+  .viewport-camera span,
+  .viewport-layer {
+    min-block-size: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .viewport-camera input:checked + span {
+    border-color: Highlight;
+    text-decoration: underline;
   }
 }
