@@ -16,13 +16,10 @@ class Settings:
 
     database_path: Path = Path("./data/wayfarer.db")
     sim_speed_default: float = 1.0
-    skeleton_duration_s: float = 5.0
 
     def __post_init__(self) -> None:
         if not MIN_SPEED <= self.sim_speed_default <= MAX_SPEED:
             raise ValueError(f"sim_speed_default must be between {MIN_SPEED} and {MAX_SPEED}")
-        if self.skeleton_duration_s <= 0:
-            raise ValueError("skeleton_duration_s must be positive")
 
     @classmethod
     def from_env(cls) -> Settings:
