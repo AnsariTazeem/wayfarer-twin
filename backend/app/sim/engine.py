@@ -20,6 +20,8 @@ from app.config import MAX_SPEED, MIN_SPEED, Settings
 from app.database import Database
 from app.errors import ApiError
 from app.hub import ConnectionManager
+from app.logging_setup import EventLogger, LogEvent
+from app.metrics import Metrics
 from app.schemas import (
     ROBOT_ID,
     SCHEMA_VERSION,
@@ -39,8 +41,6 @@ from app.sim.catalogue import DEFAULT_SEEDS, get_scenario
 from app.sim.pacing import SimulationClock
 from app.sim.simulation import SimulationSession, SimulationTick
 from app.sim.summary import summarize
-
-logger = logging.getLogger(__name__)
 
 FLUSH_INTERVAL_WALL_S = 0.5
 FLUSH_FRAME_BATCH = 80
@@ -80,7 +80,17 @@ class ActiveRun:
 class RunEngine:
     """Owns the single active run and its supervisor task."""
 
-    def __init__(self, db: Database, hub: ConnectionManager, settings: Settings) -> None:
+    def __init__(
+        self,
+        db: Database,
+        hub: ConnectionManager,
+        settings: Settings,
+        *,
+        metrics: Metrics | None = None,
+        event_log: EventLogger | None = None,
+    ) -> None:
+        self._metrics = metrics
+        self._event_log = event_log or EventLogger()
         self._db = db
         self._hub = hub
         self._lock = asyncio.Lock()
@@ -96,6 +106,8 @@ class RunEngine:
         if self._task is not None and not self._task.done():
             return
         self._stopping = False
+        if self._metrics is not None:
+            self._metrics.set_run_active(False)
         self._task = asyncio.create_task(self._run_loop(), name="wayfarer-engine-loop")
 
     async def shutdown(self) -> None:
@@ -113,8 +125,10 @@ class RunEngine:
                 await task
             except asyncio.CancelledError:
                 pass
-            except Exception:
-                logger.exception("Engine loop stopped with an unexpected error")
+            except Exception as exc:
+                self._event_log.emit(
+                    __name__, LogEvent.UNHANDLED_EXCEPTION, level=logging.ERROR, error=exc
+                )
 
     # -- commands ----------------------------------------------------------
 
@@ -173,6 +187,11 @@ class RunEngine:
             )
             self._active = run
             self._speed = run_speed
+            if self._metrics is not None:
+                self._metrics.set_run_active(True)
+            self._event_log.emit(
+                __name__, LogEvent.RUN_STARTED, run_id=run_id, scenario_id=scenario.id
+            )
             self._hub.broadcast({"type": "run_started", "run": meta.model_dump(mode="json")})
             for event in run.session.events:
                 self._broadcast_event(event)
@@ -287,12 +306,22 @@ class RunEngine:
 
     async def _advance_run(self, run: ActiveRun, now: float) -> None:
         loop = asyncio.get_running_loop()
+        if self._metrics is not None:
+            deadline = run.clock.time_until_tick(now, run.session.tick_index)
+            self._metrics.observe_engine_lag(max(0.0, -deadline))
         self._reanchor_if_behind(run, now)
         for _ in range(run.clock.due_count(now, run.session.tick_index)):
             try:
                 tick = run.session.step()
-            except Exception:
-                logger.exception("Simulation failed for run %s", run.meta.id)
+            except Exception as exc:
+                self._event_log.emit(
+                    __name__,
+                    LogEvent.SIMULATION_ERROR,
+                    level=logging.ERROR,
+                    run_id=run.meta.id,
+                    scenario_id=run.meta.scenarioId,
+                    error=exc,
+                )
                 await self._abort_active(run, "internal_error")
                 return
 
@@ -315,8 +344,13 @@ class RunEngine:
     def _reanchor_if_behind(self, run: ActiveRun, now: float) -> None:
         lag = run.clock.reanchor_if_behind(now, run.session.tick_index)
         if lag:
-            logger.warning(
-                "Simulation clock re-anchored for %s (%s ticks behind)", run.meta.id, lag
+            self._event_log.emit(
+                __name__,
+                LogEvent.ENGINE_REANCHORED,
+                level=logging.WARNING,
+                run_id=run.meta.id,
+                scenario_id=run.meta.scenarioId,
+                lag_ticks=lag,
             )
 
     def _emit_tick(self, run: ActiveRun, tick: SimulationTick) -> None:
@@ -325,6 +359,8 @@ class RunEngine:
         frame = tick.frame
         if frame is not None:
             run.pending_frames.append(frame)
+            if self._metrics is not None:
+                self._metrics.frame_emitted()
             self._hub.broadcast(
                 {"type": "frame", "runId": run.meta.id, "frame": frame.model_dump(mode="json")}
             )
@@ -333,6 +369,8 @@ class RunEngine:
                 self._broadcast_event(event)
 
     def _broadcast_event(self, event: Event) -> None:
+        if self._metrics is not None:
+            self._metrics.event_emitted(event.severity)
         self._hub.broadcast(
             {
                 "type": "event",
@@ -351,8 +389,15 @@ class RunEngine:
         loop = asyncio.get_running_loop()
         try:
             await self._db.flush_batch(run.meta.id, run.pending_frames, run.session.events)
-        except Exception:
-            logger.exception("Frame batch flush failed for run %s", run.meta.id)
+        except Exception as exc:
+            self._event_log.emit(
+                __name__,
+                LogEvent.DB_FLUSH_ERROR,
+                level=logging.ERROR,
+                run_id=run.meta.id,
+                scenario_id=run.meta.scenarioId,
+                error=exc,
+            )
             run.flush_retry_at = loop.time() + run.flush_retry_delay
             run.flush_retry_delay = min(run.flush_retry_delay * 2, PERSIST_RETRY_MAX_S)
             return
@@ -383,8 +428,15 @@ class RunEngine:
         assert pending is not None
         try:
             await self._db.finish_run(pending.meta, pending.summary, pending.events, pending.frames)
-        except Exception:
-            logger.exception("Failed to persist finished run %s", run.meta.id)
+        except Exception as exc:
+            self._event_log.emit(
+                __name__,
+                LogEvent.DB_FLUSH_ERROR,
+                level=logging.ERROR,
+                run_id=run.meta.id,
+                scenario_id=run.meta.scenarioId,
+                error=exc,
+            )
             pending.retry_at = asyncio.get_running_loop().time() + pending.retry_delay
             pending.retry_delay = min(pending.retry_delay * 2, PERSIST_RETRY_MAX_S)
             return False
@@ -402,5 +454,11 @@ class RunEngine:
             }
         )
         self._active = None
+        if self._metrics is not None:
+            self._metrics.set_run_active(False)
+            self._metrics.run_finalized(pending.summary.status)
+        self._event_log.emit(
+            __name__, LogEvent.RUN_FINISHED, run_id=pending.meta.id, scenario_id=run.meta.scenarioId
+        )
         self._wake.set()
         return True

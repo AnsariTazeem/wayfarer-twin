@@ -68,7 +68,7 @@ class Metrics:
         )
         self._lag = Histogram(
             "wayfarer_engine_loop_lag_seconds",
-            "Simulation clock debt before catch-up or re-anchoring.",
+            "Wall-clock lateness of the next simulation step.",
             buckets=_LATENCY_BUCKETS,
             registry=registry,
         )

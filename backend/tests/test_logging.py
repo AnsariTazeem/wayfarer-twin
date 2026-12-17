@@ -6,10 +6,17 @@ import json
 import logging
 import sys
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from app import logging_setup
+from app.config import Settings
+from app.database import Database
 from app.logging_setup import JsonEventFormatter, LogEvent
+from app.main import create_app
+from fastapi.testclient import TestClient
+
+from tests.helpers import make_run_meta
 
 
 def record(event: LogEvent | str | None, *, logger: str = "app.main") -> logging.LogRecord:
@@ -81,3 +88,57 @@ def test_unhandled_trace_sanitizes_source_information(
     assert "unexpected connection string" not in encoded
     assert "machine-path" not in encoded
     assert "request-data" not in encoded
+
+
+def test_runtime_lifecycle_logs_and_errors_do_not_echo_inputs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    application = create_app(Settings(database_path=tmp_path / "event.db"))
+
+    @application.get("/check/{value}")
+    async def fail(value: str) -> None:
+        raise RuntimeError(value)
+
+    with TestClient(application) as client:
+        with client.websocket_connect("/ws/live") as websocket:
+            assert websocket.receive_json()["type"] == "hello"
+            started = client.post("/api/sim/start", json={"scenarioId": "nominal-patrol"})
+            run_id = started.json()["run"]["id"]
+            assert client.post("/api/sim/stop").json()["runId"] == run_id
+        response = client.get("/check/raw-user-input?raw-test-query")
+        assert response.status_code == 500
+        assert response.json()["error"]["code"] == "internal_error"
+
+    stdout = capsys.readouterr().out
+    events = {entry["event"]: entry for entry in map(json.loads, stdout.splitlines())}
+    assert {"db_ready", "app_start", "ws_connect", "ws_disconnect"} <= events.keys()
+    assert events["db_ready"]["recoveredOrphans"] == 0
+    for what in ("run_started", "run_finished"):
+        assert events[what]["runId"] == run_id
+        assert events[what]["scenarioId"] == "nominal-patrol"
+    assert events["unhandled_exception"]["stacktrace"]["type"] == "RuntimeError"
+    assert "raw-user-input" not in stdout
+    assert "raw-test-query" not in stdout
+    assert str(tmp_path) not in stdout
+
+
+async def test_recovery_logs_are_emitted_after_archiving(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "recovery.db"
+    meta = make_run_meta()
+    setup = Database(path)
+    await setup.connect()
+    await setup.create_run(meta)
+    await setup.close()
+    capsys.readouterr()
+
+    with TestClient(create_app(Settings(database_path=path))) as client:
+        assert client.get(f"/api/runs/{meta.id}").json()["status"] == "aborted"
+
+    events = {
+        entry["event"]: entry for entry in map(json.loads, capsys.readouterr().out.splitlines())
+    }
+    assert events["db_ready"]["recoveredOrphans"] == 1
+    assert events["run_orphan_recovered"]["runId"] == meta.id
+    assert events["run_orphan_recovered"]["scenarioId"] == meta.scenarioId

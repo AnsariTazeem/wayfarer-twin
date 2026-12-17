@@ -16,6 +16,9 @@ from typing import Any
 
 from fastapi import WebSocket
 
+from app.logging_setup import EventLogger, LogEvent
+from app.metrics import Metrics
+
 MAX_CLIENT_QUEUE = 300
 SLOW_CLIENT_CLOSE_CODE = 1011
 
@@ -28,7 +31,15 @@ class Client:
 
 
 class ConnectionManager:
-    def __init__(self, max_queue_size: int = MAX_CLIENT_QUEUE) -> None:
+    def __init__(
+        self,
+        max_queue_size: int = MAX_CLIENT_QUEUE,
+        *,
+        metrics: Metrics | None = None,
+        event_log: EventLogger | None = None,
+    ) -> None:
+        self._metrics = metrics
+        self._event_log = event_log or EventLogger()
         self._max_queue_size = max_queue_size
         self._clients: dict[WebSocket, Client] = {}
         self._drop_tasks: set[asyncio.Task[None]] = set()
@@ -36,6 +47,11 @@ class ConnectionManager:
     @property
     def client_count(self) -> int:
         return len(self._clients)
+
+    def _client_event(self, event: LogEvent) -> None:
+        if self._metrics is not None:
+            self._metrics.set_ws_clients(self.client_count)
+        self._event_log.emit(__name__, event)
 
     @staticmethod
     def encode(message: dict[str, Any]) -> str:
@@ -52,6 +68,7 @@ class ConnectionManager:
         queue.put_nowait(self.encode(hello_factory()))
         client = Client(websocket=websocket, queue=queue)
         self._clients[websocket] = client
+        self._client_event(LogEvent.WS_CONNECT)
         client.writer = asyncio.create_task(self._writer(client))
 
     async def _writer(self, client: Client) -> None:
@@ -62,7 +79,8 @@ class ConnectionManager:
         except asyncio.CancelledError:
             raise
         except Exception:
-            self._clients.pop(client.websocket, None)
+            if self._clients.pop(client.websocket, None) is not None:
+                self._client_event(LogEvent.WS_DISCONNECT)
 
     def broadcast(self, message: dict[str, Any]) -> None:
         """Enqueue a message for every client; never awaits or blocks."""
@@ -81,12 +99,15 @@ class ConnectionManager:
     def _schedule_drop(self, client: Client) -> None:
         if self._clients.pop(client.websocket, None) is None:
             return
-        task = asyncio.create_task(
-            self._close_client(client, code=SLOW_CLIENT_CLOSE_CODE),
-            name="wayfarer-ws-drop",
-        )
+        if self._metrics is not None:
+            self._metrics.set_ws_clients(self.client_count)
+        task = asyncio.create_task(self._close_pruned(client), name="wayfarer-ws-drop")
         self._drop_tasks.add(task)
         task.add_done_callback(self._drop_tasks.discard)
+
+    async def _close_pruned(self, client: Client) -> None:
+        self._event_log.emit(__name__, LogEvent.WS_PRUNED)
+        await self._close_client(client, code=SLOW_CLIENT_CLOSE_CODE)
 
     async def _close_client(self, client: Client, *, code: int) -> None:
         if client.writer is not None and not client.writer.done():
@@ -100,6 +121,7 @@ class ConnectionManager:
         client = self._clients.pop(websocket, None)
         if client is None:
             return
+        self._client_event(LogEvent.WS_DISCONNECT)
         if client.writer is not None and not client.writer.done():
             client.writer.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -109,6 +131,7 @@ class ConnectionManager:
         clients = list(self._clients.values())
         self._clients.clear()
         for client in clients:
+            self._client_event(LogEvent.WS_DISCONNECT)
             if client.writer is not None and not client.writer.done():
                 client.writer.cancel()
         for client in clients:

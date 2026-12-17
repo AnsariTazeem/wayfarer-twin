@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import sys
 from datetime import UTC, datetime
 from enum import StrEnum
 
@@ -23,6 +24,8 @@ class LogEvent(StrEnum):
     WS_PRUNED = "ws_pruned"
     RUN_ORPHAN_RECOVERED = "run_orphan_recovered"
     UNHANDLED_EXCEPTION = "unhandled_exception"
+    ENGINE_REANCHORED = "engine_reanchored"
+    SIMULATION_ERROR = "simulation_error"
 
 
 _MESSAGES = {
@@ -36,6 +39,8 @@ _MESSAGES = {
     LogEvent.WS_PRUNED: "Slow WebSocket client disconnected",
     LogEvent.RUN_ORPHAN_RECOVERED: "Interrupted run recovered",
     LogEvent.UNHANDLED_EXCEPTION: "Unhandled application exception",
+    LogEvent.ENGINE_REANCHORED: "Simulation clock re-anchored",
+    LogEvent.SIMULATION_ERROR: "Simulation run failed",
 }
 _RUN_EVENTS = frozenset(
     {
@@ -43,7 +48,12 @@ _RUN_EVENTS = frozenset(
         LogEvent.RUN_FINISHED,
         LogEvent.DB_FLUSH_ERROR,
         LogEvent.RUN_ORPHAN_RECOVERED,
+        LogEvent.ENGINE_REANCHORED,
+        LogEvent.SIMULATION_ERROR,
     }
+)
+_EXCEPTION_EVENTS = frozenset(
+    {LogEvent.UNHANDLED_EXCEPTION, LogEvent.DB_FLUSH_ERROR, LogEvent.SIMULATION_ERROR}
 )
 _SCENARIO_IDS = frozenset(DEFAULT_SEEDS)
 _RUN_ID = re.compile(RUN_ID_PATTERN, re.ASCII)
@@ -108,6 +118,39 @@ class JsonEventFormatter(logging.Formatter):
             recovered = getattr(record, "recoveredOrphans", None)
             if type(recovered) is int and recovered >= 0:
                 info["recoveredOrphans"] = recovered
-        if event in {LogEvent.UNHANDLED_EXCEPTION, LogEvent.DB_FLUSH_ERROR} and record.exc_info:
+        if event == LogEvent.ENGINE_REANCHORED:
+            lag_ticks = getattr(record, "lagTicks", None)
+            if type(lag_ticks) is int and lag_ticks >= 0:
+                info["lagTicks"] = lag_ticks
+        if event in _EXCEPTION_EVENTS and record.exc_info:
             info["stacktrace"] = _exception_context(record)
         return json.dumps(info, separators=(",", ":"), ensure_ascii=True)
+
+
+class EventLogger:
+    """One structured stdout sink for the application and its services."""
+
+    def __init__(self) -> None:
+        self._handler = logging.StreamHandler(sys.stdout)
+        self._handler.setFormatter(JsonEventFormatter())
+
+    def emit(
+        self,
+        source: str,
+        event: LogEvent,
+        *,
+        level: int = logging.INFO,
+        run_id: str | None = None,
+        scenario_id: str | None = None,
+        recovered_orphans: int | None = None,
+        lag_ticks: int | None = None,
+        error: BaseException | None = None,
+    ) -> None:
+        exc_info = (type(error), error, error.__traceback__) if error is not None else None
+        record = logging.LogRecord(source, level, "", 0, "", (), exc_info)
+        record.event = event
+        record.runId = run_id
+        record.scenarioId = scenario_id
+        record.recoveredOrphans = recovered_orphans
+        record.lagTicks = lag_ticks
+        self._handler.handle(record)

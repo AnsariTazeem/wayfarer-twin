@@ -4,26 +4,29 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator, Mapping
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import PurePosixPath
+from time import perf_counter
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import MAX_SPEED, MIN_SPEED, Settings
 from app.database import Database
 from app.errors import ApiError
 from app.hub import ConnectionManager
+from app.logging_setup import EventLogger, LogEvent
+from app.metrics import Metrics
 from app.routes import router as api_router
 from app.schemas import ErrorCode, ErrorDetail, ErrorEnvelope
 from app.schemas.api import MAX_SEED
 from app.sim.engine import RunEngine
-
-logger = logging.getLogger(__name__)
 
 
 def _error_response(
@@ -35,6 +38,50 @@ def _error_response(
     )
 
 
+class _ObservedHttp:
+    """Count completed HTTP responses using matched route templates, not URLs."""
+
+    def __init__(self, app: ASGIApp, metrics: Metrics | None, event_log: EventLogger) -> None:
+        self._app = app
+        self._metrics = metrics
+        self._event_log = event_log
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+
+        started = perf_counter()
+        status: int | None = None
+
+        async def observed_send(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            await send(message)
+
+        try:
+            await self._app(scope, receive, observed_send)
+        except Exception as exc:
+            self._event_log.emit(
+                __name__, LogEvent.UNHANDLED_EXCEPTION, level=logging.ERROR, error=exc
+            )
+            if status is not None:
+                raise RuntimeError("Response interrupted") from None
+            response = _error_response(
+                500, ErrorCode.INTERNAL_ERROR, "An unexpected server error occurred"
+            )
+            await response(scope, receive, observed_send)
+        finally:
+            if self._metrics is not None and status is not None:
+                self._metrics.record_http(
+                    method=scope["method"],
+                    route_template=getattr(scope.get("route"), "path", None),
+                    status=status,
+                    seconds=perf_counter() - started,
+                )
+
+
 async def _serve_frontend(request: Request, static: StaticFiles) -> Response | None:
     if request.method not in {"GET", "HEAD"}:
         return None
@@ -43,7 +90,7 @@ async def _serve_frontend(request: Request, static: StaticFiles) -> Response | N
     if root and (path == root or path.startswith(f"{root}/")):
         path = path[len(root) :]
     first = path.lstrip("/").partition("/")[0]
-    if first in {"api", "ws"}:
+    if first in {"api", "ws", "metrics"}:
         return None
 
     async def serve(file_path: str) -> Response | None:
@@ -83,18 +130,25 @@ def _validation_message(exc: RequestValidationError) -> str:
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the service. Tests pass explicit settings; production reads env."""
     resolved = settings or Settings.from_env()
+    metrics = Metrics() if resolved.metrics_enabled else None
+    event_log = EventLogger()
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-        database = Database(resolved.database_path)
-        await database.connect()
-        hub = ConnectionManager()
-        engine = RunEngine(database, hub, resolved)
+        database = Database(resolved.database_path, metrics=metrics, event_log=event_log)
+        try:
+            await database.connect()
+        except Exception as exc:
+            event_log.emit(__name__, LogEvent.UNHANDLED_EXCEPTION, level=logging.ERROR, error=exc)
+            raise RuntimeError("The run archive could not start") from None
+        hub = ConnectionManager(metrics=metrics, event_log=event_log)
+        engine = RunEngine(database, hub, resolved, metrics=metrics, event_log=event_log)
         application.state.db = database
         application.state.hub = hub
         application.state.engine = engine
         application.state.settings = resolved
         await engine.start()
+        event_log.emit(__name__, LogEvent.APP_START)
         try:
             yield
         finally:
@@ -115,6 +169,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=("GET", "POST", "DELETE"),
         allow_headers=("Content-Type",),
     )
+    application.add_middleware(_ObservedHttp, metrics=metrics, event_log=event_log)
     static = None
     if resolved.static_dir is not None and (resolved.static_dir / "index.html").is_file():
         static = StaticFiles(directory=resolved.static_dir)
@@ -138,22 +193,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> JSONResponse:
         return _error_response(422, ErrorCode.INVALID_REQUEST, _validation_message(exc))
 
-    @application.exception_handler(Exception)
-    async def _handle_unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled API error", exc_info=exc)
-        return _error_response(500, ErrorCode.INTERNAL_ERROR, "An unexpected server error occurred")
+    @application.get("/metrics", include_in_schema=False)
+    async def metrics_endpoint() -> Response:
+        if metrics is None:
+            return _error_response(404, ErrorCode.INVALID_REQUEST, "Metrics are disabled")
+        return Response(content=metrics.render(), media_type=CONTENT_TYPE_LATEST)
 
     @application.websocket("/ws/live")
     async def live_socket(websocket: WebSocket) -> None:
         engine: RunEngine = websocket.app.state.engine
         hub: ConnectionManager = websocket.app.state.hub
-        await hub.connect(websocket, engine.hello_message)
         try:
+            await hub.connect(websocket, engine.hello_message)
             while True:
                 # Client-to-server messages are ignored by contract.
                 await websocket.receive_text()
         except WebSocketDisconnect:
             pass
+        except Exception as exc:
+            event_log.emit(__name__, LogEvent.UNHANDLED_EXCEPTION, level=logging.ERROR, error=exc)
+            with suppress(RuntimeError, WebSocketDisconnect):
+                await websocket.close(code=1011)
         finally:
             await hub.disconnect(websocket)
 

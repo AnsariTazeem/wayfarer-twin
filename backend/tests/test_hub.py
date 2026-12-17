@@ -7,6 +7,7 @@ import json
 import time
 from typing import Any
 
+import pytest
 from app.hub import SLOW_CLIENT_CLOSE_CODE, ConnectionManager
 
 
@@ -64,7 +65,9 @@ async def test_connect_sends_hello_first_and_disconnect_removes_client() -> None
     assert len(websocket.sent) == 3
 
 
-async def test_slow_client_is_pruned_and_never_blocks_the_broadcaster() -> None:
+async def test_slow_client_is_pruned_and_never_blocks_the_broadcaster(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     hub = ConnectionManager(max_queue_size=2)
     slow = FakeWebSocket(block_send=True)
     fast = FakeWebSocket()
@@ -91,6 +94,8 @@ async def test_slow_client_is_pruned_and_never_blocks_the_broadcaster() -> None:
     slow.release.set()
     await asyncio.sleep(0.01)
     assert slow.sent == []
+    events = [json.loads(line)["event"] for line in capsys.readouterr().out.splitlines()]
+    assert events.count("ws_pruned") == 1
 
 
 async def test_close_all_closes_remaining_clients() -> None:
