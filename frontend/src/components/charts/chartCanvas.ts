@@ -192,7 +192,7 @@ export function drawPlot(
     const { ticks } = axis === 'right' && plot.right ? plot.right : plot.left
     return bottom - ((value - ticks[0]) / (ticks[ticks.length - 1] - ticks[0])) * gridHeight
   }
-  context.font = '10px ' + palette.font
+  context.font = '11px ' + palette.font
   context.textBaseline = 'middle'
   context.fillStyle = palette.text
   context.strokeStyle = palette.grid

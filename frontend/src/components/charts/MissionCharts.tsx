@@ -1,3 +1,5 @@
+import { Crosshair, Gauge, Thermometer } from 'lucide-react'
+
 import {
   TimeSeriesChart,
   type ChartSeries,
@@ -88,14 +90,16 @@ export function MissionCharts(props: SeriesChartData) {
         {...props}
         {...shared}
         title="Tracking Error"
+        icon={Crosshair}
         series={tracking}
         include={trackingBounds}
       />
-      <TimeSeriesChart {...props} {...shared} title="Velocity" series={velocity} />
+      <TimeSeriesChart {...props} {...shared} title="Velocity" icon={Gauge} series={velocity} />
       <TimeSeriesChart
         {...props}
         {...shared}
         title="Power & Thermal"
+        icon={Thermometer}
         series={power}
         thresholds={powerLines}
         include={chargeBounds}

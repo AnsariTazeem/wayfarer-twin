@@ -79,7 +79,8 @@ describe('TimeSeriesChart', () => {
     const data = screen.getByLabelText('Values at current time')
     expect(data).toHaveAttribute('data-run-id', TEST_RUN_ID)
     expect(data).toHaveAttribute('data-frame-seq', '22')
-    expect(data).toHaveTextContent('0.32 m/s')
+    expect(within(data).getByRole('term')).toHaveTextContent('Velocity')
+    expect(within(data).getByRole('definition')).toHaveTextContent('0.32 m/s')
     const draws = context.clearRect.mock.calls.length
     rerender(
       <TimeSeriesChart

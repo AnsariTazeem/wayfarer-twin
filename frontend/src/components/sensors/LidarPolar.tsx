@@ -1,3 +1,4 @@
+import { ScanLine } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { useAppearance } from '../../theme/appearance'
@@ -73,7 +74,7 @@ function drawPlot(
   ctx.lineWidth = 1
   ctx.strokeStyle = grid
   ctx.fillStyle = text
-  ctx.font = '10px ' + palette.font
+  ctx.font = '11px ' + palette.font
   ctx.textAlign = 'right'
   ctx.textBaseline = 'middle'
   ctx.globalAlpha = 1
@@ -199,6 +200,7 @@ export function LidarPolar({ scan, lidarSpec }: LidarPolarProps) {
             className="lidar-polar__empty"
             data-state={dropped ? 'warn' : 'quiet'}
           >
+            <ScanLine aria-hidden="true" strokeWidth={1.75} />
             {dropped ? 'NO SCAN' : 'No returns to display'}
           </span>
         )}

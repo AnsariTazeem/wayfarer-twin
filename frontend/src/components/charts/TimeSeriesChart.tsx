@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react'
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -43,6 +44,7 @@ interface TimeSeriesChartProps extends SeriesChartData {
   inspection?: ChartInspection
   tooltipSeries?: readonly ChartSeries[]
   title: string
+  icon?: LucideIcon
   series: readonly ChartSeries[]
   thresholds?: readonly Threshold[]
   include?: Partial<Record<Axis, readonly [number, number]>>
@@ -60,6 +62,7 @@ function reading(value: number | null | undefined, unit: string) {
 /** Render the plot only on data, appearance or size changes; the shared playhead is a cheap DOM overlay. */
 export function TimeSeriesChart({
   title,
+  icon: Icon,
   series,
   inspection,
   tooltipSeries = series,
@@ -268,8 +271,11 @@ export function TimeSeriesChart({
 
   return (
     <figure className="signal-chart" aria-labelledby={titleId}>
-      <figcaption id={titleId}>{title}</figcaption>
-      <div
+      <figcaption id={titleId}>
+        {Icon && <Icon aria-hidden="true" strokeWidth={1.75} />}
+        {title}
+      </figcaption>
+      <dl
         className="signal-chart__summary"
         aria-label="Values at current time"
         data-frame-seq={chosen?.seq}
@@ -277,21 +283,24 @@ export function TimeSeriesChart({
       >
         {series.map((line) => {
           const [dash] = seriesDash(line)
+          const value = chosen ? line.read(chosen) : undefined
           return (
             <div key={line.id} className="signal-chart__reading">
-              <span
-                className={'signal-chart__sample signal-chart__' + line.color}
-                style={{
-                  borderTopStyle: dash === 1 ? 'dotted' : dash ? 'dashed' : 'solid',
-                }}
-                aria-hidden="true"
-              />
-              <span>{line.label}</span>
-              <strong>{reading(chosen ? line.read(chosen) : undefined, line.unit)}</strong>
+              <dt>
+                <span
+                  className={'signal-chart__sample signal-chart__' + line.color}
+                  style={{
+                    borderTopStyle: dash === 1 ? 'dotted' : dash ? 'dashed' : 'solid',
+                  }}
+                  aria-hidden="true"
+                />
+                {line.label}
+              </dt>
+              <dd data-missing={!validReading(value)}>{reading(value, line.unit)}</dd>
             </div>
           )
         })}
-      </div>
+      </dl>
       {plot.empty ? (
         <p className="signal-chart__empty">
           {frames.length ? 'No valid readings' : 'No telemetry yet'}
@@ -343,14 +352,19 @@ export function TimeSeriesChart({
               data-frame-seq={inspected.seq}
               data-run-id={inspected.runId}
             >
-              {'Inspecting T+' + numberFormat.format(inspected.t) + ' s · Frame ' + inspected.seq}
+              <span className="signal-chart__inspection-time">
+                {'Inspecting T+' + numberFormat.format(inspected.t) + ' s · Frame ' + inspected.seq}
+              </span>
               <dl>
-                {tooltipSeries.map((line) => (
-                  <div key={line.id} style={{ display: 'contents' }}>
-                    <dt>{line.label}</dt>
-                    <dd>{reading(line.read(inspected), line.unit)}</dd>
-                  </div>
-                ))}
+                {tooltipSeries.map((line) => {
+                  const value = line.read(inspected)
+                  return (
+                    <div key={line.id}>
+                      <dt>{line.label}</dt>
+                      <dd data-missing={!validReading(value)}>{reading(value, line.unit)}</dd>
+                    </div>
+                  )
+                })}
               </dl>
             </div>
           )}

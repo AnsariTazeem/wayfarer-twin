@@ -1,57 +1,54 @@
 .sensor-widget {
   display: grid;
-  gap: var(--space-3, 12px);
-  margin: 0;
-  padding: var(--space-3, 12px);
+  gap: var(--space-3);
   min-inline-size: 0;
-  border: 1px solid var(--line-subtle, transparent);
-  border-radius: var(--radius-panel, 10px);
-  background: var(--surface-quiet, transparent);
-  color: var(--text-main, inherit);
-  font-family: var(--font-ui, system-ui, sans-serif);
+  margin: 0;
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--line-subtle);
+  color: var(--text-main);
 }
 
 .sensor-widget__title {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
   margin: 0;
-  color: var(--text-main, inherit);
-  font-size: 0.875rem;
+  color: var(--text-main);
+  font-size: var(--type-body);
+  line-height: 1.4;
+  letter-spacing: -0.015em;
   font-weight: 650;
 }
 
 .sensor-widget__status {
-  color: var(--text-secondary, inherit);
-  font-size: 0.6875rem;
-  font-weight: 600;
+  color: var(--text-quiet);
+  font: 500 var(--type-caption, 0.75rem) / 1.4 var(--font-ui);
+  letter-spacing: normal;
 }
 
 .sensor-widget__status[data-state='good'] {
-  color: var(--signal-good, currentColor);
+  color: var(--signal-good);
 }
-
-.sensor-widget__status[data-state='warn'] {
-  color: var(--signal-warn, currentColor);
+.sensor-widget__status[data-state='warn'],
+.lidar-polar__empty[data-state='warn'] {
+  color: var(--signal-warn);
 }
 
 .sensor-widget dl {
   margin: 0;
 }
-
 .sensor-widget dt {
   min-inline-size: 0;
-  color: var(--text-secondary, inherit);
+  color: var(--text-secondary);
 }
-
 .sensor-widget dd {
   margin: 0;
-  color: var(--text-main, inherit);
-  font-family: var(--font-data, monospace);
+  color: var(--text-main);
+  font-family: var(--font-data);
+  font-weight: 550;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .lidar-polar__plot {
@@ -60,7 +57,6 @@
   inline-size: min(100%, 12rem);
   aspect-ratio: 1;
 }
-
 .lidar-polar__plot canvas {
   position: absolute;
   inset: 0;
@@ -68,128 +64,126 @@
   inline-size: 100%;
   block-size: 100%;
 }
-
 .lidar-polar__empty {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
-  color: var(--text-secondary, inherit);
-  font-size: 0.6875rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  color: var(--text-quiet);
+  font-size: var(--type-caption, 0.75rem);
+  font-weight: 550;
 }
-
-.lidar-polar__empty[data-state='warn'] {
-  color: var(--signal-warn, currentColor);
+.lidar-polar__empty svg {
+  width: var(--icon-lg, 1.25rem);
+  height: var(--icon-lg, 1.25rem);
 }
 
 .lidar-polar__readings,
 .compass-dial__readings {
   display: grid;
-  gap: var(--space-2, 8px);
-  font-size: 0.75rem;
+  gap: var(--space-2);
+  font-size: var(--type-caption, 0.75rem);
 }
-
 .lidar-polar__readings {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
 }
-
-.lidar-polar__readings > div,
+.lidar-polar__readings > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--space-1);
+}
+.lidar-polar__readings dd,
+.deviation-panel__metrics dd {
+  font-size: var(--type-metric, 1.125rem);
+  letter-spacing: -0.035em;
+  line-height: 1.35;
+}
 .compass-dial__readings > div {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: var(--space-1, 4px);
+  gap: 0 var(--space-2);
 }
-
 .compass-dial__body {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-3, 12px);
+  gap: var(--space-3);
 }
-
 .compass-dial__body > svg {
   display: block;
   inline-size: min(100%, 7.5rem);
   block-size: auto;
   aspect-ratio: 1;
 }
-
 .compass-dial__ring,
 .compass-dial__tick {
   fill: none;
-  stroke: var(--line-emphasis, currentColor);
+  stroke: var(--line-emphasis);
 }
-
 .compass-dial__ring {
   stroke-width: 1.2;
 }
-
 .compass-dial text {
-  fill: var(--text-secondary, currentColor);
-  font-size: 9px;
+  fill: var(--text-secondary);
+  font-size: 10px;
   text-anchor: middle;
   dominant-baseline: central;
-  font-family: var(--font-data, monospace);
+  font-family: var(--font-data);
 }
-
 .compass-dial__readings {
-  flex: 1 1 6rem;
+  flex: 1 1 7rem;
+  align-content: center;
 }
-
+.compass-dial__readings dd {
+  margin-inline-start: auto;
+  font-size: var(--type-small);
+}
 .compass-dial__bearing {
   fill: none;
-  stroke: var(--text-secondary, currentColor);
+  stroke: var(--text-secondary);
   stroke-width: 1.25;
   stroke-dasharray: 2.5 2.5;
 }
-
 .compass-dial__target,
 .compass-dial__center {
-  fill: var(--text-main, currentColor);
+  fill: var(--text-main);
 }
-
 .compass-dial__needle {
   stroke: var(--sensor-series);
   stroke-width: 2.3;
   stroke-linecap: round;
 }
-
 .compass-dial__needle[data-series='expected'] {
   stroke-dasharray: 4 3;
 }
-
 .compass-dial__needle[data-series='odometry'] {
   stroke-dasharray: 1 3;
 }
 
 .sensor-widget [data-series='observed'] {
-  --sensor-series: var(--track-observed, currentColor);
+  --sensor-series: var(--track-observed);
 }
-
 .sensor-widget [data-series='expected'] {
-  --sensor-series: var(--track-reference, currentColor);
+  --sensor-series: var(--track-reference);
 }
-
 .sensor-widget [data-series='odometry'] {
-  --sensor-series: var(--track-odometry, currentColor);
+  --sensor-series: var(--track-odometry);
 }
 
 .sensor-widget i[data-series] {
   display: inline-block;
-  inline-size: 1rem;
-  margin-inline-end: var(--space-1, 4px);
+  inline-size: 1.125rem;
+  margin-inline-end: var(--space-1);
   vertical-align: 0.25em;
   border-block-start: 2px solid var(--sensor-series);
 }
-
 .sensor-widget i[data-series='expected'] {
   border-block-start-style: dashed;
 }
-
 .sensor-widget i[data-series='odometry'] {
   border-block-start-style: dotted;
 }
@@ -198,45 +192,49 @@
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.6875rem;
+  font-size: var(--type-caption, 0.75rem);
 }
-
 .deviation-panel :is(th, td) {
-  padding: var(--space-1, 4px) 2px;
+  padding: var(--space-1) 2px;
   overflow-wrap: anywhere;
+  text-align: end;
+}
+.deviation-panel th:first-child {
   text-align: start;
 }
-
 .deviation-panel thead {
-  border-block-end: 1px solid var(--line-subtle, transparent);
+  border-block-end: 1px solid var(--line-subtle);
 }
-
+.deviation-panel thead th {
+  vertical-align: bottom;
+  padding-block-end: var(--space-2);
+}
+.deviation-panel thead i[data-series] {
+  display: block;
+  margin: 0 0 var(--space-1) auto;
+}
 .deviation-panel th {
-  color: var(--text-secondary, inherit);
-  font-weight: 550;
+  color: var(--text-secondary);
+  font-weight: 500;
 }
-
 .deviation-panel td {
-  color: var(--text-main, inherit);
-  font-family: var(--font-data, monospace);
+  color: var(--text-main);
+  font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
 }
-
 .deviation-panel__metrics {
   display: grid;
-  gap: var(--space-2, 8px);
-  font-size: 0.75rem;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line-subtle);
+  font-size: var(--type-small);
 }
-
 .deviation-panel__metrics > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  column-gap: var(--space-2, 8px);
-  padding-block-end: var(--space-1, 4px);
-  border-block-end: 1px solid var(--line-subtle, transparent);
+  gap: var(--space-2);
 }
-
 .deviation-panel__metrics dt {
   display: grid;
   gap: 2px;
