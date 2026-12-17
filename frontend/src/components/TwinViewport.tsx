@@ -4,16 +4,9 @@ import { TwinStage } from '../three/TwinStage'
 import type { ReplayPoses } from '../replay/replaySource'
 import type { TelemetryFrame, WorldSnapshot } from '../types/generated'
 
-import { DEFAULT_LAYERS, LAYER_LABELS, toggleLayer, type Layer } from '../three/layers'
+import { DEFAULT_LAYERS, toggleLayer } from '../three/layers'
 import type { CameraPreset } from '../three/cameraPresets'
-import './viewport-controls.css'
-
-const CAMERA_LABELS = {
-  overview: 'Overview',
-  top: 'Top-down',
-  chase: 'Chase',
-  free: 'Free orbit',
-} as const
+import { ViewportControls } from './ViewportControls'
 
 const UNSUPPORTED_MESSAGE = '3D preview unavailable - WebGL is not enabled in this browser.'
 
@@ -100,30 +93,17 @@ export function TwinViewport({
   return (
     <div className="twin-frame">
       <div className="twin-stage" ref={containerRef} data-testid="twin-stage" />
-      <div className="twin-camera-controls" role="group" aria-label="Camera views">
-        {(Object.keys(CAMERA_LABELS) as CameraPreset[]).map((mode) => (
-          <button
-            type="button"
-            key={mode}
-            aria-pressed={mode === camera}
-            onClick={() =>
-              stageRef.current?.setCamera(
-                mode,
-                window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
-              )
-            }
-          >
-            {CAMERA_LABELS[mode]}
-          </button>
-        ))}
-      </div>
-      <div className="twin-layer-controls" role="group" aria-label="Scene layers">
-        {(Object.keys(LAYER_LABELS) as Layer[]).map((key) => (
-          <button key={key} type="button" aria-pressed={layers[key]} onClick={() => toggle(key)}>
-            {LAYER_LABELS[key]}
-          </button>
-        ))}
-      </div>
+      <ViewportControls
+        camera={camera}
+        layers={layers}
+        onCameraChange={(mode) =>
+          stageRef.current?.setCamera(
+            mode,
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+          )
+        }
+        onLayerToggle={toggle}
+      />
     </div>
   )
 }
