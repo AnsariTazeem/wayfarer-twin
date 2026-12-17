@@ -9,6 +9,7 @@ import type {
   SimStatus,
   SimStopResponse,
   StartRunRequest,
+  SpeedResponse,
   WorldSnapshot,
 } from '../types/generated'
 
@@ -63,6 +64,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  setSpeed: (speed: number) =>
+    request<SpeedResponse>('/api/sim/speed', { method: 'POST', body: JSON.stringify({ speed }) }),
   stopRun: () => request<SimStopResponse>('/api/sim/stop', { method: 'POST' }),
   listRuns: () => request<RunListItem[]>('/api/runs'),
   getRun: (runId: string) => request<RunDetail>(`/api/runs/${encodeURIComponent(runId)}`),
