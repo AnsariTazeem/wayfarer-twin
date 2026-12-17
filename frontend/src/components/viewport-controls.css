@@ -13,6 +13,17 @@
 .twin-frame:has(.stage-fallback) .viewport-controls {
   display: none;
 }
+.viewport-located {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-block-start: 1px solid var(--line-subtle);
+  color: var(--text-secondary);
+  background: var(--surface-quiet);
+  font-size: var(--type-small);
+}
+.viewport-located strong {
+  color: var(--text-main);
+}
 .viewport-control-group {
   min-width: 0;
   margin: 0;

@@ -3,12 +3,9 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { TwinStage } from '../three/TwinStage'
 import type { ReplayPoses } from '../replay/replaySource'
 import type { TelemetryFrame, WorldSnapshot } from '../types/generated'
-
 import { DEFAULT_LAYERS, toggleLayer } from '../three/layers'
 import type { CameraPreset } from '../three/cameraPresets'
 import { ViewportControls } from './ViewportControls'
-
-const UNSUPPORTED_MESSAGE = '3D preview unavailable - WebGL is not enabled in this browser.'
 
 interface TwinViewportProps {
   frame: TelemetryFrame | null
@@ -17,15 +14,7 @@ interface TwinViewportProps {
   history?: readonly TelemetryFrame[]
   revealCount?: number
   replay?: { poses: ReplayPoses | null; seekVersion: number }
-}
-
-function showFallback(container: HTMLElement): HTMLParagraphElement {
-  const note = document.createElement('p')
-  note.className = 'stage-fallback'
-  note.setAttribute('role', 'status')
-  note.textContent = UNSUPPORTED_MESSAGE
-  container.replaceChildren(note)
-  return note
+  locatedFrame?: Pick<TelemetryFrame, 'runId' | 'seq'> | null
 }
 
 export function TwinViewport({
@@ -35,34 +24,55 @@ export function TwinViewport({
   history,
   revealCount,
   replay,
+  locatedFrame,
 }: TwinViewportProps) {
+  const [failure, setFailure] = useState<string | null>(null)
   const [camera, setCamera] = useState<CameraPreset>('overview')
   const [layers, toggle] = useReducer(toggleLayer, DEFAULT_LAYERS)
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<TwinStage | null>(null)
+  const located =
+    !!frame &&
+    !!locatedFrame &&
+    locatedFrame.runId === frame.runId &&
+    locatedFrame.seq === frame.seq &&
+    Number.isFinite(frame.pose.x) &&
+    Number.isFinite(frame.pose.y)
 
   useEffect(() => {
     const container = containerRef.current
-    if (!container) return
-    if (!TwinStage.isSupported()) {
-      const note = showFallback(container)
-      return () => note.remove()
+    if (!container || failure !== null) return
+    // Only report failures from the current mount; a Strict Mode teardown or
+    // unmount can dispose this host before the renderer reports its result.
+    const unavailable = (message: string) => {
+      let current = true
+      queueMicrotask(() => {
+        if (current) setFailure(message)
+      })
+      return () => {
+        current = false
+      }
     }
-
+    if (!TwinStage.isSupported())
+      return unavailable('3D preview unavailable - WebGL is not enabled in this browser.')
     let stage: TwinStage
     try {
       stage = new TwinStage(container, undefined, setCamera)
     } catch {
-      const note = showFallback(container)
-      return () => note.remove()
+      container.replaceChildren()
+      return unavailable('3D preview unavailable - WebGL could not start in this browser.')
     }
-
+    // This event does not bubble; capture it at the canvas host. Remove the listener
+    // before intentionally releasing the context during disposal.
+    const onLoss = () => setFailure('3D preview unavailable - the WebGL context was lost.')
+    container.addEventListener('webglcontextlost', onLoss, true)
     stageRef.current = stage
     return () => {
+      container.removeEventListener('webglcontextlost', onLoss, true)
       stageRef.current = null
       stage.dispose()
     }
-  }, [])
+  }, [failure])
 
   useEffect(() => {
     stageRef.current?.setWorld(world)
@@ -86,13 +96,29 @@ export function TwinViewport({
       stage.revealTrails(revealCount ?? history.length)
     }
   }, [frame, world, history, revealCount, replay])
+
   useEffect(() => {
     stageRef.current?.setLayers(layers)
   }, [layers])
+  useEffect(() => {
+    stageRef.current?.setLocatedPose(located && frame ? frame.pose : null)
+  }, [located, frame, world])
 
   return (
     <div className="twin-frame">
-      <div className="twin-stage" ref={containerRef} data-testid="twin-stage" />
+      {located && (
+        <p className="viewport-located">
+          <strong>Located rover pose</strong> · X {frame.pose.x.toFixed(2)} m, Y{' '}
+          {frame.pose.y.toFixed(2)} m
+        </p>
+      )}
+      <div className="twin-stage" ref={containerRef} data-testid="twin-stage">
+        {failure && (
+          <p className="stage-fallback" role="status">
+            {failure}
+          </p>
+        )}
+      </div>
       <ViewportControls
         camera={camera}
         layers={layers}

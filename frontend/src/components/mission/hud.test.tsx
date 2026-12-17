@@ -44,7 +44,7 @@ it('filters mixed sources, orders ties, and only makes replay events seekable', 
   ]
   const seek = vi.fn()
   const { rerender } = render(
-    <EventFeed runId={TEST_RUN_ID} events={events} mode="live" onSeek={seek} />,
+    <EventFeed runId={TEST_RUN_ID} events={events} mode="live" onSelectEvent={seek} />,
   )
   const list = screen.getByRole('list', { name: 'Mission events' })
   const rows = within(list).getAllByRole('listitem')
@@ -58,10 +58,16 @@ it('filters mixed sources, orders ties, and only makes replay events seekable', 
   expect(rows[3]).toHaveTextContent('Critical')
   expect(within(list).queryByRole('button')).not.toBeInTheDocument()
   rerender(
-    <EventFeed runId={TEST_RUN_ID} events={events} mode="replay" onSeek={seek} playheadS={2} />,
+    <EventFeed
+      runId={TEST_RUN_ID}
+      events={events}
+      mode="replay"
+      onSelectEvent={seek}
+      playheadS={2}
+    />,
   )
   fireEvent.click(screen.getByRole('button', { name: /Obstacle detected/u }))
-  expect(seek).toHaveBeenCalledExactlyOnceWith(2)
+  expect(seek).toHaveBeenCalledExactlyOnceWith(events[1])
   expect(rows[2]).toHaveAttribute('data-reached', 'true')
   expect(rows[3]).not.toHaveAttribute('data-reached')
 })
