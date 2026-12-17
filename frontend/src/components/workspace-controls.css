@@ -1,0 +1,115 @@
+.top-bar.workspace-header {
+  grid-template-areas: 'brand navigation link actions';
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  padding-block: var(--space-2);
+}
+.workspace-header .brand {
+  grid-area: brand;
+}
+.workspace-header .navigation {
+  grid-area: navigation;
+  order: initial;
+}
+.workspace-header .top-status {
+  grid-area: link;
+}
+.workspace-header .top-actions {
+  grid-area: actions;
+  justify-content: flex-end;
+  order: initial;
+}
+.workspace-mark {
+  color: var(--text-main);
+  flex: none;
+}
+.workspace-header .connection-pill {
+  min-height: 32px;
+  border-radius: var(--radius-control);
+}
+.workspace-header .connection-pill .link-label {
+  color: var(--text-secondary);
+}
+.workspace-appearance {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--type-small);
+}
+.workspace-appearance select {
+  padding: var(--space-1);
+  min-height: 38px;
+  border: 1px solid var(--line-emphasis);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-main);
+}
+.run-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  padding: 0 var(--space-4) var(--space-3);
+}
+.run-context > div {
+  min-width: 0;
+}
+.run-context dt {
+  color: var(--text-quiet);
+  margin: 0 0 2px;
+  font-size: var(--type-label);
+}
+.run-context dd {
+  color: var(--text-main);
+  font: 550 var(--type-small) var(--font-data);
+  overflow-wrap: anywhere;
+}
+.run-context .context-id {
+  margin-inline-start: auto;
+}
+.run-context .context-source dd {
+  font: 650 var(--type-small) var(--font-ui);
+}
+@media (max-width: 900px) {
+  .top-bar.workspace-header {
+    grid-template-areas: 'brand link' 'navigation actions';
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .workspace-header .navigation {
+    justify-self: start;
+  }
+}
+@media (max-width: 550px) {
+  .top-bar.workspace-header {
+    grid-template-areas: 'brand link' 'navigation navigation' 'actions actions';
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .workspace-header .top-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .workspace-header .navigation {
+    width: 100%;
+  }
+  .workspace-header .navigation a {
+    flex: 1;
+    justify-content: center;
+  }
+  .workspace-header .connection-pill svg {
+    display: none;
+  }
+  .run-context {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .run-context .context-id {
+    margin: 0;
+    grid-column: 1/-1;
+  }
+}
+@media (pointer: coarse) {
+  .workspace-appearance select {
+    min-height: 44px;
+  }
+}

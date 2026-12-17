@@ -1,7 +1,10 @@
-import { Activity, Archive, Radio, Waypoints } from 'lucide-react'
+import { Activity, Archive, Radio } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
-import { HintTooltip, MetricValue } from './components/ShellPrimitives'
+import { HintTooltip } from './components/ShellPrimitives'
+import { WayfarerMark } from './components/brand/WayfarerMark'
+import { WorkspaceAppearance } from './components/WorkspaceAppearance'
+import './components/workspace-controls.css'
 import { PlaybackBar } from './components/PlaybackBar'
 import { RunArchive, useRunArchive, type ArchiveReplayRequest } from './components/archive'
 import { MissionCharts } from './components/charts/MissionCharts'
@@ -183,6 +186,7 @@ export default function App() {
     speed: liveSpeed,
     connection,
     stale,
+    hasLiveSnapshot: snapshot.hasLiveSnapshot,
     pending: false,
     error: catalogError ? 'Scenarios unavailable: ' + catalogError : null,
     mode: viewMode,
@@ -250,11 +254,19 @@ export default function App() {
     [replayState, viewMode, world],
   )
   const source = replayView ?? selectLiveDisplay(snapshot, world)
-  const { run: displayRun, frame: displayFrame, speed, modeLabel: mode } = source
+  const { run: displayRun, frame: displayFrame, speed } = source
+  const sourceLabel = replayView
+    ? 'Saved replay'
+    : live.finished
+      ? 'Finished live run'
+      : live.activeRun
+        ? connection === 'online' && !stale && snapshot.hasLiveSnapshot
+          ? 'Live simulation'
+          : 'Last live data'
+        : 'Arena preview'
   const shownTime = source.playheadS ?? displayFrame?.t
   const time = shownTime === undefined ? null : shownTime.toFixed(2) + ' s'
-  const connectionLabel =
-    stale && connection === 'online' ? 'Telemetry stale' : CONNECTION_LABELS[connection]
+  const delayed = stale && connection === 'online' && snapshot.hasLiveSnapshot
   const finished = viewMode === 'live' ? live.finished : null
   const finishedEvents = finished
     ? finished.summary.eventCounts.info +
@@ -267,11 +279,9 @@ export default function App() {
       <a className="skip-link" href="#mission-control">
         Skip to mission control
       </a>
-      <header className="top-bar">
+      <header className="top-bar workspace-header">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <Waypoints size={17} />
-          </span>
+          <WayfarerMark size={24} className="workspace-mark" />
           <div>
             <h1>Wayfarer Twin</h1>
             <p className="brand-subtitle">Digital twin dashboard</p>
@@ -285,47 +295,21 @@ export default function App() {
             <Archive aria-hidden="true" size={14} /> Run Archive
           </a>
         </nav>
-        <dl className="header-context" aria-label="Displayed run">
-          <div className="header-data">
-            <dt className="eyebrow">Mode</dt>
-            <dd className="data-value">{mode}</dd>
-          </div>
-          <div className="header-data">
-            <dt className="eyebrow">Scenario</dt>
-            <dd className="data-value" title={displayRun?.scenarioName}>
-              {displayRun?.scenarioName ?? '—'}
-            </dd>
-          </div>
-          <div className="header-data">
-            <dt className="eyebrow">Run ID</dt>
-            <dd className="data-value" title={displayRun?.id}>
-              {displayRun?.id ?? '—'}
-            </dd>
-          </div>
-          <div className="header-data">
-            <dt className="eyebrow">Speed</dt>
-            <dd className="data-value">{speed}×</dd>
-          </div>
-        </dl>
         <div className="top-status">
-          <div className="header-data">
-            <span className="eyebrow">Sim time</span>
-            <MetricValue>{time ?? '—'}</MetricValue>
-          </div>
           <HintTooltip text="Connection to the live simulation stream.">
             <span
-              className={
-                'connection-pill connection-' +
-                (stale && connection === 'online' ? 'stale' : connection)
-              }
+              className={'connection-pill connection-' + (delayed ? 'stale' : connection)}
               role="status"
             >
               <Radio aria-hidden="true" size={14} />
-              {connectionLabel}
+              <span className="link-label">Live link:</span>
+              <span>{CONNECTION_LABELS[connection]}</span>
+              {delayed ? <span>· Stale</span> : null}
             </span>
           </HintTooltip>
         </div>
         <div className="actions top-actions">
+          <WorkspaceAppearance />
           <MissionActions control={control} />
         </div>
       </header>
@@ -349,28 +333,34 @@ export default function App() {
                 <h2 id="arena-title">Rover arena</h2>
               </div>
             </div>
-            <Viewport store={store} world={world} replayView={replayView} />
-            {viewMode === 'replay' ? <PlaybackBar replay={replay} state={replayState} /> : null}
-            <div className="stage-caption">
-              <span>{displayRun?.scenarioName ?? 'Arena overview'}</span>
-              <span className="data-value">
-                {time ? 't = ' + time : viewMode === 'replay' ? 'No saved frame selected' : 'Idle'}
-              </span>
-            </div>
-            <dl className="stage-meta">
+            <dl className="run-context" aria-label="Displayed run">
+              <div className="context-source">
+                <dt>Source</dt>
+                <dd>{sourceLabel}</dd>
+              </div>
               <div>
                 <dt>Scenario</dt>
-                <dd>{displayRun?.scenarioName ?? 'Not selected'}</dd>
+                <dd>{displayRun?.scenarioName ?? 'No run selected'}</dd>
               </div>
               <div>
-                <dt>Run ID</dt>
-                <dd className="data-value">{displayRun?.id ?? '—'}</dd>
+                <dt>Run time</dt>
+                <dd>{time ? 't = ' + time : 'No frame yet'}</dd>
               </div>
-              <div>
-                <dt>Speed</dt>
-                <dd className="data-value">{speed}×</dd>
-              </div>
+              {displayRun && speed !== null ? (
+                <div>
+                  <dt>{replayView ? 'Playback speed' : 'Run speed'}</dt>
+                  <dd>{speed}×</dd>
+                </div>
+              ) : null}
+              {displayRun ? (
+                <div className="context-id">
+                  <dt>Run ID</dt>
+                  <dd>{displayRun.id}</dd>
+                </div>
+              ) : null}
             </dl>
+            <Viewport store={store} world={world} replayView={replayView} />
+            {viewMode === 'replay' ? <PlaybackBar replay={replay} state={replayState} /> : null}
           </section>
           <section
             className="panel chart-slot"
@@ -411,8 +401,12 @@ export default function App() {
                   Try again
                 </button>
               ) : null}
-              {viewMode === 'live' && stale ? (
-                <p className="warning">Live data is delayed. Showing the last received frame.</p>
+              {viewMode === 'live' && delayed ? (
+                <p className="warning">
+                  {displayFrame
+                    ? 'Live data is delayed. Showing the last received frame.'
+                    : 'Live data is delayed. No frame received yet.'}
+                </p>
               ) : null}
             </div>
           </section>
