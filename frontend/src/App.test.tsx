@@ -131,7 +131,7 @@ describe('App', () => {
     const socket = FakeWebSocket.instances[0]
     expect(socket.url).toMatch(/\/ws\/live$/)
     act(() => socket.open())
-    expect(screen.getByText('Live')).toBeInTheDocument()
+    expect(screen.getByText('Online')).toBeInTheDocument()
   })
 
   it('streams a live run over the socket and refreshes the saved runs list', async () => {
@@ -203,6 +203,22 @@ describe('App', () => {
     })
     expect(screen.getByText('Run completed')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: /Nominal Patrol/ })).toBeInTheDocument()
+  })
+
+  it('shows unavailable catalog state, supports retry, and preserves accessible landmarks', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ error: { code: 'internal_error', message: 'Try again later' } }, 500),
+    )
+    render(<App />)
+    expect(screen.getByRole('link', { name: 'Skip to mission control' })).toHaveAttribute(
+      'href',
+      '#mission-control',
+    )
+    expect(screen.getByRole('main', { name: 'Mission Control workspace' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled()
+    expect(await screen.findByText('Scenarios unavailable: Try again later')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('option', { name: 'Nominal Patrol' })).toBeInTheDocument()
   })
 
   it('loads a saved run and its frames from REST when clicked', async () => {
