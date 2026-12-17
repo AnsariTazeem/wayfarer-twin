@@ -33,8 +33,9 @@ p {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--surface-panel);
 }
 [aria-busy='true'] {
   cursor: progress;
@@ -254,7 +255,7 @@ p {
   padding: 0 var(--space-4) var(--space-4);
 }
 .stage-panel > .panel-heading {
-  background-image: radial-gradient(circle, #ffffff10 1px, transparent 1px);
+  background-image: radial-gradient(circle, var(--surface-pattern) 1px, transparent 1px);
   background-size: 10px 10px;
 }
 .stage-panel {
@@ -264,7 +265,7 @@ p {
   position: relative;
   width: 100%;
   height: clamp(345px, 57vh, 670px);
-  background: #0d131b;
+  background: var(--scene-background);
 }
 .twin-stage canvas {
   display: block;
@@ -332,7 +333,7 @@ p {
 }
 .track-legend .ideal::before {
   border-top-style: dashed;
-  border-top-color: var(--track-expected);
+  border-top-color: var(--track-reference);
 }
 .track-legend .odometry::before {
   border-top-style: dotted;
@@ -563,5 +564,5 @@ dt {
   padding: 0;
 }
 .modal::backdrop {
-  background: #040609aa;
+  background: var(--scrim);
 }

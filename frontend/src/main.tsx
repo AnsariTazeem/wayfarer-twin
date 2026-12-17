@@ -4,8 +4,10 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
-import './theme/tokens.css'
+import { getAppearance } from './theme/appearance'
 import './styles.css'
+
+getAppearance()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
