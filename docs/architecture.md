@@ -91,10 +91,11 @@ full page reload.
 
 ### Persistence
 
-SQLite runs in WAL mode with a single writer. Frames are buffered and written in batches, with a
-final flush when a run finishes. A run row is created when the run starts; the archive lists
-completed and aborted runs only. Export produces a self-contained JSON bundle with run metadata,
-events, summary, world snapshot and frames.
+SQLite runs in WAL mode with a single writer. Frames are buffered and written in batches. A run
+row is created when the run starts; its final batch, events and summary commit together before
+the service broadcasts `run_finished`. A failed write keeps the unsaved batch in memory for a
+retry. On startup, the service marks any unfinished run as aborted using its last saved frame.
+The archive lists completed and aborted runs only.
 
 ### Frontend
 
@@ -125,8 +126,10 @@ same frame index, which keeps panels synchronized during play, pause, step and s
 
 ### Archive and export
 
-Completed runs are listed from SQLite. A run can be opened for replay, exported as a JSON bundle, or
-deleted together with its frames.
+Completed and aborted runs can be opened for replay or downloaded from `GET /api/runs/{id}/export`.
+The JSON attachment contains run metadata, world snapshot, events, summary and frames from one
+database snapshot. `DELETE /api/runs/{id}` removes an archived run and its frames (`204`); it
+rejects a running run (`409`). Both endpoints return `404` for an unknown run.
 
 ## Runtime and deployment
 

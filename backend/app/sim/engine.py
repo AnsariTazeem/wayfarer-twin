@@ -25,9 +25,11 @@ from app.schemas import (
     SCHEMA_VERSION,
     ErrorCode,
     Event,
+    EventType,
     HelloMessage,
     RunMeta,
     RunStatus,
+    RunSummary,
     SimStatus,
     SummaryStatus,
     TelemetryFrame,
@@ -44,6 +46,19 @@ FLUSH_INTERVAL_WALL_S = 0.5
 FLUSH_FRAME_BATCH = 80
 MAX_LOOP_SLEEP_S = 0.02
 MIN_LOOP_SLEEP_S = 0.001
+PERSIST_RETRY_INITIAL_S = 0.5
+PERSIST_RETRY_MAX_S = 8.0
+TERMINAL_EVENTS = frozenset({EventType.RUN_COMPLETED, EventType.RUN_ABORTED})
+
+
+@dataclass
+class PendingFinish:
+    meta: RunMeta
+    summary: RunSummary
+    events: tuple[Event, ...]
+    frames: tuple[TelemetryFrame, ...]
+    retry_at: float = 0.0
+    retry_delay: float = PERSIST_RETRY_INITIAL_S
 
 
 @dataclass
@@ -53,6 +68,9 @@ class ActiveRun:
     last_flush_wall: float
     session: SimulationSession
     pending_frames: list[TelemetryFrame] = field(default_factory=list)
+    flush_retry_at: float = 0.0
+    flush_retry_delay: float = PERSIST_RETRY_INITIAL_S
+    pending_finish: PendingFinish | None = None
 
     @property
     def last_frame(self) -> TelemetryFrame | None:
@@ -119,8 +137,8 @@ class RunEngine:
             )
 
         async with self._lock:
-            if self._active is not None:
-                await self._abort_active(self._active, "user_stop")
+            if self._active is not None and not await self._abort_active(self._active, "user_stop"):
+                raise self._pending_save_error()
             run_seed = DEFAULT_SEEDS[scenario_id] if seed is None else seed
             run_speed = self._speed if speed is None else speed
             run_id = f"{scenario_id}-{secrets.token_hex(3)}"
@@ -166,7 +184,8 @@ class RunEngine:
             run = self._active
             if run is None:
                 return None
-            await self._abort_active(run, reason)
+            if not await self._abort_active(run, reason):
+                raise self._pending_save_error()
             return run.meta.id
 
     async def set_speed(self, speed: float) -> float:
@@ -218,7 +237,7 @@ class RunEngine:
                 type="hello",
                 activeRun=run.meta,
                 snapshotFrame=run.last_frame,
-                events=list(run.session.events),
+                events=[event for event in run.session.events if event.type not in TERMINAL_EVENTS],
                 simSpeed=run.clock.speed,
                 simStatus=self.status(),
             )
@@ -240,33 +259,18 @@ class RunEngine:
                 else:
                     has_run = True
                     now = loop.time()
-                    self._reanchor_if_behind(run, now)
-                    for _ in range(run.clock.due_count(now, run.session.tick_index)):
-                        try:
-                            tick = run.session.step()
-                        except Exception:
-                            logger.exception("Simulation failed for run %s", run.meta.id)
-                            await self._abort_active(run, "internal_error")
-                            break
+                    if run.pending_finish is None:
+                        await self._advance_run(run, now)
+                    elif now >= run.pending_finish.retry_at:
+                        await self._persist_finish(run)
 
-                        self._emit_tick(run, tick)
-
-                        if tick.finished:
-                            await self._finish_active(
-                                run,
-                                status=tick.status or SummaryStatus.ABORTED,
-                            )
-                            break
-
-                        now = loop.time()
-                        if tick.frame is not None and (
-                            len(run.pending_frames) >= FLUSH_FRAME_BATCH
-                            or now - run.last_flush_wall >= FLUSH_INTERVAL_WALL_S
-                        ):
-                            await self._flush(run, now)
                     if self._active is run:
-                        remaining = run.clock.time_until_tick(loop.time(), run.session.tick_index)
-                        wait_timeout = max(MIN_LOOP_SLEEP_S, min(remaining, MAX_LOOP_SLEEP_S))
+                        now = loop.time()
+                        if run.pending_finish is not None:
+                            wait_timeout = max(MIN_LOOP_SLEEP_S, run.pending_finish.retry_at - now)
+                        else:
+                            remaining = run.clock.time_until_tick(now, run.session.tick_index)
+                            wait_timeout = max(MIN_LOOP_SLEEP_S, min(remaining, MAX_LOOP_SLEEP_S))
                         self._wake.clear()
 
             if not has_run:
@@ -276,6 +280,37 @@ class RunEngine:
                     await asyncio.wait_for(self._wake.wait(), timeout=wait_timeout)
 
     # -- internals ---------------------------------------------------------
+
+    @staticmethod
+    def _pending_save_error() -> ApiError:
+        return ApiError(503, ErrorCode.INTERNAL_ERROR, "The previous run has not been saved yet")
+
+    async def _advance_run(self, run: ActiveRun, now: float) -> None:
+        loop = asyncio.get_running_loop()
+        self._reanchor_if_behind(run, now)
+        for _ in range(run.clock.due_count(now, run.session.tick_index)):
+            try:
+                tick = run.session.step()
+            except Exception:
+                logger.exception("Simulation failed for run %s", run.meta.id)
+                await self._abort_active(run, "internal_error")
+                return
+
+            self._emit_tick(run, tick)
+            if tick.finished:
+                await self._finish_active(run, status=tick.status or SummaryStatus.ABORTED)
+                return
+
+        now = loop.time()
+        if (
+            run.pending_frames
+            and now >= run.flush_retry_at
+            and (
+                len(run.pending_frames) >= FLUSH_FRAME_BATCH
+                or now - run.last_flush_wall >= FLUSH_INTERVAL_WALL_S
+            )
+        ):
+            await self._flush(run)
 
     def _reanchor_if_behind(self, run: ActiveRun, now: float) -> None:
         lag = run.clock.reanchor_if_behind(now, run.session.tick_index)
@@ -294,7 +329,8 @@ class RunEngine:
                 {"type": "frame", "runId": run.meta.id, "frame": frame.model_dump(mode="json")}
             )
         for event in tick.events:
-            self._broadcast_event(event)
+            if event.type not in TERMINAL_EVENTS:
+                self._broadcast_event(event)
 
     def _broadcast_event(self, event: Event) -> None:
         self._hub.broadcast(
@@ -305,53 +341,66 @@ class RunEngine:
             }
         )
 
-    async def _abort_active(self, run: ActiveRun, reason: str) -> None:
-        for event in run.session.abort(reason):
-            self._broadcast_event(event)
-        await self._finish_active(run, status=SummaryStatus.ABORTED)
+    async def _abort_active(self, run: ActiveRun, reason: str) -> bool:
+        if run.pending_finish is None:
+            run.session.abort(reason)
+            return await self._finish_active(run, status=SummaryStatus.ABORTED)
+        return await self._persist_finish(run)
 
-    async def _flush(self, run: ActiveRun, now: float) -> None:
-        if not run.pending_frames:
-            run.last_flush_wall = now
-            return
-        batch = run.pending_frames
+    async def _flush(self, run: ActiveRun) -> None:
+        loop = asyncio.get_running_loop()
         try:
-            await self._db.flush_batch(run.meta.id, batch, run.session.events)
+            await self._db.flush_batch(run.meta.id, run.pending_frames, run.session.events)
         except Exception:
             logger.exception("Frame batch flush failed for run %s", run.meta.id)
+            run.flush_retry_at = loop.time() + run.flush_retry_delay
+            run.flush_retry_delay = min(run.flush_retry_delay * 2, PERSIST_RETRY_MAX_S)
             return
-        run.pending_frames = []
-        run.last_flush_wall = now
+        run.pending_frames.clear()
+        run.last_flush_wall = loop.time()
+        run.flush_retry_at = 0.0
+        run.flush_retry_delay = PERSIST_RETRY_INITIAL_S
 
-    async def _finish_active(
-        self,
-        run: ActiveRun,
-        *,
-        status: SummaryStatus,
-    ) -> None:
+    async def _finish_active(self, run: ActiveRun, *, status: SummaryStatus) -> bool:
         if self._active is not run:
-            return
-        end_t = round(run.session.frames[-1].t, 2) if run.session.frames else 0.0
-        ended_at = datetime.now(UTC)
+            return False
+        events = tuple(run.session.events)
+        summary = summarize(run.session.frames, events, status)
         run_status = RunStatus.COMPLETED if status is SummaryStatus.COMPLETED else RunStatus.ABORTED
-        meta_final = run.meta.model_copy(
-            update={"endedAt": ended_at, "durationS": end_t, "status": run_status}
+        meta = run.meta.model_copy(
+            update={
+                "endedAt": datetime.now(UTC),
+                "durationS": summary.durationS,
+                "status": run_status,
+            }
         )
-        summary = summarize(run.session.frames, run.session.events, status)
+        run.pending_finish = PendingFinish(meta, summary, events, tuple(run.pending_frames))
+        self._wake.set()
+        return await self._persist_finish(run)
+
+    async def _persist_finish(self, run: ActiveRun) -> bool:
+        pending = run.pending_finish
+        assert pending is not None
         try:
-            await self._db.finish_run(meta_final, summary, run.session.events, run.pending_frames)
+            await self._db.finish_run(pending.meta, pending.summary, pending.events, pending.frames)
         except Exception:
             logger.exception("Failed to persist finished run %s", run.meta.id)
-        else:
-            run.pending_frames = []
+            pending.retry_at = asyncio.get_running_loop().time() + pending.retry_delay
+            pending.retry_delay = min(pending.retry_delay * 2, PERSIST_RETRY_MAX_S)
+            return False
 
-        run.meta = meta_final
+        # Terminal events and run_finished become visible together, after the
+        # archive can return the same summary and all frames.
+        for event in pending.events:
+            if event.type in TERMINAL_EVENTS:
+                self._broadcast_event(event)
         self._hub.broadcast(
             {
                 "type": "run_finished",
-                "run": meta_final.model_dump(mode="json"),
-                "summary": summary.model_dump(mode="json"),
+                "run": pending.meta.model_dump(mode="json"),
+                "summary": pending.summary.model_dump(mode="json"),
             }
         )
         self._active = None
         self._wake.set()
+        return True
