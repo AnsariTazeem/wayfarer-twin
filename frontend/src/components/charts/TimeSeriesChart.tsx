@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react'
 
+import { useAppearance } from '../../theme/appearance'
 import { nearestIndexByTime } from '../../lib/chartMath'
 import type { Event, TelemetryFrame } from '../../types/generated'
 import {
@@ -20,6 +21,7 @@ import {
   modelPlot,
   pixelAtTime,
   plotWidth,
+  seriesDash,
   timeAtPixel,
   validReading,
 } from './chartCanvas'
@@ -49,10 +51,10 @@ const DRAG_SEEK_MS = 100
 const numberFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
 
 function reading(value: number | null | undefined, unit: string) {
-  return validReading(value) ? numberFormat.format(value) + ' ' + unit : '—'
+  return validReading(value) ? numberFormat.format(value) + ' ' + unit : 'No reading'
 }
 
-/** Render the plot only on data or size changes; the shared playhead is a cheap DOM overlay. */
+/** Render the plot only on data, appearance or size changes; the shared playhead is a cheap DOM overlay. */
 export function TimeSeriesChart({
   title,
   series,
@@ -66,6 +68,7 @@ export function TimeSeriesChart({
   onSeek,
 }: TimeSeriesChartProps) {
   const titleId = useId()
+  const { resolved } = useAppearance()
   const replaying = !!onSeek
   const area = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -160,7 +163,7 @@ export function TimeSeriesChart({
       observer?.disconnect()
       if (!observer) window.removeEventListener('resize', draw)
     }
-  }, [plot.empty])
+  }, [plot.empty, resolved])
 
   const pointerTime = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -253,19 +256,22 @@ export function TimeSeriesChart({
         data-frame-seq={chosen?.seq}
         data-run-id={chosen?.runId}
       >
-        {series.map((line) => (
-          <div key={line.id} className="signal-chart__reading">
-            <span
-              className={'signal-chart__sample signal-chart__' + line.color}
-              style={{
-                borderTopStyle: line.dash?.[0] === 1 ? 'dotted' : line.dash ? 'dashed' : 'solid',
-              }}
-              aria-hidden="true"
-            />
-            <span>{line.label}</span>
-            <strong>{reading(chosen ? line.read(chosen) : undefined, line.unit)}</strong>
-          </div>
-        ))}
+        {series.map((line) => {
+          const [dash] = seriesDash(line)
+          return (
+            <div key={line.id} className="signal-chart__reading">
+              <span
+                className={'signal-chart__sample signal-chart__' + line.color}
+                style={{
+                  borderTopStyle: dash === 1 ? 'dotted' : dash ? 'dashed' : 'solid',
+                }}
+                aria-hidden="true"
+              />
+              <span>{line.label}</span>
+              <strong>{reading(chosen ? line.read(chosen) : undefined, line.unit)}</strong>
+            </div>
+          )
+        })}
       </div>
       {plot.empty ? (
         <p className="signal-chart__empty">

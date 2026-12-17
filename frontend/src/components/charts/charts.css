@@ -40,14 +40,21 @@
   font-variant-numeric: tabular-nums;
 }
 .signal-chart__sample {
-  width: 0.8rem;
+  width: 1rem;
+  flex: 0 0 auto;
   border-top: 2px solid currentColor;
 }
 .signal-chart__observed {
-  color: var(--series-observed, #66bdf5);
+  color: var(--track-observed, currentColor);
 }
 .signal-chart__reference {
-  color: var(--series-expected, #b6a2ef);
+  color: var(--track-reference, currentColor);
+}
+.signal-chart__odometry {
+  color: var(--track-odometry, currentColor);
+}
+.signal-chart__secondary {
+  color: var(--text-secondary, currentColor);
 }
 .signal-chart__good {
   color: var(--signal-good, #74d9aa);
@@ -63,7 +70,7 @@
   height: 9.25rem;
 }
 .signal-chart__plot:focus-visible {
-  outline: 2px solid var(--accent, #66bdf5);
+  outline: 2px solid var(--focus-ring, currentColor);
   outline-offset: 2px;
 }
 .signal-chart__plot--seek {

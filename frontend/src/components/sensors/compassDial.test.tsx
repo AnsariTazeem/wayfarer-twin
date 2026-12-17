@@ -31,7 +31,11 @@ it('shows the three headings and the target arc without retaining a stale target
   expect(screen.getByText('90°')).toBeInTheDocument()
   expect(screen.getByText('180°')).toBeInTheDocument()
   expect(screen.getAllByText('0°')).toHaveLength(2)
-  expect(dial.querySelectorAll('line[data-series]')).toHaveLength(3)
+  expect(
+    Array.from(dial.querySelectorAll('line[data-series]'), (needle) =>
+      needle.getAttribute('data-series'),
+    ),
+  ).toEqual(['observed', 'expected', 'odometry'])
   expect(dial.querySelector('.compass-dial__bearing')).not.toBeNull()
 
   view.rerender(<CompassDial pose={null} expectedPose={null} odomPose={null} target={null} />)

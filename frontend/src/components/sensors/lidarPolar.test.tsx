@@ -1,11 +1,13 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { makeFrame, makeWorld } from '../../test/fixtures'
+import { setAppearancePreference } from '../../theme/appearance'
 import { LidarPolar } from './LidarPolar'
 import { polarPoint } from './sensorMath'
 
 const paint = {
+  strokeStyle: '',
   arc: vi.fn(),
   beginPath: vi.fn(),
   clearRect: vi.fn(),
@@ -72,6 +74,30 @@ it('draws a full calibrated scan, clears visible returns on invalid input, and r
   view.rerender(<LidarPolar scan={{ ...scan, drops: 2 }} lidarSpec={lidarSpec} />)
   expect(screen.getByText('Scan valid')).toBeInTheDocument()
   expect(paint.fill.mock.calls.length).toBeGreaterThan(drawsBeforeDrop)
+})
+
+it('repaints the same scan with the track ink, but never draws returns for a missing scan', () => {
+  setAppearancePreference('dark')
+  const lidarSpec = makeWorld().lidarSpec
+  const scan = {
+    ...makeFrame(0).sensors.lidar,
+    valid: true,
+    rangesM: Array(lidarSpec.rays).fill(2),
+  }
+  const view = render(<LidarPolar scan={scan} lidarSpec={lidarSpec} />)
+  const canvas = view.container.querySelector('canvas')!
+  canvas.style.setProperty('--track-observed', '#006577')
+  const previous = paint.clearRect.mock.calls.length
+  act(() => setAppearancePreference('light'))
+  expect(paint.clearRect.mock.calls.length).toBeGreaterThan(previous)
+  expect(paint.strokeStyle).toBe('#006577')
+  expect(view.container.querySelector('canvas')).toBe(canvas)
+  view.rerender(<LidarPolar scan={null} lidarSpec={lidarSpec} />)
+  const drawn = paint.fill.mock.calls.length
+  act(() => setAppearancePreference('dark'))
+  expect(paint.fill.mock.calls).toHaveLength(drawn)
+  expect(screen.getByRole('img', { name: /Awaiting scan/ })).toBeInTheDocument()
+  act(() => setAppearancePreference('system'))
 })
 
 it('reserves an empty state before telemetry arrives or if the scan has no calibration', () => {

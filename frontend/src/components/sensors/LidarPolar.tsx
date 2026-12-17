@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { useAppearance } from '../../theme/appearance'
 import type { LidarData, LidarSpec } from '../../types/generated'
 import { formatMeasurement, polarPoint } from './sensorMath'
 
@@ -32,11 +33,23 @@ function canPlot(scan: LidarData | null, spec: LidarSpec | null): DisplayedScan 
   return { scan, spec }
 }
 
+function lidarPalette(canvas: HTMLCanvasElement) {
+  const css = getComputedStyle(canvas)
+  const ink = (token: string) => css.getPropertyValue(token).trim() || css.color
+  return {
+    text: ink('--text-secondary'),
+    grid: ink('--line-emphasis'),
+    observed: ink('--track-observed'),
+    font: css.getPropertyValue('--font-data').trim() || 'monospace',
+  }
+}
+
 function drawPlot(
   canvas: HTMLCanvasElement,
   width: number,
   height: number,
   data: DisplayedScan | null,
+  palette: ReturnType<typeof lidarPalette>,
 ) {
   if (width <= 0 || height <= 0) return
   const scale = Math.min(window.devicePixelRatio || 1, 2)
@@ -49,38 +62,33 @@ function drawPlot(
   ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0)
   ctx.clearRect(0, 0, width, height)
 
-  const theme = window.getComputedStyle(canvas)
-  const text = theme.getPropertyValue('--text-secondary').trim() || theme.color
-  const line = theme.getPropertyValue('--line-emphasis').trim() || text
-  const accent = theme.getPropertyValue('--accent').trim() || text
+  if (!data) return
+  const { text, grid, observed } = palette
   const x = width / 2
   const y = height / 2
   const radius = Math.max(1, Math.min(x, y) - 13)
-  const maxRange = data?.spec.maxRangeM ?? 6.5
+  const maxRange = data.spec.maxRangeM
   const radii = [...RANGE_RINGS.filter((range) => range < maxRange), maxRange]
 
   ctx.lineWidth = 1
-  ctx.strokeStyle = line
+  ctx.strokeStyle = grid
   ctx.fillStyle = text
-  const font = theme.getPropertyValue('--font-data').trim() || 'monospace'
-  ctx.font = '10px ' + font
+  ctx.font = '10px ' + palette.font
   ctx.textAlign = 'right'
   ctx.textBaseline = 'middle'
-  ctx.globalAlpha = data ? 0.65 : 0.24
+  ctx.globalAlpha = 1
   radii.forEach((range) => {
     const ring = (range / maxRange) * radius
     ctx.beginPath()
     ctx.arc(x, y, ring, 0, 2 * Math.PI)
     ctx.stroke()
-    if (data) ctx.fillText(String(range), x + ring - 3, y + 8)
+    ctx.fillText(String(range), x + ring - 3, y + 8)
   })
-  ctx.globalAlpha = 1
-  if (!data) return
 
   const { scan, spec } = data
   const first = -Math.PI / 2 - spec.angleEndDeg * RAD_PER_DEG
   const last = -Math.PI / 2 - spec.angleStartDeg * RAD_PER_DEG
-  ctx.strokeStyle = accent
+  ctx.strokeStyle = observed
   ctx.globalAlpha = 0.44
   ctx.beginPath()
   ctx.moveTo(x, y)
@@ -88,7 +96,7 @@ function drawPlot(
   ctx.closePath()
   ctx.stroke()
 
-  ctx.fillStyle = accent
+  ctx.fillStyle = observed
   const samples = Math.max(1, spec.rays - 1)
   for (const border of [true, false]) {
     ctx.globalAlpha = border ? 0.25 : 0.95
@@ -125,6 +133,8 @@ function drawPlot(
 
 export function LidarPolar({ scan, lidarSpec }: LidarPolarProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const palette = useRef<ReturnType<typeof lidarPalette> | null>(null)
+  const { resolved } = useAppearance()
   const [size, setSize] = useState({ width: 0, height: 0 })
 
   useEffect(() => {
@@ -145,8 +155,15 @@ export function LidarPolar({ scan, lidarSpec }: LidarPolarProps) {
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current
-    if (canvas) drawPlot(canvas, size.width, size.height, canPlot(scan, lidarSpec))
-  }, [scan, lidarSpec, size])
+    if (canvas) palette.current = lidarPalette(canvas)
+  }, [resolved])
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current
+    if (canvas && palette.current) {
+      drawPlot(canvas, size.width, size.height, canPlot(scan, lidarSpec), palette.current)
+    }
+  }, [scan, lidarSpec, size, resolved])
 
   const displayed = canPlot(scan, lidarSpec)
   const dropped = scan?.valid === false
@@ -177,8 +194,12 @@ export function LidarPolar({ scan, lidarSpec }: LidarPolarProps) {
       <div className="lidar-polar__plot" role="img" aria-label={plotLabel}>
         <canvas ref={canvasRef} aria-hidden="true" />
         {!displayed && (
-          <span aria-hidden="true" className="lidar-polar__empty">
-            {dropped ? 'NO SCAN' : '—'}
+          <span
+            aria-hidden="true"
+            className="lidar-polar__empty"
+            data-state={dropped ? 'warn' : 'quiet'}
+          >
+            {dropped ? 'NO SCAN' : 'No returns to display'}
           </span>
         )}
       </div>

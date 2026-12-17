@@ -1,13 +1,4 @@
 .sensor-widget {
-  --sensor-observed: var(
-    --track-observed,
-    var(--series-observed, var(--signal-good, currentColor))
-  );
-  --sensor-expected: var(--track-expected, var(--series-expected, var(--accent, currentColor)));
-  --sensor-odometry: var(
-    --track-odometry,
-    var(--series-odometry, var(--signal-warn, currentColor))
-  );
   display: grid;
   gap: var(--space-3, 12px);
   margin: 0;
@@ -87,6 +78,10 @@
   font-size: 0.6875rem;
   font-weight: 650;
   letter-spacing: 0.08em;
+}
+
+.lidar-polar__empty[data-state='warn'] {
+  color: var(--signal-warn, currentColor);
 }
 
 .lidar-polar__readings,
@@ -172,25 +167,31 @@
 }
 
 .sensor-widget [data-series='observed'] {
-  --sensor-series: var(--sensor-observed);
+  --sensor-series: var(--track-observed, currentColor);
 }
 
 .sensor-widget [data-series='expected'] {
-  --sensor-series: var(--sensor-expected);
+  --sensor-series: var(--track-reference, currentColor);
 }
 
 .sensor-widget [data-series='odometry'] {
-  --sensor-series: var(--sensor-odometry);
+  --sensor-series: var(--track-odometry, currentColor);
 }
 
 .sensor-widget i[data-series] {
   display: inline-block;
-  inline-size: 0.4rem;
-  block-size: 0.4rem;
+  inline-size: 1rem;
   margin-inline-end: var(--space-1, 4px);
-  border-radius: 50%;
-  background: var(--sensor-series);
-  vertical-align: 0.06em;
+  vertical-align: 0.25em;
+  border-block-start: 2px solid var(--sensor-series);
+}
+
+.sensor-widget i[data-series='expected'] {
+  border-block-start-style: dashed;
+}
+
+.sensor-widget i[data-series='odometry'] {
+  border-block-start-style: dotted;
 }
 
 .deviation-panel table {

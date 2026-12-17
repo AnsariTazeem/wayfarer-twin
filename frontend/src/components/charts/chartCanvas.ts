@@ -2,7 +2,8 @@ import type { Event, TelemetryFrame } from '../../types/generated'
 import { downsampleIndices, niceTicks } from '../../lib/chartMath'
 
 export type Axis = 'left' | 'right'
-export type PlotColor = 'observed' | 'reference' | 'good' | 'warn' | 'fault'
+export type PlotColor =
+  'observed' | 'reference' | 'odometry' | 'secondary' | 'good' | 'warn' | 'fault'
 
 export interface ChartSeries {
   id: string
@@ -19,6 +20,13 @@ export interface Threshold {
   axis: Axis
   label: string
   color: PlotColor
+}
+
+// Match each legend swatch to its line, including when color is unavailable.
+export function seriesDash(line: ChartSeries): number[] {
+  return (
+    line.dash ?? (line.color === 'reference' ? [5, 3] : line.color === 'odometry' ? [1, 4] : [])
+  )
 }
 
 interface Dot {
@@ -152,8 +160,10 @@ export function chartPalette(node: Element): Palette {
     return css.getPropertyValue(name).trim() || fallback
   }
   return {
-    observed: value('--series-observed', '#66bdf5'),
-    reference: value('--series-expected', '#b6a2ef'),
+    observed: value('--track-observed', css.color),
+    reference: value('--track-reference', css.color),
+    odometry: value('--track-odometry', css.color),
+    secondary: value('--text-secondary', css.color),
     good: value('--signal-good', '#74d9aa'),
     warn: value('--signal-warn', '#f8bd70'),
     fault: value('--signal-fault', '#e89eaf'),
@@ -246,7 +256,7 @@ export function drawPlot(
     const axis = line.axis ?? 'left'
     context.strokeStyle = palette[line.color]
     context.fillStyle = palette[line.color]
-    context.setLineDash(line.dash ?? [])
+    context.setLineDash(seriesDash(line))
     context.beginPath()
     for (let index = 0; index < line.dots.length; index++) {
       const dot = line.dots[index]
