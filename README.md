@@ -62,6 +62,10 @@ npm run dev
 
 The dev server proxies `/api` and `/ws` to the backend at `127.0.0.1:8000`.
 
+For a single-server preview, build the frontend with `npm run build`, then start the backend
+and open <http://127.0.0.1:8000/>. FastAPI serves `frontend/dist` by default; set `STATIC_DIR`
+to an absolute path to serve a build from elsewhere.
+
 ### Tests and checks
 
 ```bash
