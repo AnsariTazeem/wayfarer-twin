@@ -25,8 +25,9 @@ hand.
 
 ## Telemetry frame
 
-A frame is emitted at 20 Hz of simulated time (every `0.05 s`). `seq` starts at `0` and increases
-by one per frame; `t` is simulated seconds and must equal `seq * 0.05`.
+A frame is emitted at 20 Hz of simulated time (every `0.05 s`), independent of live speed.
+The 10 Hz LiDAR reading can repeat in adjacent frames. `seq` starts at `0` and increases by one
+per frame; `t` is simulated seconds and must equal `seq * 0.05`.
 
 | Field | Type | Units | Notes |
 | --- | --- | --- | --- |
@@ -47,7 +48,7 @@ by one per frame; `t` is simulated seconds and must equal `seq * 0.05`.
 | `sensors` | `Sensors` | — | Battery, IMU, wheels and LiDAR |
 | `activeObstacles` | string[] | — | Unique obstacle ids currently affecting the route |
 
-The true ground-truth pose is kept server-side and is never transmitted. Clients receive the
+Ground truth is kept server-side and is never transmitted. Clients receive the
 observed pose, the ideal-condition expected pose and the odometry pose.
 
 ### Poses, velocity and error
@@ -191,63 +192,14 @@ The six scenario ids are `nominal-patrol`, `wheel-slip`, `blocked-route`, `senso
 Waypoints must cover indices `0`–`8` exactly once, `routeOrder` must be a permutation of those
 indices, and obstacle ids must be unique across static and dynamic obstacles.
 
-## REST API
+## Reading errors and drops
 
-Base path `/api`; JSON in and out; timestamps are ISO-8601 UTC. Errors use one envelope:
+Position and heading error compare the observed and ideal reference poses. `odomDriftM` is the
+distance between wheel odometry and the observed pose, not a second expected-versus-observed error.
+A dropped LiDAR scan can be repeated in adjacent frames; use the cumulative `drops` counter rather
+than counting frames with `valid: false`.
 
-```json
-{ "error": { "code": "scenario_not_found", "message": "Unknown scenario 'foo'" } }
-```
-
-| Method and path | Purpose |
-| --- | --- |
-| `GET /api/health` | Liveness plus `engineRunning` and active `runId` |
-| `GET /api/world` | Idle base world snapshot |
-| `GET /api/scenarios` | Scenario catalogue in display order |
-| `POST /api/sim/start` | Start a run with `scenarioId`, optional `seed` and `speed` |
-| `POST /api/sim/stop` | Stop the active run |
-| `POST /api/sim/speed` | Change simulated speed (`0.5`–`4.0`) |
-| `GET /api/sim/status` | Running state, scenario, simulated time and speed |
-| `GET /api/runs` | Finished runs, newest first |
-| `GET /api/runs/{id}` | Run detail with events and summary |
-| `GET /api/runs/{id}/frames` | Persisted frames ordered by `seq` |
-| `GET /api/runs/{id}/export` | Download an export bundle |
-| `DELETE /api/runs/{id}` | Delete a finished run and its frames |
-
-Error codes: `scenario_not_found`, `invalid_request`, `run_not_found`, `run_active`,
-`no_active_run`, `internal_error`.
-
-## WebSocket protocol
-
-`GET /ws/live` upgrades to a server-to-client JSON stream. Every message has a `type`:
-
-| Type | Payload |
-| --- | --- |
-| `hello` | `activeRun`, `snapshotFrame`, `events`, `simSpeed`, `simStatus` |
-| `run_started` | `run` (`RunMeta`) |
-| `frame` | `runId`, `frame` (`TelemetryFrame`) |
-| `event` | `runId`, `event` (`Event`) |
-| `run_finished` | final `run` and `summary` |
-
-`hello` is sent immediately on connect and restores the current state. Per run the order is
-`run_started` → frames and events in simulated-time order → `run_finished`. Frames for a run are
-never sent after its `run_finished`. The frontend validates `schemaVersion === "1.0"` and ignores
-unknown message types.
-
-## Export bundle
-
-```json
-{
-  "formatVersion": "1.0",
-  "exportedAt": "2026-12-16T11:00:00.000Z",
-  "run": { "id": "blocked-route-4b1e2a", "events": [], "summary": {} },
-  "frames": []
-}
-```
-
-`run` is a full `RunDetail` and `frames` is ordered by `seq`. Export bundles are self-contained:
-they carry the scenario metadata, world snapshot, events, summary and every recorded frame, so a
-downloaded run can be inspected without the server.
+See the [API reference](api.md) for the REST and WebSocket envelopes and export bundle.
 
 ## Validation and fixtures
 
