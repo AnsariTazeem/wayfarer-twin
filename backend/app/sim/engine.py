@@ -1,8 +1,9 @@
-"""Run lifecycle engine: one supervisor task pacing the live simulation.
+"""Run lifecycle engine: pace the deterministic simulation and persist telemetry.
 
-The walking skeleton emits placeholder deterministic frames at 20 Hz sim time,
-broadcasts them through the WebSocket hub, and buffers them for SQLite. The
-engine never awaits client I/O; persistence flushes run in short transactions.
+The supervisor advances a shared simulation session at 20 Hz sim time,
+broadcasts frames and events through the WebSocket hub, and buffers frames for
+SQLite. The engine never awaits client I/O; persistence flushes use short
+transactions.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import asyncio
 import contextlib
 import logging
 import secrets
+from bisect import bisect_left
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -20,11 +22,9 @@ from app.database import Database
 from app.errors import ApiError
 from app.hub import ConnectionManager
 from app.schemas import (
-    EVENT_CATALOGUE,
     ROBOT_ID,
     SCHEMA_VERSION,
     Event,
-    EventType,
     HelloMessage,
     RunMeta,
     RunStatus,
@@ -34,14 +34,15 @@ from app.schemas import (
 )
 from app.schemas.api import MAX_SEED
 from app.schemas.telemetry import FRAME_PERIOD_S
-from app.sim.catalogue import DEFAULT_SEEDS, get_scenario, resolve_world
-from app.sim.skeleton import build_skeleton_frame
+from app.sim.catalogue import DEFAULT_SEEDS, get_scenario
+from app.sim.simulation import SimulationSession, SimulationTick
 from app.sim.summary import summarize
 
 logger = logging.getLogger(__name__)
 
 FLUSH_INTERVAL_WALL_S = 0.5
 FLUSH_FRAME_BATCH = 80
+MAX_CATCH_UP_FRAMES = 5
 MAX_LOOP_SLEEP_S = 0.02
 MIN_LOOP_SLEEP_S = 0.001
 
@@ -52,12 +53,12 @@ class ActiveRun:
     speed: float
     anchor_wall: float
     last_flush_wall: float
-    total_seq: int
-    next_seq: int = 0
-    frames: list[TelemetryFrame] = field(default_factory=list)
+    session: SimulationSession
     pending_frames: list[TelemetryFrame] = field(default_factory=list)
-    events: list[Event] = field(default_factory=list)
-    last_frame: TelemetryFrame | None = None
+
+    @property
+    def last_frame(self) -> TelemetryFrame | None:
+        return self.session.frames[-1] if self.session.frames else None
 
 
 class RunEngine:
@@ -66,7 +67,6 @@ class RunEngine:
     def __init__(self, db: Database, hub: ConnectionManager, settings: Settings) -> None:
         self._db = db
         self._hub = hub
-        self._settings = settings
         self._lock = asyncio.Lock()
         self._wake = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
@@ -85,11 +85,7 @@ class RunEngine:
         self._wake.set()
         async with self._lock:
             if self._active is not None:
-                await self._finish_active(
-                    self._active,
-                    status=SummaryStatus.ABORTED,
-                    reason="server_restart",
-                )
+                await self._abort_active(self._active, "server_restart")
         self._wake.set()
         task = self._task
         self._task = None
@@ -124,16 +120,13 @@ class RunEngine:
 
         async with self._lock:
             if self._active is not None:
-                await self._finish_active(
-                    self._active,
-                    status=SummaryStatus.ABORTED,
-                    reason="user_stop",
-                )
+                await self._abort_active(self._active, "user_stop")
             run_seed = DEFAULT_SEEDS[scenario_id] if seed is None else seed
             run_speed = self._speed if speed is None else speed
-            world = resolve_world(scenario_id)
             run_id = f"{scenario_id}-{secrets.token_hex(3)}"
             started_at = datetime.now(UTC)
+            session = SimulationSession(scenario.id, run_seed, run_id, started_at)
+            world = session.world
             meta = RunMeta(
                 schemaVersion=SCHEMA_VERSION,
                 id=run_id,
@@ -154,24 +147,18 @@ class RunEngine:
 
             loop = asyncio.get_running_loop()
             now = loop.time()
-            total_seq = int(round(self._settings.skeleton_duration_s / FRAME_PERIOD_S))
             run = ActiveRun(
                 meta=meta,
                 speed=run_speed,
                 anchor_wall=now,
                 last_flush_wall=now,
-                total_seq=total_seq,
+                session=session,
             )
             self._active = run
             self._speed = run_speed
             self._hub.broadcast({"type": "run_started", "run": meta.model_dump(mode="json")})
-            self._record_event(
-                run,
-                EventType.RUN_STARTED,
-                t=0.0,
-                message=f"Run started — {scenario.name} (seed {run_seed})",
-                data={"scenarioId": scenario.id, "seed": run_seed},
-            )
+            for event in run.session.events:
+                self._broadcast_event(event)
             self._wake.set()
             return meta
 
@@ -180,7 +167,7 @@ class RunEngine:
             run = self._active
             if run is None:
                 return None
-            await self._finish_active(run, status=SummaryStatus.ABORTED, reason=reason)
+            await self._abort_active(run, reason)
             return run.meta.id
 
     # -- queries -----------------------------------------------------------
@@ -220,7 +207,7 @@ class RunEngine:
                 type="hello",
                 activeRun=run.meta,
                 snapshotFrame=run.last_frame,
-                events=list(run.events),
+                events=list(run.session.events),
                 simSpeed=run.meta.speed,
                 simStatus=self.status(),
             )
@@ -240,30 +227,36 @@ class RunEngine:
                 else:
                     has_run = True
                     due_seq = int((loop.time() - run.anchor_wall) * run.speed / FRAME_PERIOD_S)
-                    while self._active is run and run.next_seq <= min(due_seq, run.total_seq):
-                        frame = build_skeleton_frame(run.meta.id, run.meta.seed, run.next_seq)
-                        run.next_seq += 1
-                        run.frames.append(frame)
-                        run.pending_frames.append(frame)
-                        run.last_frame = frame
-                        self._hub.broadcast(
-                            {
-                                "type": "frame",
-                                "runId": run.meta.id,
-                                "frame": frame.model_dump(mode="json"),
-                            }
-                        )
-                        if run.next_seq > run.total_seq:
-                            await self._finish_active(run, status=SummaryStatus.COMPLETED)
+                    # A suspended or lagging process catches up without monopolizing
+                    # command handling, client writers, or the lifecycle lock.
+                    due_seq = min(due_seq, len(run.session.frames) + MAX_CATCH_UP_FRAMES - 1)
+                    while len(run.session.frames) <= due_seq:
+                        try:
+                            tick = run.session.advance_to_frame()
+                        except Exception:
+                            logger.exception("Simulation failed for run %s", run.meta.id)
+                            await self._abort_active(run, "internal_error")
                             break
+
+                        self._emit_tick(run, tick)
+
+                        if tick.finished:
+                            await self._finish_active(
+                                run,
+                                status=tick.status or SummaryStatus.ABORTED,
+                            )
+                            break
+
                         now = loop.time()
-                        if (
+                        if tick.frame is not None and (
                             len(run.pending_frames) >= FLUSH_FRAME_BATCH
                             or now - run.last_flush_wall >= FLUSH_INTERVAL_WALL_S
                         ):
                             await self._flush(run, now)
                     if self._active is run:
-                        next_due = run.anchor_wall + run.next_seq * FRAME_PERIOD_S / run.speed
+                        next_due = (
+                            run.anchor_wall + len(run.session.frames) * FRAME_PERIOD_S / run.speed
+                        )
                         remaining = next_due - loop.time()
                         wait_timeout = max(MIN_LOOP_SLEEP_S, min(remaining, MAX_LOOP_SLEEP_S))
                         self._wake.clear()
@@ -276,34 +269,38 @@ class RunEngine:
 
     # -- internals ---------------------------------------------------------
 
-    def _record_event(
-        self,
-        run: ActiveRun,
-        event_type: EventType,
-        *,
-        t: float,
-        message: str,
-        data: dict[str, str | int | float | bool],
-    ) -> Event:
-        severity = EVENT_CATALOGUE[event_type][0]
-        event = Event(
-            eventSeq=len(run.events),
-            runId=run.meta.id,
-            type=event_type,
-            severity=severity,
-            t=round(t, 2),
-            message=message,
-            data=data,
+    def _emit_tick(self, run: ActiveRun, tick: SimulationTick) -> None:
+        """Interleave physics events and the telemetry frame in simulation-time order."""
+        frame = tick.frame
+        if frame is None:
+            for event in tick.events:
+                self._broadcast_event(event)
+            return
+
+        # An event may occur on a 100 Hz physics step between two 20 Hz frames.
+        split = bisect_left(tick.events, frame.t, key=lambda event: event.t)
+        for event in tick.events[:split]:
+            self._broadcast_event(event)
+        run.pending_frames.append(frame)
+        self._hub.broadcast(
+            {"type": "frame", "runId": run.meta.id, "frame": frame.model_dump(mode="json")}
         )
-        run.events.append(event)
+        for event in tick.events[split:]:
+            self._broadcast_event(event)
+
+    def _broadcast_event(self, event: Event) -> None:
         self._hub.broadcast(
             {
                 "type": "event",
-                "runId": run.meta.id,
+                "runId": event.runId,
                 "event": event.model_dump(mode="json"),
             }
         )
-        return event
+
+    async def _abort_active(self, run: ActiveRun, reason: str) -> None:
+        for event in run.session.abort(reason):
+            self._broadcast_event(event)
+        await self._finish_active(run, status=SummaryStatus.ABORTED)
 
     async def _flush(self, run: ActiveRun, now: float) -> None:
         if not run.pending_frames:
@@ -311,7 +308,7 @@ class RunEngine:
             return
         batch = run.pending_frames
         try:
-            await self._db.flush_batch(run.meta.id, batch, run.events)
+            await self._db.flush_batch(run.meta.id, batch, run.session.events)
         except Exception:
             logger.exception("Frame batch flush failed for run %s", run.meta.id)
             return
@@ -323,39 +320,18 @@ class RunEngine:
         run: ActiveRun,
         *,
         status: SummaryStatus,
-        reason: str | None = None,
     ) -> None:
         if self._active is not run:
             return
-        end_t = round(run.frames[-1].t, 2) if run.frames else 0.0
-        if status is SummaryStatus.COMPLETED:
-            waypoints = sum(1 for event in run.events if event.type is EventType.WAYPOINT_REACHED)
-            self._record_event(
-                run,
-                EventType.RUN_COMPLETED,
-                t=end_t,
-                message=f"Mission complete in {end_t} s — {waypoints} waypoints reached",
-                data={"durationS": end_t, "waypointsReached": waypoints},
-            )
-        else:
-            if reason is None:
-                reason = "user_stop"
-            self._record_event(
-                run,
-                EventType.RUN_ABORTED,
-                t=end_t,
-                message=f"Run aborted ({reason})",
-                data={"reason": reason},
-            )
-
+        end_t = round(run.session.frames[-1].t, 2) if run.session.frames else 0.0
         ended_at = datetime.now(UTC)
         run_status = RunStatus.COMPLETED if status is SummaryStatus.COMPLETED else RunStatus.ABORTED
         meta_final = run.meta.model_copy(
             update={"endedAt": ended_at, "durationS": end_t, "status": run_status}
         )
-        summary = summarize(run.frames, run.events, status)
+        summary = summarize(run.session.frames, run.session.events, status)
         try:
-            await self._db.finish_run(meta_final, summary, run.events, run.pending_frames)
+            await self._db.finish_run(meta_final, summary, run.session.events, run.pending_frames)
         except Exception:
             logger.exception("Failed to persist finished run %s", run.meta.id)
         else:
