@@ -1,0 +1,201 @@
+.run-archive {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  color: var(--text-main);
+  font-family: var(--font-ui);
+}
+
+.run-archive :is(h2, h3, h4, p, dl, ol, ul) {
+  margin: 0;
+}
+
+.run-archive p {
+  color: var(--text-secondary);
+}
+
+.run-archive__header,
+.run-archive__detail-title,
+.run-archive__actions,
+.run-archive__filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.run-archive__header {
+  justify-content: space-between;
+}
+
+.run-archive__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.run-archive__catalogue,
+.run-archive__detail,
+.run-archive__detail-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.run-archive__catalogue,
+.run-archive__detail {
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--surface-panel);
+  padding: var(--space-4);
+}
+
+.run-archive :is(button, input, select, a[download]) {
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-main);
+  font: inherit;
+  padding: var(--space-2) var(--space-3);
+}
+
+.run-archive :is(a[download], button:not(:disabled), select) {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.run-archive button:disabled {
+  opacity: 0.58;
+  cursor: wait;
+}
+
+.run-archive :is(button, input, select, a[download]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.run-archive__filters > label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--type-small);
+}
+
+.run-archive__filters > label:first-child {
+  flex: 1 1 14rem;
+}
+
+.run-archive__list,
+.run-archive__events {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+}
+
+.run-archive button.run-archive__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  inline-size: 100%;
+  text-align: start;
+  background: var(--surface-quiet);
+  color: var(--text-secondary);
+  font-size: var(--type-small);
+}
+
+.run-archive button.run-archive__row[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.run-archive__row-title {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.run-archive__row-title strong {
+  color: var(--text-main);
+  font-size: var(--type-body);
+}
+
+.run-archive__mono,
+.run-archive__facts dd {
+  overflow-wrap: anywhere;
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.run-archive__row-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  grid-column: 1 / -1;
+}
+
+.run-archive__badge {
+  color: var(--text-secondary);
+  text-transform: capitalize;
+  font-size: var(--type-small);
+}
+
+.run-archive__badge[data-status='completed'] {
+  color: var(--signal-good);
+}
+
+.run-archive__badge:is([data-status='aborted'], [data-severity='warning']) {
+  color: var(--signal-warn);
+}
+
+.run-archive__badge[data-severity='critical'],
+.run-archive button.run-archive__danger {
+  color: var(--signal-fault);
+}
+
+.run-archive__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--type-small);
+}
+
+.run-archive__facts dt {
+  color: var(--text-secondary);
+}
+
+.run-archive__facts dd {
+  margin: 0;
+}
+
+.run-archive__events li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--line-subtle);
+  font-size: var(--type-small);
+}
+
+.run-archive__confirm {
+  display: grid;
+  gap: var(--space-2);
+  border: 1px solid var(--line-emphasis);
+  border-radius: var(--radius-control);
+  background: var(--surface-quiet);
+  padding: var(--space-3);
+}
+
+.run-archive button.run-archive__primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+@media (max-width: 68rem) {
+  .run-archive__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
