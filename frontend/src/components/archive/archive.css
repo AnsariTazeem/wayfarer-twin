@@ -1,3 +1,9 @@
+.run-archive-slot {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  scroll-margin-block-start: calc(var(--top-bar-height) + var(--space-4));
+}
+
 .run-archive {
   display: grid;
   gap: var(--space-4);

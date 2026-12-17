@@ -24,11 +24,15 @@ export type ArchiveDetailState =
   | { status: 'ready'; run: RunDetail }
   | { status: 'error'; runId: string; message: string }
 
+export type ArchiveReplayRequest =
+  { status: 'loading'; runId: string } | { status: 'error'; runId: string; message: string }
+
 interface RunArchiveProps {
   list: ArchiveListState
   detail: ArchiveDetailState
   selectedRunId: string | null
   activeRunId?: string | null
+  replayRequest?: ArchiveReplayRequest | null
   onRefresh(): void
   onSelectRun(runId: string): void
   onOpenReplay(run: RunDetail): void
@@ -44,6 +48,7 @@ export function RunArchive({
   detail,
   selectedRunId,
   activeRunId = null,
+  replayRequest = null,
   onRefresh,
   onSelectRun,
   onOpenReplay,
@@ -71,6 +76,8 @@ export function RunArchive({
   const openRemoval = shown && removal?.id === shown.id ? removal : null
   const needsFocus = openRemoval?.status === 'confirm'
   const deletingShownRun = openRemoval?.status === 'deleting'
+  const shownReplayRequest = shown?.id === replayRequest?.runId ? replayRequest : null
+  const openingShownRun = shownReplayRequest?.status === 'loading'
 
   useEffect(() => {
     if (needsFocus) keepButton.current?.focus()
@@ -194,10 +201,10 @@ export function RunArchive({
                 <button
                   type="button"
                   className="run-archive__primary"
-                  disabled={deletingShownRun}
+                  disabled={deletingShownRun || openingShownRun}
                   onClick={() => onOpenReplay(shown)}
                 >
-                  Open replay
+                  {openingShownRun ? 'Opening replay.' : 'Open replay'}
                 </button>
                 <a
                   href={deletingShownRun ? undefined : archiveExport(shown.id).href}
@@ -214,11 +221,14 @@ export function RunArchive({
                   ref={deleteButton}
                   className="run-archive__danger"
                   onClick={() => setRemoval({ id: shown.id, status: 'confirm' })}
-                  disabled={removal?.status === 'deleting'}
+                  disabled={openingShownRun || removal?.status === 'deleting'}
                 >
                   Delete run
                 </button>
               </div>
+              {shownReplayRequest?.status === 'error' && (
+                <p role="alert">{shownReplayRequest.message}</p>
+              )}
               {openRemoval && (
                 <div
                   className="run-archive__confirm"

@@ -25,7 +25,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function sendRequest(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers)
   headers.set('Accept', 'application/json')
   if (init?.body !== undefined) headers.set('Content-Type', 'application/json')
@@ -51,7 +51,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(response.status, code, message)
   }
 
-  return (await response.json()) as T
+  return response
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await (await sendRequest(path, init)).json()) as T
 }
 
 export const api = {
@@ -69,6 +73,18 @@ export const api = {
   stopRun: () => request<SimStopResponse>('/api/sim/stop', { method: 'POST' }),
   listRuns: () => request<RunListItem[]>('/api/runs'),
   getRun: (runId: string) => request<RunDetail>(`/api/runs/${encodeURIComponent(runId)}`),
+  async deleteRun(runId: string): Promise<void> {
+    const response = await sendRequest(`/api/runs/${encodeURIComponent(runId)}`, {
+      method: 'DELETE',
+    })
+    if (response.status !== 204) {
+      throw new ApiError(
+        response.status,
+        'invalid_response',
+        'The archive did not confirm the deletion.',
+      )
+    }
+  },
   getFrames: (runId: string) =>
     request<FramesResponse>(`/api/runs/${encodeURIComponent(runId)}/frames`),
 }

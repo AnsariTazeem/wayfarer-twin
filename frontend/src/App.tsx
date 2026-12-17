@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { HintTooltip, MetricValue } from './components/ShellPrimitives'
 import { PlaybackBar } from './components/PlaybackBar'
+import { RunArchive, useRunArchive, type ArchiveReplayRequest } from './components/archive'
 import { MissionCharts } from './components/charts/MissionCharts'
 import { MissionActions, MissionControls } from './components/mission/MissionControls'
 import { TelemetryHud } from './components/mission/TelemetryHud'
@@ -16,7 +17,7 @@ import { selectLiveDisplay, selectReplayDisplay, type DisplaySource } from './st
 import { makeReplaySource } from './replay/replaySource'
 import { createReplayStore } from './replay/replayStore'
 import { useReplayTransport } from './replay/useReplayTransport'
-import type { RunListItem, ScenarioInfo, StartRunRequest, WorldSnapshot } from './types/generated'
+import type { RunDetail, ScenarioInfo, StartRunRequest, WorldSnapshot } from './types/generated'
 import type { WsMessage } from './types/ws'
 
 const CONNECTION_LABELS = {
@@ -32,12 +33,6 @@ function describeError(error: unknown): string {
   if (error instanceof ApiError) return error.message
   if (error instanceof Error) return error.message
   return 'Unexpected error'
-}
-
-function formatStartedAt(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return date.toISOString().slice(0, 19).replace('T', ' ') + ' UTC'
 }
 
 interface PaneProps {
@@ -87,38 +82,27 @@ export default function App() {
   const { live, liveSpeed, connection, stale, viewMode } = snapshot
   const [replay] = useState(createReplayStore)
   const replayState = useSyncExternalStore(replay.subscribe, replay.getSnapshot)
-  const archive = replayState.source
+  const savedReplay = replayState.source
   useReplayTransport(replay, viewMode === 'replay', replayState.playing)
   const [scenarios, setScenarios] = useState<ScenarioInfo[]>([])
-  const [runs, setRuns] = useState<RunListItem[]>([])
   const [world, setWorld] = useState<WorldSnapshot | null>(null)
   const [catalogState, setCatalogState] = useState<LoadState>('loading')
-  const [archiveState, setArchiveState] = useState<LoadState>('loading')
   const [catalogError, setCatalogError] = useState<string | null>(null)
-  const [archiveError, setArchiveError] = useState<string | null>(null)
-  const [archivePending, setArchivePending] = useState<string | null>(null)
-  const archiveRequest = useRef(0)
-  const archiveListRequest = useRef(0)
-
-  const refreshArchive = useCallback(async (active: () => boolean = () => true) => {
-    const version = ++archiveListRequest.current
-    const isCurrent = () => active() && archiveListRequest.current === version
-    try {
-      const entries = await api.listRuns()
-      if (!isCurrent()) return
-      setRuns(entries)
-      setArchiveError(null)
-      setArchiveState('ready')
-    } catch (error) {
-      if (!isCurrent()) return
-      setArchiveError(describeError(error))
-      setArchiveState('error')
-    }
-  }, [])
+  const archive = useRunArchive()
+  const refreshArchive = archive.refresh
+  const [replayRequest, setReplayRequest] = useState<ArchiveReplayRequest | null>(null)
+  const replayLoad = useRef<{ version: number; runId: string | null }>({ version: 0, runId: null })
+  const archiveRegion = useRef<HTMLDivElement>(null)
+  const arenaRegion = useRef<HTMLElement>(null)
+  const seenHello = useRef(false)
 
   const onLiveMessage = useCallback(
     (message: WsMessage) => {
-      if (store.receive(message) && message.type === 'run_finished') void refreshArchive()
+      if (!store.receive(message)) return
+      if (message.type === 'run_finished' || (message.type === 'hello' && seenHello.current)) {
+        void refreshArchive()
+      }
+      if (message.type === 'hello') seenHello.current = true
     },
     [refreshArchive, store],
   )
@@ -147,13 +131,12 @@ export default function App() {
     queueMicrotask(() => {
       if (!active()) return
       void loadCatalog(active)
-      void refreshArchive(active)
     })
     return () => {
       cancelled = true
-      archiveRequest.current += 1
+      replayLoad.current.version += 1
     }
-  }, [loadCatalog, refreshArchive])
+  }, [loadCatalog])
 
   const handleStart = async (input: StartRunRequest) => {
     await api.startRun(input)
@@ -167,18 +150,24 @@ export default function App() {
     const result = await api.setSpeed(speed)
     store.confirmLiveSpeed(id, result.speed)
   }
+  const cancelReplayLoad = () => {
+    replayLoad.current = { version: replayLoad.current.version + 1, runId: null }
+    setReplayRequest(null)
+  }
   const handleMode = (mode: ViewMode) => {
     if (mode === 'live') {
-      archiveRequest.current += 1
-      setArchivePending(null)
+      cancelReplayLoad()
       replay.pause()
       store.setViewMode('live')
       return
     }
     if (store.getRaw().viewMode === 'replay') return
-    store.setViewMode('replay')
-    const id = replay.getSnapshot().source?.runId ?? runs[0]?.id
-    if (id) void handleSelectRun(id)
+    if (replay.getSnapshot().source) {
+      store.setViewMode('replay')
+      arenaRegion.current?.focus()
+    } else {
+      archiveRegion.current?.focus()
+    }
   }
   const retryCatalog = () => {
     setCatalogState('loading')
@@ -197,7 +186,7 @@ export default function App() {
     pending: false,
     error: catalogError ? 'Scenarios unavailable: ' + catalogError : null,
     mode: viewMode,
-    hasSavedRun: Boolean(archive),
+    hasSavedRun: Boolean(savedReplay || archive.list.runs?.length),
     onModeChange: handleMode,
     onLaunch: handleStart,
     onStop: handleStop,
@@ -205,25 +194,57 @@ export default function App() {
     onRetryCatalog: retryCatalog,
   })
 
-  const handleSelectRun = async (runId: string) => {
-    const version = ++archiveRequest.current
-    setArchivePending(runId)
-    setArchiveError(null)
+  const selectArchiveRun = (runId: string) => {
+    cancelReplayLoad()
+    void archive.select(runId)
+  }
+
+  const openArchiveReplay = async (detail: RunDetail) => {
+    if (!archive.isSelected(detail.id)) return
+    const version = replayLoad.current.version + 1
+    replayLoad.current = { version, runId: detail.id }
+    setReplayRequest({ status: 'loading', runId: detail.id })
+    const current = () => replayLoad.current.version === version && archive.isSelected(detail.id)
     try {
-      const [detail, frames] = await Promise.all([api.getRun(runId), api.getFrames(runId)])
-      if (archiveRequest.current !== version) return
-      if (detail.id !== runId) throw new Error('The saved telemetry does not match this run.')
+      const frames = await api.getFrames(detail.id)
+      if (!current()) return
       const saved = makeReplaySource(detail, frames)
       replay.load(saved)
       store.setViewMode('replay')
+      setReplayRequest(null)
+      arenaRegion.current?.focus()
     } catch (error) {
-      if (archiveRequest.current === version) setArchiveError(describeError(error))
+      if (current()) {
+        setReplayRequest({
+          status: 'error',
+          runId: detail.id,
+          message: 'Replay unavailable: ' + describeError(error),
+        })
+      }
     } finally {
-      if (archiveRequest.current === version) setArchivePending(null)
+      if (replayLoad.current.version === version) replayLoad.current.runId = null
     }
   }
 
-  const archiveLastFrame = archive?.frames.at(-1) ?? null
+  const deleteArchiveRun = async (runId: string) => {
+    if (replayLoad.current.runId === runId) cancelReplayLoad()
+    try {
+      await archive.remove(runId)
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'run_not_found') {
+        if (replay.getSnapshot().source?.runId === runId) {
+          replay.clear()
+          store.setViewMode('live')
+        }
+      }
+      throw error
+    }
+    if (replay.getSnapshot().source?.runId === runId) {
+      replay.clear()
+      store.setViewMode('live')
+    }
+  }
+
   const replayView = useMemo(
     () => (viewMode === 'replay' ? selectReplayDisplay(replayState, world) : null),
     [replayState, viewMode, world],
@@ -316,7 +337,12 @@ export default function App() {
         aria-label="Mission Control workspace"
       >
         <div className="workspace">
-          <section className="panel stage-panel" aria-labelledby="arena-title">
+          <section
+            ref={arenaRegion}
+            tabIndex={-1}
+            className="panel stage-panel"
+            aria-labelledby="arena-title"
+          >
             <div className="panel-heading">
               <div>
                 <p className="eyebrow">Twin viewport</p>
@@ -462,90 +488,21 @@ export default function App() {
               />
             </div>
           </section>
-
-          <section
-            id="saved-runs"
-            className="panel inspector"
-            tabIndex={-1}
-            aria-labelledby="archive-title"
-            aria-busy={archiveState === 'loading' || archivePending !== null}
-          >
-            <div className="panel-heading">
-              <div>
-                <p className="eyebrow">Run archive</p>
-                <h2 id="archive-title">Saved runs</h2>
-              </div>
-            </div>
-            <div className="panel-body">
-              {archiveError ? (
-                <div className="error" role="alert">
-                  <p>Archive unavailable: {archiveError}</p>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => {
-                      setArchiveState('loading')
-                      setArchiveError(null)
-                      void refreshArchive()
-                    }}
-                  >
-                    Reload archive
-                  </button>
-                </div>
-              ) : archiveState === 'loading' ? (
-                <p className="hint" role="status">
-                  Loading saved runs…
-                </p>
-              ) : null}
-              {runs.length ? (
-                <ul className="run-list">
-                  {runs.map((run) => (
-                    <li key={run.id}>
-                      <button
-                        type="button"
-                        className="run-item"
-                        aria-pressed={archive?.detail.id === run.id}
-                        disabled={archivePending === run.id}
-                        onClick={() => void handleSelectRun(run.id)}
-                      >
-                        <span className="run-name">{run.scenarioName}</span>
-                        <span className={'status-pill status-' + run.status}>{run.status}</span>
-                        <span className="run-meta data-value">
-                          {formatStartedAt(run.startedAt)}
-                          {run.durationS !== null ? ' · ' + run.durationS.toFixed(2) + ' s' : ''}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : archiveState === 'ready' ? (
-                <p className="hint">No saved runs yet.</p>
-              ) : null}
-              {archive ? (
-                <div className="archive-card" aria-live="polite">
-                  <p className="archive-title">{archive.detail.scenarioName}</p>
-                  <p className="hint">
-                    {archive.detail.status}
-                    {archive.detail.durationS !== null
-                      ? ' · ' + archive.detail.durationS.toFixed(2) + ' s'
-                      : ''}{' '}
-                    · {archive.frames.length} frame
-                    {archive.frames.length === 1 ? '' : 's'} · {archive.detail.events.length} event
-                    {archive.detail.events.length === 1 ? '' : 's'}
-                  </p>
-                  {archiveLastFrame ? (
-                    <p className="hint">
-                      Last saved frame t = {archiveLastFrame.t.toFixed(2)} s · seq{' '}
-                      {archiveLastFrame.seq}
-                    </p>
-                  ) : (
-                    <p className="hint">No frames were saved for this run.</p>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          </section>
         </aside>
+        <div id="saved-runs" ref={archiveRegion} className="run-archive-slot" tabIndex={-1}>
+          <RunArchive
+            list={archive.list}
+            detail={archive.detail}
+            selectedRunId={archive.selectedRunId}
+            activeRunId={live.activeRun?.id ?? null}
+            replayRequest={replayRequest}
+            onRefresh={() => void refreshArchive(true)}
+            onSelectRun={selectArchiveRun}
+            onOpenReplay={(detail) => void openArchiveReplay(detail)}
+            onExport={() => void refreshArchive()}
+            onDeleteRun={deleteArchiveRun}
+          />
+        </div>
       </main>
     </div>
   )

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
 import App from './App'
 import {
@@ -62,7 +62,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 let server: MockServer
-let fetchMock: ReturnType<typeof vi.fn>
+let fetchMock: Mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>
+
+const RUN_DETAIL = '/api/runs/' + TEST_RUN_ID
 
 function fetchCall(path: string, method = 'GET'): RequestInit | undefined {
   const calls = fetchMock.mock.calls as [string, RequestInit | undefined][]
@@ -92,8 +94,18 @@ describe('App', () => {
       }
       if (path === '/api/world' && method === 'GET') return jsonResponse(makeWorld())
       if (path === '/api/runs' && method === 'GET') return jsonResponse(server.runs)
-      if (path === `/api/runs/${TEST_RUN_ID}` && method === 'GET') {
-        return jsonResponse(makeRunDetail())
+      const saved = server.runs.find((run) => path === '/api/runs/' + run.id)
+      if (saved && method === 'GET') {
+        return jsonResponse(
+          makeRunDetail({
+            ...saved,
+            events: makeRunDetail().events.map((event) => ({ ...event, runId: saved.id })),
+          }),
+        )
+      }
+      if (saved && method === 'DELETE') {
+        server.runs = server.runs.filter((run) => run.id !== saved.id)
+        return new Response(null, { status: 204 })
       }
       if (path === `/api/runs/${TEST_RUN_ID}/frames` && method === 'GET') {
         return jsonResponse(makeFramesResponse(server.frames))
@@ -211,9 +223,17 @@ describe('App', () => {
   })
 
   it('shows unavailable catalog state, supports retry, and preserves accessible landmarks', async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ error: { code: 'internal_error', message: 'Try again later' } }, 500),
-    )
+    const normalFetch = fetchMock.getMockImplementation()!
+    let failCatalog = true
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      if (input === '/api/scenarios' && failCatalog) {
+        failCatalog = false
+        return Promise.resolve(
+          jsonResponse({ error: { code: 'internal_error', message: 'Try again later' } }, 500),
+        )
+      }
+      return normalFetch(input, init)
+    })
     render(<App />)
     expect(screen.getByRole('link', { name: 'Skip to mission control' })).toHaveAttribute(
       'href',
@@ -228,7 +248,7 @@ describe('App', () => {
     expect(await screen.findByRole('option', { name: 'Nominal Patrol' })).toBeInTheDocument()
   })
 
-  it('loads a saved run and its frames from REST when clicked', async () => {
+  it('opens details without frames and starts replay only on an explicit action', async () => {
     server.runs = [makeRunListItem()]
     render(<App />)
     const runButton = await screen.findByRole('button', { name: /Nominal Patrol/ })
@@ -236,11 +256,16 @@ describe('App', () => {
 
     fireEvent.click(runButton)
 
-    expect(await screen.findByText(/3 frames · 2 events/)).toBeInTheDocument()
-    expect(screen.getByText('Last saved frame t = 0.10 s · seq 2')).toBeInTheDocument()
-    expect(fetchCall(`/api/runs/${TEST_RUN_ID}`)).toBeTruthy()
-    expect(fetchCall(`/api/runs/${TEST_RUN_ID}/frames`)).toBeTruthy()
-    const playback = within(screen.getByTestId('playback-bar'))
+    const open = await screen.findByRole('button', { name: 'Open replay' })
+    expect(screen.getByRole('list', { name: 'Recorded events' })).toHaveTextContent(
+      'Mission complete',
+    )
+    expect(fetchCall(RUN_DETAIL)).toBeTruthy()
+    expect(fetchCall(RUN_DETAIL + '/frames')).toBeUndefined()
+    expect(screen.queryByTestId('playback-bar')).not.toBeInTheDocument()
+    fireEvent.click(open)
+    const playback = within(await screen.findByTestId('playback-bar'))
+    expect(fetchCall(RUN_DETAIL + '/frames')).toBeTruthy()
     expect(playback.getByRole('button', { name: 'Pause' })).toBeEnabled()
     const events = within(screen.getByTestId('event-feed'))
     fireEvent.click(events.getByRole('button', { name: /Run started/u }))
@@ -261,6 +286,7 @@ describe('App', () => {
     server.frames.push(makeFrame(3))
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
     fireEvent.keyDown(document, { key: 'End' })
     const charts = within(screen.getByTestId('mission-charts'))
@@ -313,6 +339,7 @@ describe('App', () => {
     render(<App />)
     const runButton = await screen.findByRole('button', { name: /Nominal Patrol/ })
     fireEvent.click(runButton)
+    fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
     const displayed = screen.getByLabelText('Displayed run')
     expect(await within(displayed).findByText('Replay')).toBeInTheDocument()
 
@@ -352,5 +379,89 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Live speed'), { target: { value: '4' } })
     await waitFor(() => expect(within(displayed).getByText('4\u00d7')).toBeInTheDocument())
     expect(JSON.parse(String(fetchCall('/api/sim/speed', 'POST')?.body))).toEqual({ speed: 4 })
+  })
+
+  it('ignores details arriving out of order and does not switch away from the selected row', async () => {
+    const other = makeRunListItem({ id: 'wheel-slip-abc124', scenarioName: 'Saved slip run' })
+    server.runs = [makeRunListItem(), other]
+    const normalFetch = fetchMock.getMockImplementation()!
+    let delayed: (value: Response) => void = () => {}
+    const oldDetails = new Promise<Response>((resolve) => {
+      delayed = resolve
+    })
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) =>
+      input === RUN_DETAIL ? oldDetails : normalFetch(input, init),
+    )
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Saved slip run/ }))
+    const selected = within(screen.getByRole('region', { name: 'Selected run' }))
+    expect(await selected.findByRole('heading', { name: 'Saved slip run' })).toBeInTheDocument()
+    await act(async () => {
+      delayed(jsonResponse(makeRunDetail()))
+      await oldDetails
+    })
+    expect(selected.getByRole('heading', { name: 'Saved slip run' })).toBeInTheDocument()
+    expect(selected.queryByRole('heading', { name: 'Nominal Patrol' })).not.toBeInTheDocument()
+  })
+
+  it('does not start late replay after the user selects a different recording', async () => {
+    server.runs = [
+      makeRunListItem(),
+      makeRunListItem({ id: 'wheel-slip-abc124', scenarioName: 'Saved slip run' }),
+    ]
+    const normalFetch = fetchMock.getMockImplementation()!
+    let delayed: (value: Response) => void = () => {}
+    const oldFrames = new Promise<Response>((resolve) => {
+      delayed = resolve
+    })
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) =>
+      input === RUN_DETAIL + '/frames' ? oldFrames : normalFetch(input, init),
+    )
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
+    expect(screen.getByRole('button', { name: /Opening replay/ })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: /Saved slip run/ }))
+    expect(await screen.findByRole('heading', { name: 'Saved slip run' })).toBeInTheDocument()
+    await act(async () => {
+      delayed(jsonResponse(makeFramesResponse(server.frames)))
+      await oldFrames
+    })
+    expect(screen.queryByTestId('playback-bar')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Saved slip run' })).toBeInTheDocument()
+  })
+
+  it('refreshes on export, confirms deletion, and restores the active live run when its replay is removed', async () => {
+    server.runs = [makeRunListItem()]
+    const reads = () => fetchMock.mock.calls.filter(([path]) => path === '/api/runs').length
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    const exportLink = await screen.findByRole('link', { name: 'Export JSON' })
+    exportLink.addEventListener('click', (event) => event.preventDefault(), { once: true })
+    const before = reads()
+    fireEvent.click(exportLink)
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open replay' }))
+    await screen.findByTestId('playback-bar')
+    const next = makeRunMeta({ id: 'next-live-abc126', scenarioName: 'Another live run' })
+    const socket = FakeWebSocket.instances[0]
+    act(() => {
+      socket.open()
+      socket.emit({ type: 'run_started', run: next })
+      socket.emit({ type: 'frame', runId: next.id, frame: makeFrame(9, { runId: next.id }) })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }))
+    expect(fetchCall(RUN_DETAIL, 'DELETE')).toBeUndefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete recording' }))
+    await waitFor(() => expect(fetchCall(RUN_DETAIL, 'DELETE')).toBeTruthy())
+    await waitFor(() => expect(screen.queryByTestId('playback-bar')).not.toBeInTheDocument())
+    expect(
+      within(screen.getByLabelText('Displayed run')).getByText('Another live run'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Nominal Patrol/ })).not.toBeInTheDocument()
+    expect(screen.getByText('t = 0.45 s')).toBeInTheDocument()
   })
 })
