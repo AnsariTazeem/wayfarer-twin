@@ -284,8 +284,15 @@ export function buildArena(world: WorldSnapshot, anisotropy = 1) {
     setLayer(layer: 'labels' | 'route', visible: boolean) {
       ;(layer === 'labels' ? labels : route).visible = visible
     },
-    setActive(ids: readonly string[]) {
+    setActive(ids: readonly string[], snap = false) {
       active = new Set(ids)
+      if (snap) {
+        for (const [id, obj] of dynamic) {
+          const visible = active.has(id)
+          obj.scale.setScalar(visible ? 1 : 0.001)
+          obj.visible = visible
+        }
+      }
     },
     update(dt: number) {
       clock.value += dt

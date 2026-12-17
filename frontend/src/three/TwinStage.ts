@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 
 import { InterpolatedFrame } from './interpolation'
+import type { ReplayPoses } from '../replay/replaySource'
 import { CameraRig } from './CameraRig'
 import type { CameraPreset } from './cameraPresets'
 import type { Pose, TelemetryFrame, WorldSnapshot } from '../types/generated'
@@ -33,6 +34,8 @@ export class TwinStage {
   private disposed = false
   private intervalMs = FRAME_INTERVAL_MS
   private readonly rig: CameraRig
+  private replayVersion: number | null = null
+  private replayPoses: ReplayPoses | null = null
   private snapCamera = true
   private motion = new InterpolatedFrame(DEFAULT_DOCK)
   private currentRunId: string | null = null
@@ -140,6 +143,8 @@ export class TwinStage {
     }
     this.setLayers(this.layers)
     this.rig.setWorld(world)
+    this.replayVersion = null
+    this.replayPoses = null
     this.setDisplayState(null)
   }
 
@@ -158,8 +163,21 @@ export class TwinStage {
     this.motion = new InterpolatedFrame(this.world?.dock ?? DEFAULT_DOCK)
     this.scan?.setScan(null)
     this.rover?.reset()
-    this.arena?.setActive([])
+    this.arena?.setActive([], true)
     this.clearTrails()
+  }
+  applyReplay(frame: TelemetryFrame | null, poses: ReplayPoses | null, seekVersion: number) {
+    const snap = this.replayVersion !== seekVersion
+    this.replayVersion = seekVersion
+    this.replayPoses = poses
+    if (frame) this.applyFrame(frame, { snap, appendTrail: false })
+    else if (this.currentRunId !== null) this.setDisplayState(null)
+  }
+  resumeLive() {
+    if (this.replayVersion === null) return
+    this.replayVersion = null
+    this.replayPoses = null
+    this.setDisplayState(null)
   }
   setLayers(layers: LayerState) {
     this.layers = layers
@@ -193,7 +211,7 @@ export class TwinStage {
     this.lastSeq = frame.seq
     this.motion.accept(frame, performance.now(), opts?.intervalMs ?? this.intervalMs, Boolean(snap))
     this.snapCamera ||= Boolean(snap)
-    this.arena?.setActive(frame.activeObstacles)
+    this.arena?.setActive(frame.activeObstacles, Boolean(snap))
     this.rover?.frame(frame, Boolean(snap))
     if (opts?.appendTrail !== false) this.trails.append(frame)
     this.scan?.setScan(frame.sensors.lidar)
@@ -253,9 +271,10 @@ export class TwinStage {
       return
     const dt = this.lastDraw ? Math.min(0.1, (now - this.lastDraw) / 1000) : 0
     this.lastDraw = now
-    const { pose, expectedPose, alpha } = this.motion.sample(now)
+    const display = this.replayPoses ?? this.motion.sample(now)
+    const { pose, expectedPose } = display
     this.rover?.pose(pose, expectedPose)
-    this.rover?.update(alpha)
+    this.rover?.update('alpha' in display && typeof display.alpha === 'number' ? display.alpha : 1)
     this.scan?.pose(pose)
     this.rig.tick(dt, this.currentRunId === null ? null : pose, { snap: this.snapCamera })
     this.snapCamera = false
