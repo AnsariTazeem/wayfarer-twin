@@ -71,7 +71,8 @@ export function CompassDial({ pose, expectedPose, odomPose, target = null }: Com
           {targetDot && (
             <circle className="compass-dial__target" cx={targetDot.x} cy={targetDot.y} r={2.5} />
           )}
-          {[...readings].reverse().map(({ series, theta, length }) => {
+          {/* Draw shorter needles last so coincident headings do not hide their peers. */}
+          {readings.map(({ series, theta, length }) => {
             if (theta === undefined || !Number.isFinite(theta)) return null
             const end = point(theta, length)
             return (

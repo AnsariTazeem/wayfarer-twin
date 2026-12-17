@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeEvent, makeFrame, TEST_RUN_ID } from '../../test/fixtures'
+import { setAppearancePreference } from '../../theme/appearance'
 import { type ChartSeries, modelPlot, pixelAtTime, timeAtPixel } from './chartCanvas'
 import { MissionCharts } from './MissionCharts'
 import { TimeSeriesChart } from './TimeSeriesChart'
@@ -22,6 +23,7 @@ const frames = [
   makeFrame(23, { t: 2 }),
 ]
 const context = {
+  strokeStyle: '',
   setTransform: vi.fn(),
   arc: vi.fn(),
   fill: vi.fn(),
@@ -91,6 +93,63 @@ describe('TimeSeriesChart', () => {
     )
     expect(context.clearRect.mock.calls).toHaveLength(draws)
     expect(data).toHaveAttribute('data-frame-seq', '23')
+  })
+
+  it('repaints a paused chart in its new colors without seeking or losing the selected frame', () => {
+    setAppearancePreference('dark')
+    const seek = vi.fn()
+    const { container } = render(
+      <TimeSeriesChart
+        title="Speed"
+        series={series}
+        frames={frames}
+        frameVersion={1}
+        events={events}
+        timeS={1}
+        onSeek={seek}
+      />,
+    )
+    const plot = screen.getByRole('group', { name: /Speed plot/ })
+    const canvas = container.querySelector('canvas')
+    const count = context.clearRect.mock.calls.length
+    plot.style.setProperty('--track-observed', '#006577')
+    act(() => setAppearancePreference('light'))
+    expect(context.clearRect.mock.calls.length).toBeGreaterThan(count)
+    expect(context.strokeStyle).toBe('#006577')
+    expect(container.querySelector('canvas')).toBe(canvas)
+    expect(screen.getByLabelText('Values at current time')).toHaveAttribute('data-frame-seq', '22')
+    expect(seek).not.toHaveBeenCalled()
+    act(() => setAppearancePreference('system'))
+  })
+
+  it('matches the three track patterns in the canvas and legend without relying on color', () => {
+    const tracks: ChartSeries[] = (['observed', 'reference', 'odometry'] as const).map((color) => ({
+      ...series[0],
+      id: color,
+      label: color,
+      color,
+    }))
+    const { container } = render(
+      <TimeSeriesChart
+        title="Tracks"
+        series={tracks}
+        frames={frames}
+        frameVersion={1}
+        events={events}
+        timeS={1}
+      />,
+    )
+    expect(
+      Array.from(
+        container.querySelectorAll<HTMLElement>('.signal-chart__sample'),
+        (swatch) => swatch.style.borderTopStyle,
+      ),
+    ).toEqual(['solid', 'dashed', 'dotted'])
+    expect(context.setLineDash.mock.calls.slice(-3).map(([pattern]) => pattern)).toEqual([
+      [],
+      [5, 3],
+      [1, 4],
+    ])
   })
 
   it('seeks and inspects real replay frames from the chart coordinates', () => {
