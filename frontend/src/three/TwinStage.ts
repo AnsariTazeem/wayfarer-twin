@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 
-import { lerpPose } from '../lib/pose'
+import { InterpolatedFrame } from './interpolation'
+import { CameraRig } from './CameraRig'
+import type { CameraPreset } from './cameraPresets'
 import type { Pose, TelemetryFrame, WorldSnapshot } from '../types/generated'
 import { buildArena, type ArenaScene } from './arenaMesh'
 
@@ -30,15 +32,11 @@ export class TwinStage {
   private lastDraw = 0
   private disposed = false
   private intervalMs = FRAME_INTERVAL_MS
-  private frameStartedAt = 0
+  private readonly rig: CameraRig
+  private snapCamera = true
+  private motion = new InterpolatedFrame(DEFAULT_DOCK)
   private currentRunId: string | null = null
   private lastSeq: number | null = null
-  private prevPose = { ...DEFAULT_DOCK }
-  private nextPose = { ...DEFAULT_DOCK }
-  private displayPose = { ...DEFAULT_DOCK }
-  private prevExpected = { ...DEFAULT_DOCK }
-  private nextExpected = { ...DEFAULT_DOCK }
-  private displayExpected = { ...DEFAULT_DOCK }
   private world: WorldSnapshot | null = null
 
   static isSupported(): boolean {
@@ -51,6 +49,7 @@ export class TwinStage {
   constructor(
     private readonly container: HTMLElement,
     renderer?: THREE.WebGLRenderer,
+    onPresetChange?: (mode: CameraPreset) => void,
   ) {
     this.renderer =
       renderer ??
@@ -71,8 +70,7 @@ export class TwinStage {
     container.appendChild(this.renderer.domElement)
     this.scene.background = new THREE.Color(SCENE_BACKGROUND)
     this.scene.fog = new THREE.FogExp2(SCENE_BACKGROUND, 0.023)
-    this.camera.position.set(0, 11.7, 8.8)
-    this.camera.lookAt(0, 0, 0)
+    this.rig = new CameraRig(this.camera, this.renderer.domElement, onPresetChange)
     const hemi = new THREE.HemisphereLight(0xd4e9f9, 0x273446, 1.55)
     this.key.position.set(5.5, 11, 4.5)
     this.key.castShadow = true
@@ -141,13 +139,28 @@ export class TwinStage {
       this.dockLight.position.set(world.dock.x, 0.5, -world.dock.y)
     }
     this.setLayers(this.layers)
-    const dock = world?.dock ?? DEFAULT_DOCK
-    this.currentRunId = null
-    this.lastSeq = null
-    this.prevPose = this.nextPose = this.displayPose = { ...dock }
-    this.prevExpected = this.nextExpected = this.displayExpected = { ...dock }
+    this.rig.setWorld(world)
+    this.setDisplayState(null)
   }
 
+  setCamera(mode: CameraPreset, snap = false) {
+    this.rig.setPreset(mode, { snap })
+  }
+  setDisplayState(frame: TelemetryFrame | null) {
+    if (this.disposed) return
+    if (frame) {
+      this.applyFrame(frame, { snap: true, appendTrail: false })
+      return
+    }
+    this.currentRunId = null
+    this.lastSeq = null
+    this.snapCamera = true
+    this.motion = new InterpolatedFrame(this.world?.dock ?? DEFAULT_DOCK)
+    this.scan?.setScan(null)
+    this.rover?.reset()
+    this.arena?.setActive([])
+    this.clearTrails()
+  }
   setLayers(layers: LayerState) {
     this.layers = layers
     this.trails.group.visible = layers.trails
@@ -168,18 +181,18 @@ export class TwinStage {
   setSpeed(speed: number) {
     this.intervalMs = FRAME_INTERVAL_MS / Math.min(4, Math.max(0.5, speed))
   }
-  applyFrame(frame: TelemetryFrame, opts?: { snap?: boolean; appendTrail?: boolean }) {
+  applyFrame(
+    frame: TelemetryFrame,
+    opts?: { snap?: boolean; intervalMs?: number; appendTrail?: boolean },
+  ) {
     if (this.disposed) return
     const same = frame.runId === this.currentRunId
     if (same && !opts?.snap && this.lastSeq !== null && frame.seq <= this.lastSeq) return
     const snap = opts?.snap || !same || this.lastSeq === null
     this.currentRunId = frame.runId
     this.lastSeq = frame.seq
-    this.frameStartedAt = performance.now()
-    this.prevPose = snap ? frame.pose : this.displayPose
-    this.nextPose = frame.pose
-    this.prevExpected = snap ? frame.expectedPose : this.displayExpected
-    this.nextExpected = frame.expectedPose
+    this.motion.accept(frame, performance.now(), opts?.intervalMs ?? this.intervalMs, Boolean(snap))
+    this.snapCamera ||= Boolean(snap)
     this.arena?.setActive(frame.activeObstacles)
     this.rover?.frame(frame, Boolean(snap))
     if (opts?.appendTrail !== false) this.trails.append(frame)
@@ -200,6 +213,7 @@ export class TwinStage {
     this.rover?.dispose()
     this.scan?.dispose()
     this.trails.dispose()
+    this.rig.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
     this.renderer.domElement.remove()
@@ -224,11 +238,7 @@ export class TwinStage {
       h = this.container.clientHeight
     if (w > 0 && h > 0) {
       this.renderer.setSize(w, h, false)
-      this.camera.aspect = w / h
-      const scale = Math.max(1, 1.63 / this.camera.aspect)
-      this.camera.position.set(0, 11.7 * scale, 8.8 * scale)
-      this.camera.lookAt(0, 0, 0)
-      this.camera.updateProjectionMatrix()
+      this.rig.resize(w, h)
     }
     this.schedule()
   }
@@ -243,12 +253,12 @@ export class TwinStage {
       return
     const dt = this.lastDraw ? Math.min(0.1, (now - this.lastDraw) / 1000) : 0
     this.lastDraw = now
-    const alpha = (now - this.frameStartedAt) / this.intervalMs
-    this.displayPose = lerpPose(this.prevPose, this.nextPose, alpha)
-    this.displayExpected = lerpPose(this.prevExpected, this.nextExpected, alpha)
-    this.rover?.pose(this.displayPose, this.displayExpected)
+    const { pose, expectedPose, alpha } = this.motion.sample(now)
+    this.rover?.pose(pose, expectedPose)
     this.rover?.update(alpha)
-    this.scan?.pose(this.displayPose)
+    this.scan?.pose(pose)
+    this.rig.tick(dt, this.currentRunId === null ? null : pose, { snap: this.snapCamera })
+    this.snapCamera = false
     this.arena?.update(dt)
     this.renderer.render(this.scene, this.camera)
     this.schedule()

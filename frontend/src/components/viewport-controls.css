@@ -1,11 +1,11 @@
 .twin-frame {
   position: relative;
 }
-.twin-layer-controls {
+:is(.twin-layer-controls, .twin-camera-controls) {
   position: absolute;
   z-index: 1;
   left: 12px;
-  bottom: 12px;
+
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -15,10 +15,10 @@
   border-radius: 8px;
   padding: 3px;
 }
-.twin-frame:has(.stage-fallback) .twin-layer-controls {
+.twin-frame:has(.stage-fallback) :is(.twin-layer-controls, .twin-camera-controls) {
   display: none;
 }
-.twin-layer-controls button {
+:is(.twin-layer-controls, .twin-camera-controls) button {
   border: 1px solid transparent;
   background: transparent;
   border-radius: 5px;
@@ -28,12 +28,19 @@
   font-size: 12px;
   font-weight: 600;
 }
-.twin-layer-controls button[aria-pressed='true'] {
+:is(.twin-layer-controls, .twin-camera-controls) button[aria-pressed='true'] {
   color: #c9f6ef;
   background: #1c393d;
   border-color: #315157;
 }
-.twin-layer-controls button:focus-visible {
+:is(.twin-layer-controls, .twin-camera-controls) button:focus-visible {
   outline: 2px solid #8feaff;
   outline-offset: 2px;
+}
+
+.twin-layer-controls {
+  bottom: 12px;
+}
+.twin-camera-controls {
+  top: 12px;
 }

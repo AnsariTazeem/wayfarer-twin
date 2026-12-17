@@ -6,7 +6,7 @@ import {
   CAMERAS,
   CAMERA_TWEEN_SECONDS,
   cameraEase,
-  chaseBlend,
+  dampChase,
   chasePose,
   type CameraPreset,
 } from './cameraPresets'
@@ -20,6 +20,8 @@ export class CameraRig {
   private readonly desired = { position: new Vector3(), target: new Vector3() }
   private readonly fromPosition = new Vector3()
   private readonly fromTarget = new Vector3()
+  private readonly positionVelocity = new Vector3()
+  private readonly targetVelocity = new Vector3()
   private world: CameraWorld | null = null
   private elapsed: number | null = null
   private snapNextTick = false
@@ -70,6 +72,8 @@ export class CameraRig {
     if (this.disposed) return
     const changed = mode !== this.mode
     this.mode = mode
+    this.positionVelocity.set(0, 0, 0)
+    this.targetVelocity.set(0, 0, 0)
     this.snapNextTick = mode !== 'free' && !!options?.snap
     if (mode === 'free') {
       this.elapsed = null
@@ -101,18 +105,25 @@ export class CameraRig {
     this.locate(displayedPose)
     const { position, target } = this.desired
     this.clampView(position, target)
-    if (this.elapsed !== null) {
+    if (options?.snap || this.snapNextTick) {
+      this.elapsed = null
+      this.snapNextTick = false
+      this.positionVelocity.set(0, 0, 0)
+      this.targetVelocity.set(0, 0, 0)
+      this.camera.position.copy(position)
+      this.controls.target.copy(target)
+    } else if (this.elapsed !== null) {
       this.elapsed += dt
       const alpha = cameraEase(this.elapsed / CAMERA_TWEEN_SECONDS)
       this.camera.position.lerpVectors(this.fromPosition, position, alpha)
       this.controls.target.lerpVectors(this.fromTarget, target, alpha)
       if (alpha >= 1) this.elapsed = null
+    } else if (this.mode === 'chase') {
+      dampChase(this.camera.position, this.positionVelocity, position, dt)
+      dampChase(this.controls.target, this.targetVelocity, target, dt)
     } else {
-      const alpha =
-        this.mode === 'chase' && !this.snapNextTick && !options?.snap ? chaseBlend(dt) : 1
-      this.snapNextTick = false
-      this.camera.position.lerp(position, alpha)
-      this.controls.target.lerp(target, alpha)
+      this.camera.position.copy(position)
+      this.controls.target.copy(target)
     }
     this.clampView(this.camera.position, this.controls.target)
     this.camera.lookAt(this.controls.target)
