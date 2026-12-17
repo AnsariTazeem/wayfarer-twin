@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { Pause, Play, StepBack, StepForward } from 'lucide-react'
 import { useCallback, useId, useRef } from 'react'
 
 import {
@@ -57,7 +57,7 @@ export function PlaybackBar({ replay, state, selectedEventSeq, onSelectEvent }: 
           disabled={!available || playheadS <= 0}
           onClick={() => replay.stepFrame(-1)}
         >
-          <ChevronLeft size={15} aria-hidden="true" />
+          <StepBack size={16} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -66,7 +66,7 @@ export function PlaybackBar({ replay, state, selectedEventSeq, onSelectEvent }: 
           disabled={!available}
           onClick={replay.toggle}
         >
-          {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+          {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
           {playing ? 'Pause' : 'Play'}
         </button>
         <button
@@ -76,10 +76,10 @@ export function PlaybackBar({ replay, state, selectedEventSeq, onSelectEvent }: 
           disabled={!available || playheadS >= (source.frames.at(-1)?.t ?? 0)}
           onClick={() => replay.stepFrame(1)}
         >
-          <ChevronRight size={15} aria-hidden="true" />
+          <StepForward size={16} aria-hidden="true" />
         </button>
         <span className="playback-time" data-testid="playhead-time">
-          {playheadS.toFixed(2)} s / {duration.toFixed(2)} s
+          <strong>{playheadS.toFixed(2)} s</strong> / {duration.toFixed(2)} s
         </span>
         <label className="playback-rate">
           Playback speed
