@@ -1,8 +1,9 @@
-import { CirclePlay, CircleStop } from 'lucide-react'
+import { CirclePlay, CircleStop, History, Radio } from 'lucide-react'
 import { ScenarioLibrary } from './ScenarioLibrary'
 import { formatMetric } from './missionModel'
 import type { MissionController } from './useMissionControls'
 import './mission.css'
+import './mission-desk.css'
 
 export function MissionActions({ control }: { control: MissionController }) {
   const {
@@ -71,7 +72,7 @@ export function MissionControls({ control }: { control: MissionController }) {
     hasSavedRun,
   } = control
   return (
-    <div className="mission-controls">
+    <div className="mission-controls mission-desk">
       <div role="group" aria-label="View mode" className="mission-switch">
         <button
           className="button"
@@ -80,6 +81,7 @@ export function MissionControls({ control }: { control: MissionController }) {
           aria-pressed={!replay}
           onClick={() => onModeChange('live')}
         >
+          <Radio size={15} aria-hidden="true" />
           Live
         </button>
         <button
@@ -88,26 +90,32 @@ export function MissionControls({ control }: { control: MissionController }) {
           aria-pressed={replay}
           onClick={() => onModeChange('replay')}
         >
+          <History size={15} aria-hidden="true" />
           Replay
         </button>
       </div>
       {!replay ? (
         <>
           <div className="mission-run-status">
-            <span
-              className="mission-tag"
-              data-tone={activeRun && online && !stale ? 'good' : activeRun ? 'warn' : undefined}
-              role="status"
-              aria-label="Simulator status"
-              data-testid="status-pill"
-            >
-              {state}
-            </span>
-            {activeRun ? <span>{activeRun.scenarioName}</span> : null}
-            <span className="mission-clock" data-testid="live-clock" aria-label="Simulation time">
-              {formatMetric(liveFrame?.t, 2)}
-              {liveFrame ? ' s' : ''}
-            </span>
+            <div>
+              <span className="desk-label">Simulator</span>
+              <span
+                className="mission-tag"
+                data-tone={activeRun && online && !stale ? 'good' : activeRun ? 'warn' : undefined}
+                role="status"
+                aria-label="Simulator status"
+                data-testid="status-pill"
+              >
+                {state}
+              </span>
+            </div>
+            <div>
+              <span className="desk-label">Sim time</span>
+              <span className="mission-clock" data-testid="live-clock" aria-label="Simulation time">
+                {formatMetric(liveFrame?.t, 2)}
+                {liveFrame ? ' s' : ''}
+              </span>
+            </div>
           </div>
           <div className="mission-control-grid">
             <label>

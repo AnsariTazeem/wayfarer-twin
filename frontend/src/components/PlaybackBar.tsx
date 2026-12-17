@@ -1,4 +1,4 @@
-import { Pause, Play, StepBack, StepForward } from 'lucide-react'
+import { Gauge, Pause, Play, StepBack, StepForward } from 'lucide-react'
 import { useCallback, useId, useRef } from 'react'
 
 import {
@@ -49,40 +49,50 @@ export function PlaybackBar({ replay, state, selectedEventSeq, onSelectEvent }: 
 
   return (
     <section className="playback-bar" aria-label="Saved run playback" data-testid="playback-bar">
-      <div className="playback-controls">
-        <button
-          type="button"
-          className="button button-secondary"
-          aria-label="Previous frame"
-          disabled={!available || playheadS <= 0}
-          onClick={() => replay.stepFrame(-1)}
-        >
-          <StepBack size={16} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="button button-primary"
-          data-testid="btn-play"
-          disabled={!available}
-          onClick={replay.toggle}
-        >
-          {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-          {playing ? 'Pause' : 'Play'}
-        </button>
-        <button
-          type="button"
-          className="button button-secondary"
-          aria-label="Next frame"
-          disabled={!available || playheadS >= (source.frames.at(-1)?.t ?? 0)}
-          onClick={() => replay.stepFrame(1)}
-        >
-          <StepForward size={16} aria-hidden="true" />
-        </button>
+      <div className="playback-heading">
+        <label htmlFor={available ? id : undefined}>Replay timeline</label>
         <span className="playback-time" data-testid="playhead-time">
           <strong>{playheadS.toFixed(2)} s</strong> / {duration.toFixed(2)} s
         </span>
+      </div>
+      <div className="playback-controls">
+        <div className="playback-shuttle" role="group" aria-label="Frame transport">
+          <button
+            type="button"
+            className="button button-secondary"
+            aria-label="Previous frame"
+            disabled={!available || playheadS <= 0}
+            onClick={() => replay.stepFrame(-1)}
+          >
+            <StepBack size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="button button-primary"
+            data-testid="btn-play"
+            disabled={!available}
+            onClick={replay.toggle}
+          >
+            {playing ? (
+              <Pause size={16} aria-hidden="true" />
+            ) : (
+              <Play size={16} aria-hidden="true" />
+            )}
+            {playing ? 'Pause' : 'Play'}
+          </button>
+          <button
+            type="button"
+            className="button button-secondary"
+            aria-label="Next frame"
+            disabled={!available || playheadS >= (source.frames.at(-1)?.t ?? 0)}
+            onClick={() => replay.stepFrame(1)}
+          >
+            <StepForward size={16} aria-hidden="true" />
+          </button>
+        </div>
         <label className="playback-rate">
-          Playback speed
+          <Gauge size={15} aria-hidden="true" />
+          <span>Playback speed</span>
           <select
             value={speed}
             onChange={(event) => replay.setSpeed(Number(event.target.value) as ReplaySpeed)}
@@ -98,9 +108,6 @@ export function PlaybackBar({ replay, state, selectedEventSeq, onSelectEvent }: 
       </div>
       {available ? (
         <>
-          <label htmlFor={id} className="playback-label">
-            Replay timeline
-          </label>
           <div className="playback-timeline">
             <input
               id={id}
