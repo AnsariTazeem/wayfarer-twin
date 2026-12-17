@@ -1,86 +1,108 @@
 # Wayfarer Twin
 
-**A 3D digital twin dashboard for an autonomous differential-drive rover.**
+**A 3D digital twin dashboard for a simulated differential-drive rover.**
 
-Wayfarer Twin mirrors a simulated rover in a browser-based 3D twin, streams its telemetry live,
-plots the sensor and motion data, and replays recorded runs. It shows the difference between the
-rover's observed pose, an ideal-condition reference twin and wheel odometry.
+A rover can be following the right mission and still be slipping, losing sensor readings, or
+slowing down under load. Wayfarer Twin puts the rover’s motion, sensor readings and mission events
+on the same simulation timeline so you can see what happened and what changed.
 
-> **Status:** under active development.
+- **Watch the mission.** Start one of six seeded scenarios, change the simulation rate and inspect
+  the arena with follow, overhead and orbit cameras.
+- **Compare three paths.** See the rover’s estimated position, an ideal-condition reference and
+  the track estimated from wheel rotation alone.
+- **Investigate a change.** Pair the position and heading errors with motion, charge, temperature
+  and the event feed from the same run.
+- **Reopen a run.** Inspect saved frames and events after the run ends, or download a self-contained
+  JSON export through the API.
 
-## What it does
+No physical hardware, robot connection or real-world benchmark is required.
 
-- **Live 3D twin** — arena, rover, LiDAR scan, motion trails, obstacles and a ghost of the expected
-  path, rendered with Three.js.
-- **Live telemetry** — pose, velocity, wheel speeds, IMU, LiDAR, battery and thermal metrics over
-  WebSocket.
-- **Mission Control panels** — subsystem health, telemetry charts and a LiDAR polar view.
-- **Replay** — scrub, step and seek through recorded runs with synchronized 3D, charts and events.
-- **Expected vs observed** — an ideal-condition reference twin compared against the localized robot,
-  exposing drift and slip.
-- **Scenario library** — deterministic seeded runs covering nominal patrol, wheel slip, blocked
-  route, sensor fault, battery/thermal stress and aggressive courier driving.
-- **Run archive** — completed runs stored in SQLite, with export and delete.
+## Try a scenario
 
-## Stack
+| Scenario | What changes | What to look for |
+| --- | --- | --- |
+| Nominal Patrol | Baseline route with no injected fault | Closely aligned tracks and a completed dock return |
+| Wheel Slip | A low-traction patch | Wheel odometry diverges; the observed and reference tracks separate |
+| Blocked Route | A temporary crate crosses the route | Guarded stop, then resumption once the route is clear |
+| Sensor Fault | LiDAR drops and growing gyro bias | Missing scans and increasing heading error |
+| Battery & Thermal | Low starting charge and less effective cooling | Temperature warning, return-to-dock and motor derating |
+| Aggressive Courier | Higher speed and sharper turns | A faster trip with more tracking error than nominal |
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | React, TypeScript, Vite, Three.js |
-| Charts | Custom Canvas renderer |
-| Backend | Python 3.12, FastAPI, WebSockets |
-| Storage | SQLite (WAL) |
-| Simulation | Deterministic differential-drive rover model with wheel slip, motor lag, LiDAR, IMU, encoders, battery and thermal models |
+The [scenario guide](docs/scenarios.md) explains what the numbers mean, lists each default seed
+and separates test expectations from measurements.
 
-## Getting started
+## Run locally
 
-### Prerequisites
+Install Python 3.12 and Node.js 24. From the repository root:
 
-- Python 3.12
-- Node.js 20 or newer (developed with Node 24)
-
-### Backend
-
-```bash
+```sh
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r backend/requirements-dev.txt
+# Activate: source .venv/bin/activate (macOS/Linux)
+# Activate: .\.venv\Scripts\Activate.ps1 (PowerShell)
+python -m pip install -r backend/requirements.txt
 cd backend
-uvicorn app.main:app --reload --port 8000 --no-access-log
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Health check: <http://127.0.0.1:8000/api/health>. The application writes structured events to
-stdout. The launch above disables raw server access logs. The local Prometheus scrape endpoint is
-`/metrics`; set `METRICS_ENABLED=false` if it is not in use. Do not route scrapes to a public ingress.
+Open a second terminal from the repository root:
 
-### Frontend
-
-```bash
+```sh
 cd frontend
 npm ci
 npm run dev
 ```
 
-The dev server proxies `/api` and `/ws` to the backend at `127.0.0.1:8000`.
+Open <http://localhost:5173/>, select a scenario in Mission Control and start the simulation.
+Check the backend at <http://127.0.0.1:8000/api/health> if the dashboard stays disconnected.
+Vite proxies `/api` and `/ws` so the browser can use a single address in development.
 
-For a single-server preview, build the frontend with `npm run build`, then start the backend
-and open <http://127.0.0.1:8000/>. FastAPI serves `frontend/dist` by default; set `STATIC_DIR`
-to an absolute path to serve a build from elsewhere.
+For a single-server local preview, run `npm run build` from `frontend/`, then start the backend
+and open <http://127.0.0.1:8000/>. The build must exist when the backend starts.
 
-### Tests and checks
+## How it works
 
-```bash
-cd backend && pytest
-cd frontend && npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build
+The Python simulation advances on fixed ticks. FastAPI serves the control and archive APIs and
+streams live frames over WebSocket. SQLite records runs and their events. React and Three.js
+display the active or saved run; the viewport and timelines share the selected run and its
+simulation time.
+
+| Contract | What it carries |
+| --- | --- |
+| Telemetry frame | Simulation time, three poses, tracking errors, commanded and measured motion, LiDAR, IMU, wheel and battery readings |
+| Mission event | Timestamp, severity and details for a milestone, fault or state change |
+| Run export | Run metadata, scenario and arena snapshots, events, summary and ordered frames |
+
+Read the [architecture](docs/architecture.md), [telemetry schema](docs/telemetry-schema.md),
+[API reference](docs/api.md), or [operations guide](docs/operations.md).
+
+## Verify changes
+
+Run the backend checks from `backend/` with the Python environment active:
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m ruff check .
+python -m ruff format --check .
+python -m pytest
 ```
 
-## Architecture
+From `frontend/` after `npm ci`:
 
-See [docs/architecture.md](docs/architecture.md) for the system context, components, data flow and
-deployment topology, and [docs/telemetry-schema.md](docs/telemetry-schema.md) for the telemetry
-contract, generated types and fixture layout.
+```sh
+npm run lint
+npm run format:check
+npm run typecheck
+npm run test
+npm run build
+```
 
-## License
+The [schema regeneration steps](docs/telemetry-schema.md#telemetry-contract-v10) also run in CI.
 
-[MIT](LICENSE)
+## Hosting and license
+
+The application can serve a built SPA and the API from one process. It has no built-in
+authentication; bind it to loopback for local use and do not expose the control or archive
+endpoints to the public internet without access controls. See the [operations guide](docs/operations.md).
+
+The project is [MIT licensed](LICENSE). Browser assets produced by the build include applicable
+third-party notices under `licenses/`.
