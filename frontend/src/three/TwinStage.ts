@@ -5,6 +5,9 @@ import type { Pose, TelemetryFrame, WorldSnapshot } from '../types/generated'
 import { buildArena, type ArenaScene } from './arenaMesh'
 
 import { buildRover, type RoverScene } from './rover'
+import { TrailSet } from './trailRibbon'
+import { LidarScan } from './lidar'
+import { DEFAULT_LAYERS, type LayerState } from './layers'
 
 const FRAME_INTERVAL_MS = 50
 const SCENE_BACKGROUND = 0x101b26
@@ -14,6 +17,9 @@ export class TwinStage {
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 85)
+  private readonly trails = new TrailSet()
+  private scan: LidarScan | null = null
+  private layers: LayerState = { ...DEFAULT_LAYERS }
   private rover: RoverScene | null = null
   private robotKey = ''
   private readonly key = new THREE.DirectionalLight(0xfff0d5, 2.7)
@@ -87,6 +93,7 @@ export class TwinStage {
     rim.position.set(-7, 6, -6)
     const warm = new THREE.PointLight(0xffb071, 9, 7, 2)
     warm.position.set(4.6, 2.3, 2.6)
+    this.scene.add(this.trails.group)
     this.scene.add(hemi, this.key, rim, this.dockLight, warm)
     this.resizeObserver =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(this.resize) : null
@@ -112,6 +119,16 @@ export class TwinStage {
       }
     }
     this.rover?.reset()
+    this.trails.clear()
+    if (this.scan) {
+      this.scene.remove(this.scan.group)
+      this.scan.dispose()
+      this.scan = null
+    }
+    if (world) {
+      this.scan = new LidarScan(world.lidarSpec, world.robot.lidarMount.forwardM)
+      this.scene.add(this.scan.group)
+    }
     this.world = world
     if (this.arena) {
       this.scene.remove(this.arena.group)
@@ -123,6 +140,7 @@ export class TwinStage {
       this.scene.add(this.arena.group)
       this.dockLight.position.set(world.dock.x, 0.5, -world.dock.y)
     }
+    this.setLayers(this.layers)
     const dock = world?.dock ?? DEFAULT_DOCK
     this.currentRunId = null
     this.lastSeq = null
@@ -130,10 +148,27 @@ export class TwinStage {
     this.prevExpected = this.nextExpected = this.displayExpected = { ...dock }
   }
 
+  setLayers(layers: LayerState) {
+    this.layers = layers
+    this.trails.group.visible = layers.trails
+    this.scan?.setEnabled(layers.lidar)
+    if (this.rover) this.rover.ghost.visible = layers.ghost
+    this.arena?.setLayer('labels', layers.labels)
+    this.arena?.setLayer('route', layers.route)
+  }
+  prepareReplayTrails(frames: readonly TelemetryFrame[]) {
+    this.trails.sync(frames)
+  }
+  revealTrails(count: number) {
+    this.trails.reveal(count)
+  }
+  clearTrails() {
+    this.trails.clear()
+  }
   setSpeed(speed: number) {
     this.intervalMs = FRAME_INTERVAL_MS / Math.min(4, Math.max(0.5, speed))
   }
-  applyFrame(frame: TelemetryFrame, opts?: { snap?: boolean }) {
+  applyFrame(frame: TelemetryFrame, opts?: { snap?: boolean; appendTrail?: boolean }) {
     if (this.disposed) return
     const same = frame.runId === this.currentRunId
     if (same && !opts?.snap && this.lastSeq !== null && frame.seq <= this.lastSeq) return
@@ -147,6 +182,8 @@ export class TwinStage {
     this.nextExpected = frame.expectedPose
     this.arena?.setActive(frame.activeObstacles)
     this.rover?.frame(frame, Boolean(snap))
+    if (opts?.appendTrail !== false) this.trails.append(frame)
+    this.scan?.setScan(frame.sensors.lidar)
   }
   dispose() {
     if (this.disposed) return
@@ -161,6 +198,8 @@ export class TwinStage {
       this.arena.dispose()
     }
     this.rover?.dispose()
+    this.scan?.dispose()
+    this.trails.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
     this.renderer.domElement.remove()
@@ -209,6 +248,7 @@ export class TwinStage {
     this.displayExpected = lerpPose(this.prevExpected, this.nextExpected, alpha)
     this.rover?.pose(this.displayPose, this.displayExpected)
     this.rover?.update(alpha)
+    this.scan?.pose(this.displayPose)
     this.arena?.update(dt)
     this.renderer.render(this.scene, this.camera)
     this.schedule()
