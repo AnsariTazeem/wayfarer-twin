@@ -143,6 +143,18 @@ describe('App', () => {
 
     expect(screen.getByRole('heading', { name: 'Wayfarer Twin' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Mission Control' })).toBeInTheDocument()
+    const tools = within(screen.getByRole('complementary', { name: 'Mission tools' }))
+    expect(tools.getByRole('button', { name: 'Start run' })).toBeDisabled()
+    expect(tools.getByRole('region', { name: 'Event feed' })).toBeInTheDocument()
+    const signals = within(screen.getByRole('complementary', { name: 'Run inspector' }))
+    expect(signals.getByRole('region', { name: 'Telemetry timeline' })).toBeInTheDocument()
+    expect(signals.getByRole('region', { name: 'Telemetry' })).toBeInTheDocument()
+    const arena = within(screen.getByRole('region', { name: 'Rover arena' }))
+    const controlsLink = arena.getByRole('link', { name: 'Run controls' })
+    expect(controlsLink).toHaveAttribute(
+      'href',
+      '#' + tools.getByRole('region', { name: 'Mission Control' }).id,
+    )
     const navigation = within(screen.getByRole('navigation', { name: 'Workspace' }))
     expect(navigation.getByRole('link', { name: 'Mission Control' })).toHaveAttribute(
       'href',

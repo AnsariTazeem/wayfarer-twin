@@ -1,4 +1,4 @@
-import { Archive, Clock3, PanelsTopLeft, Radio, RadioTower, Unplug } from 'lucide-react'
+import { Archive, ArrowDown, Box, Clock3, Radio, RadioTower, Unplug } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { HintTooltip } from './components/ShellPrimitives'
@@ -367,21 +367,21 @@ export default function App() {
     : 0
 
   return (
-    <div className="app-shell">
+    <div className="app-shell studio-shell">
       <a className="skip-link" href="#mission-control">
         Skip to mission control
       </a>
-      <header className="top-bar workspace-header">
+      <header className="top-bar workspace-header studio-header">
         <div className="brand">
           <WayfarerMark size={28} className="workspace-mark" />
           <div>
             <h1>Wayfarer Twin</h1>
-            <p className="brand-subtitle">Digital twin dashboard</p>
+            <p className="brand-subtitle">Rover simulation studio</p>
           </div>
         </div>
         <nav className="navigation" aria-label="Workspace">
           <a href="#mission-control">
-            <PanelsTopLeft aria-hidden="true" size={16} /> Mission Control
+            <Box aria-hidden="true" size={16} /> Mission Control
           </a>
           <a href="#saved-runs">
             <Archive aria-hidden="true" size={16} /> Run Archive
@@ -405,107 +405,93 @@ export default function App() {
         </div>
         <div className="actions top-actions">
           <WorkspaceAppearance />
-          <MissionActions control={control} />
         </div>
       </header>
 
       <main
         id="mission-control"
-        className="layout"
+        className="studio-layout"
         tabIndex={-1}
         aria-label="Mission Control workspace"
       >
-        <div className="workspace">
-          <section
-            ref={arenaRegion}
-            tabIndex={-1}
-            className="panel stage-panel"
-            aria-labelledby="arena-title"
-          >
-            <div className="panel-heading">
-              <div>
-                <p className="eyebrow">Twin viewport</p>
-                <h2 id="arena-title">Rover arena</h2>
-              </div>
+        <section
+          ref={arenaRegion}
+          tabIndex={-1}
+          className="studio-stage stage-panel"
+          aria-labelledby="arena-title"
+        >
+          <header className="studio-stage-heading panel-heading">
+            <div>
+              <p className="eyebrow">{sourceLabel}</p>
+              <h2 id="arena-title">Rover arena</h2>
             </div>
-            <dl className="run-context" aria-label="Displayed run">
-              <div className="context-source">
-                <dt>Source</dt>
-                <dd>{sourceLabel}</dd>
-              </div>
-              <div>
-                <dt>Scenario</dt>
-                <dd>{displayRun?.scenarioName ?? 'No run selected'}</dd>
-              </div>
-              <div>
-                <dt>Run time</dt>
-                <dd className={time ? 'context-reading' : undefined}>
-                  {time ? 't = ' + time : 'No frame yet'}
-                </dd>
-              </div>
-              {displayRun && speed !== null ? (
-                <div>
-                  <dt>{replayView ? 'Playback speed' : 'Run speed'}</dt>
-                  <dd>{speed}×</dd>
-                </div>
-              ) : null}
-              {displayRun ? (
-                <div className="context-id">
-                  <dt>Run ID</dt>
-                  <dd>{displayRun.id}</dd>
-                </div>
-              ) : null}
-            </dl>
+            <a className="studio-setup-link" href="#studio-setup">
+              Run controls <ArrowDown aria-hidden="true" size={14} />
+            </a>
+          </header>
+          <div className="studio-viewport">
             <Viewport
               store={store}
               world={world}
               replayView={replayView}
               locatedFrame={selected?.located ? selected.frame : null}
             />
-            {viewMode === 'replay' ? (
-              <PlaybackBar
-                replay={replay}
-                state={replayState}
-                selectedEventSeq={selected?.event.eventSeq}
-                onSelectEvent={(event) => selectEvent(event, 'timeline')}
-              />
-            ) : null}
-            {selected?.origin === 'timeline' ? location : null}
-          </section>
-          <section
-            className="panel chart-slot"
-            data-testid="mission-charts"
-            aria-labelledby="chart-title"
-          >
-            <div className="panel-heading">
-              <div>
-                <p className="eyebrow">Mission stream</p>
-                <h2 id="chart-title">Telemetry timeline</h2>
-              </div>
+          </div>
+          <dl className="studio-stage-context run-context" aria-label="Displayed run">
+            <div className="context-source">
+              <dt>Source</dt>
+              <dd>{sourceLabel}</dd>
             </div>
-            <ChartPane
-              store={store}
-              world={world}
-              replayView={replayView}
-              onSeek={replayView?.run ? replay.seek : undefined}
+            <div>
+              <dt>Scenario</dt>
+              <dd>{displayRun?.scenarioName ?? 'No run selected'}</dd>
+            </div>
+            <div>
+              <dt>Run time</dt>
+              <dd className={time ? 'context-reading' : undefined}>
+                {time ? 't = ' + time : 'No frame yet'}
+              </dd>
+            </div>
+            {displayRun && speed !== null ? (
+              <div>
+                <dt>{replayView ? 'Playback speed' : 'Run speed'}</dt>
+                <dd>{speed}×</dd>
+              </div>
+            ) : null}
+            {displayRun ? (
+              <div className="context-id">
+                <dt>Run ID</dt>
+                <dd>{displayRun.id}</dd>
+              </div>
+            ) : null}
+          </dl>
+          {viewMode === 'replay' ? (
+            <PlaybackBar
+              replay={replay}
+              state={replayState}
+              selectedEventSeq={selected?.event.eventSeq}
+              onSelectEvent={(event) => selectEvent(event, 'timeline')}
             />
-          </section>
-        </div>
-
-        <aside className="sidebar" aria-label="Run inspector">
+          ) : null}
+          {selected?.origin === 'timeline' ? location : null}
+        </section>
+        <aside className="studio-mission" aria-label="Mission tools" tabIndex={0}>
           <section
-            className="panel inspector"
+            id="studio-setup"
+            tabIndex={-1}
+            className="studio-section studio-setup"
             data-testid="mission-controls"
             aria-labelledby="inspector-title"
           >
             <div className="panel-heading">
               <div>
-                <p className="eyebrow">Run controls</p>
+                <p className="eyebrow">Mission setup</p>
                 <h2 id="inspector-title">Mission Control</h2>
               </div>
             </div>
             <div className="panel-body">
               <MissionControls control={control} />
+              <MissionActions control={control} />
               {catalogError ? (
                 <button className="button button-secondary" type="button" onClick={retryCatalog}>
                   Try again
@@ -520,17 +506,9 @@ export default function App() {
               ) : null}
             </div>
           </section>
-
-          <section
-            className="panel inspector"
-            data-testid="sidebar-sensors"
-            aria-labelledby="telemetry-title"
-          >
+          <section className="studio-section studio-path-key" aria-labelledby="path-key-title">
             <div className="panel-heading">
-              <div>
-                <p className="eyebrow">Health inspector</p>
-                <h2 id="telemetry-title">Telemetry</h2>
-              </div>
+              <h2 id="path-key-title">Path key</h2>
             </div>
             <div className="panel-body">
               <ul className="track-legend" aria-label="Path legend">
@@ -538,6 +516,64 @@ export default function App() {
                 <li className="ideal">Ideal reference</li>
                 <li className="odometry">Wheel odometry</li>
               </ul>
+            </div>
+          </section>
+          <section
+            className="studio-section studio-events"
+            data-testid="event-feed"
+            aria-labelledby="event-title"
+          >
+            <div className="panel-heading">
+              <div>
+                <p className="eyebrow">Mission log</p>
+                <h2 id="event-title">Event feed</h2>
+              </div>
+            </div>
+            <div className="panel-body">
+              <EventFeed
+                runId={displayRun?.id ?? null}
+                mode={viewMode}
+                events={source.events}
+                playheadS={source.playheadS}
+                onSelectEvent={replayView?.run ? (event) => selectEvent(event, 'feed') : undefined}
+                selectedEventSeq={selected?.event.eventSeq}
+                durationS={savedReplay?.durationS}
+                detail={selected?.origin === 'feed' ? location : null}
+              />
+            </div>
+          </section>
+        </aside>
+        <aside className="studio-signals" aria-label="Run inspector" tabIndex={0}>
+          <section
+            className="studio-section studio-chart-section chart-slot"
+            data-testid="mission-charts"
+            aria-labelledby="chart-title"
+          >
+            <div className="panel-heading">
+              <div>
+                <p className="eyebrow">Signals</p>
+                <h2 id="chart-title">Telemetry timeline</h2>
+              </div>
+            </div>
+            <ChartPane
+              store={store}
+              world={world}
+              replayView={replayView}
+              onSeek={replayView?.run ? replay.seek : undefined}
+            />
+          </section>
+          <section
+            className="studio-section studio-telemetry"
+            data-testid="sidebar-sensors"
+            aria-labelledby="telemetry-title"
+          >
+            <div className="panel-heading">
+              <div>
+                <p className="eyebrow">Instruments</p>
+                <h2 id="telemetry-title">Telemetry</h2>
+              </div>
+            </div>
+            <div className="panel-body">
               {viewMode === 'live' && live.activeRun && !displayFrame ? (
                 <p className="hint" role="status">
                   Waiting for the first telemetry frame.
@@ -571,32 +607,13 @@ export default function App() {
               <TelemetryHud frame={displayFrame} world={source.world} />
             </div>
           </section>
-          <section
-            className="panel inspector"
-            data-testid="event-feed"
-            aria-labelledby="event-title"
-          >
-            <div className="panel-heading">
-              <div>
-                <p className="eyebrow">Mission events</p>
-                <h2 id="event-title">Event feed</h2>
-              </div>
-            </div>
-            <div className="panel-body">
-              <EventFeed
-                runId={displayRun?.id ?? null}
-                mode={viewMode}
-                events={source.events}
-                playheadS={source.playheadS}
-                onSelectEvent={replayView?.run ? (event) => selectEvent(event, 'feed') : undefined}
-                selectedEventSeq={selected?.event.eventSeq}
-                durationS={savedReplay?.durationS}
-                detail={selected?.origin === 'feed' ? location : null}
-              />
-            </div>
-          </section>
         </aside>
-        <div id="saved-runs" ref={archiveRegion} className="run-archive-slot" tabIndex={-1}>
+        <div
+          id="saved-runs"
+          ref={archiveRegion}
+          className="studio-archive run-archive-slot"
+          tabIndex={-1}
+        >
           <RunArchive
             list={archive.list}
             detail={archive.detail}

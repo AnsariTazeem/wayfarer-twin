@@ -6,6 +6,7 @@ import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import { getAppearance } from './theme/appearance'
 import './styles.css'
+import './styles/studio.css'
 
 getAppearance()
 
