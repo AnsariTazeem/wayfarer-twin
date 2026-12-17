@@ -1,17 +1,11 @@
 import type { ConnectionStatus } from '../hooks/useLiveSocket'
 import { FrameJournal } from '../lib/frameJournal'
 import { initialLiveState, reduceLive, type LiveState } from '../lib/wsReducer'
-import type { FramesResponse, RunDetail, TelemetryFrame } from '../types/generated'
+import type { TelemetryFrame } from '../types/generated'
 import type { WsMessage } from '../types/ws'
 
 const HUD_PERIOD_MS = 100
 const STALE_AFTER_MS = 1000
-
-export interface ArchiveSelection {
-  detail: RunDetail
-  frames: FramesResponse
-  previewTimeS?: number
-}
 
 export type ViewMode = 'live' | 'replay'
 
@@ -20,14 +14,12 @@ interface RawSnapshot {
   live: LiveState
   history: readonly TelemetryFrame[]
   liveSpeed: number
-  archive: ArchiveSelection | null
 }
 
 interface HudSnapshot {
   viewMode: ViewMode
   live: LiveState
   liveSpeed: number
-  archive: ArchiveSelection | null
   connection: ConnectionStatus
   stale: boolean
 }
@@ -41,13 +33,11 @@ export function createDashboardStore() {
     live: initialLiveState,
     history: journal.frames,
     liveSpeed: 1,
-    archive: null,
   }
   let hud: HudSnapshot = {
     viewMode: 'live',
     live: initialLiveState,
     liveSpeed: 1,
-    archive: null,
     connection: 'connecting',
     stale: false,
   }
@@ -66,7 +56,6 @@ export function createDashboardStore() {
       viewMode: raw.viewMode,
       live: raw.live,
       liveSpeed: raw.liveSpeed,
-      archive: raw.archive,
     }
     signalHud()
   }
@@ -104,31 +93,11 @@ export function createDashboardStore() {
     }
   }
 
-  const selectArchive = (archive: ArchiveSelection | null) => {
-    raw = { ...raw, archive, viewMode: archive ? 'replay' : raw.viewMode }
-    rawListeners.forEach((listener) => listener())
-    flushHud()
-  }
-
   const setViewMode = (viewMode: ViewMode) => {
     if (viewMode === raw.viewMode) return
     raw = { ...raw, viewMode }
     rawListeners.forEach((listener) => listener())
     flushHud()
-  }
-
-  const seekArchive = (runId: string, seconds: number) => {
-    const archive = raw.archive
-    if (
-      raw.viewMode !== 'replay' ||
-      !archive ||
-      archive.detail.id !== runId ||
-      !Number.isFinite(seconds)
-    )
-      return
-    const previewTimeS = Math.max(0, seconds)
-    if (archive.previewTimeS === previewTimeS) return
-    selectArchive({ ...archive, previewTimeS })
   }
 
   const confirmLiveSpeed = (runId: string, liveSpeed: number): boolean => {
@@ -181,9 +150,7 @@ export function createDashboardStore() {
   return {
     receive,
     setConnection,
-    selectArchive,
     setViewMode,
-    seekArchive,
     confirmLiveSpeed,
     dispose,
     getRaw: () => raw,

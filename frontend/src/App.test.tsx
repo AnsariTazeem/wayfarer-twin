@@ -238,18 +238,31 @@ describe('App', () => {
 
     expect(await screen.findByText(/3 frames · 2 events/)).toBeInTheDocument()
     expect(screen.getByText('Last saved frame t = 0.10 s · seq 2')).toBeInTheDocument()
-    expect(screen.getByText('t = 0.10 s')).toBeInTheDocument()
     expect(fetchCall(`/api/runs/${TEST_RUN_ID}`)).toBeTruthy()
     expect(fetchCall(`/api/runs/${TEST_RUN_ID}/frames`)).toBeTruthy()
+    const playback = within(screen.getByTestId('playback-bar'))
+    expect(playback.getByRole('button', { name: 'Pause' })).toBeEnabled()
     const events = within(screen.getByTestId('event-feed'))
     fireEvent.click(events.getByRole('button', { name: /Run started/u }))
     expect(screen.getByText('t = 0.00 s')).toBeInTheDocument()
+    expect(playback.getByRole('button', { name: 'Play' })).toBeEnabled()
+    fireEvent.click(playback.getByRole('button', { name: 'Next frame' }))
+    expect(screen.getByText('t = 0.05 s')).toBeInTheDocument()
+    fireEvent.change(playback.getByRole('combobox', { name: 'Playback speed' }), {
+      target: { value: '4' },
+    })
+    fireEvent.keyDown(document, { key: 'End' })
+    expect(screen.getByText('t = 1.00 s')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Home' })
+    expect(playback.getByTestId('playhead-time')).toHaveTextContent('0.00 s / 1.00 s')
   })
-  it('uses one exact archived frame for the charts and existing saved preview cursor', async () => {
+  it('uses one exact archived frame for the charts and canonical replay clock', async () => {
     server.runs = [makeRunListItem()]
     server.frames.push(makeFrame(3))
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
+    fireEvent.keyDown(document, { key: 'End' })
     const charts = within(screen.getByTestId('mission-charts'))
     const scopeReadings = () => charts.getAllByLabelText('Values at current time')
     await waitFor(() => {
@@ -274,7 +287,7 @@ describe('App', () => {
     const x = 43 + (300 - 86) * 0.53
     fireEvent.pointerDown(plot, { pointerId: 1, clientX: x, button: 0 })
     fireEvent.pointerUp(plot, { pointerId: 1, clientX: x, button: 0 })
-    expect(screen.getByText('t = 0.05 s')).toBeInTheDocument()
+    expect(screen.getByText('t = 0.08 s')).toBeInTheDocument()
     expect(scopeReadings().map((item) => item.getAttribute('data-frame-seq'))).toEqual([
       '1',
       '1',
@@ -288,7 +301,6 @@ describe('App', () => {
 
     fireEvent.keyDown(plot, { key: 'ArrowRight' })
     fireEvent.keyDown(plot, { key: 'Enter' })
-    expect(screen.getByText('t = 0.10 s')).toBeInTheDocument()
     expect(scopeReadings().map((item) => item.getAttribute('data-frame-seq'))).toEqual([
       '2',
       '2',
@@ -302,8 +314,7 @@ describe('App', () => {
     const runButton = await screen.findByRole('button', { name: /Nominal Patrol/ })
     fireEvent.click(runButton)
     const displayed = screen.getByLabelText('Displayed run')
-    expect(await within(displayed).findByText('Saved view')).toBeInTheDocument()
-    expect(screen.getByText('t = 0.10 s')).toBeInTheDocument()
+    expect(await within(displayed).findByText('Replay')).toBeInTheDocument()
 
     const next = makeRunMeta({ id: 'subsequent-run', scenarioName: 'New live scenario', speed: 2 })
     const socket = FakeWebSocket.instances[0]
@@ -317,7 +328,7 @@ describe('App', () => {
       })
       socket.emit({ type: 'frame', runId: next.id, frame: makeFrame(140, { runId: next.id }) })
     })
-    expect(within(displayed).getByText('Saved view')).toBeInTheDocument()
+    expect(within(displayed).getByText('Replay')).toBeInTheDocument()
     expect(screen.queryByText('Live-only event')).not.toBeInTheDocument()
     expect(screen.queryByText('t = 7.00 s')).not.toBeInTheDocument()
     const chartScope = within(screen.getByTestId('mission-charts'))

@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 
 import { TwinStage } from '../three/TwinStage'
+import type { ReplayPoses } from '../replay/replaySource'
 import type { TelemetryFrame, WorldSnapshot } from '../types/generated'
 
 import { DEFAULT_LAYERS, LAYER_LABELS, toggleLayer, type Layer } from '../three/layers'
@@ -22,6 +23,7 @@ interface TwinViewportProps {
   speed: number
   history?: readonly TelemetryFrame[]
   revealCount?: number
+  replay?: { poses: ReplayPoses | null; seekVersion: number }
 }
 
 function showFallback(container: HTMLElement): HTMLParagraphElement {
@@ -33,7 +35,14 @@ function showFallback(container: HTMLElement): HTMLParagraphElement {
   return note
 }
 
-export function TwinViewport({ frame, world, speed, history, revealCount }: TwinViewportProps) {
+export function TwinViewport({
+  frame,
+  world,
+  speed,
+  history,
+  revealCount,
+  replay,
+}: TwinViewportProps) {
   const [camera, setCamera] = useState<CameraPreset>('overview')
   const [layers, toggle] = useReducer(toggleLayer, DEFAULT_LAYERS)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -73,13 +82,17 @@ export function TwinViewport({ frame, world, speed, history, revealCount }: Twin
   useEffect(() => {
     const stage = stageRef.current
     if (!stage) return
-    if (!frame || revealCount !== undefined) stage.setDisplayState(frame)
-    else stage.applyFrame(frame, { appendTrail: !history })
+    if (replay) stage.applyReplay(frame, replay.poses, replay.seekVersion)
+    else {
+      stage.resumeLive()
+      if (!frame || revealCount !== undefined) stage.setDisplayState(frame)
+      else stage.applyFrame(frame, { appendTrail: !history })
+    }
     if (history) {
       stage.prepareReplayTrails(history)
       stage.revealTrails(revealCount ?? history.length)
     }
-  }, [frame, world, history, revealCount])
+  }, [frame, world, history, revealCount, replay])
   useEffect(() => {
     stageRef.current?.setLayers(layers)
   }, [layers])

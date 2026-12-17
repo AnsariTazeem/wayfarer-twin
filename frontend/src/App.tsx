@@ -1,7 +1,8 @@
 import { Activity, Archive, Radio, Waypoints } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { HintTooltip, MetricValue } from './components/ShellPrimitives'
+import { PlaybackBar } from './components/PlaybackBar'
 import { MissionCharts } from './components/charts/MissionCharts'
 import { MissionActions, MissionControls } from './components/mission/MissionControls'
 import { TelemetryHud } from './components/mission/TelemetryHud'
@@ -11,7 +12,10 @@ import { TwinViewport } from './components/TwinViewport'
 import { useLiveSocket } from './hooks/useLiveSocket'
 import { api, ApiError } from './lib/api'
 import { createDashboardStore, type DashboardStore, type ViewMode } from './state/dashboardStore'
-import { selectDisplaySource } from './state/displaySource'
+import { selectLiveDisplay, selectReplayDisplay, type DisplaySource } from './state/displaySource'
+import { makeReplaySource } from './replay/replaySource'
+import { createReplayStore } from './replay/replayStore'
+import { useReplayTransport } from './replay/useReplayTransport'
 import type { RunListItem, ScenarioInfo, StartRunRequest, WorldSnapshot } from './types/generated'
 import type { WsMessage } from './types/ws'
 
@@ -36,9 +40,14 @@ function formatStartedAt(iso: string): string {
   return date.toISOString().slice(0, 19).replace('T', ' ') + ' UTC'
 }
 
-function Viewport({ store, world }: { store: DashboardStore; world: WorldSnapshot | null }) {
+interface PaneProps {
+  store: DashboardStore
+  world: WorldSnapshot | null
+  replayView: DisplaySource | null
+}
+function Viewport({ store, world, replayView }: PaneProps) {
   const raw = useSyncExternalStore(store.subscribeRaw, store.getRaw)
-  const source = selectDisplaySource(raw, world)
+  const source = replayView ?? selectLiveDisplay(raw, world)
   return (
     <TwinViewport
       frame={source.frame}
@@ -46,23 +55,28 @@ function Viewport({ store, world }: { store: DashboardStore; world: WorldSnapsho
       speed={source.speed ?? 1}
       history={source.history}
       revealCount={source.visibleCount}
+      replay={source.replay}
     />
   )
 }
 
-function ChartPane({ store, world }: { store: DashboardStore; world: WorldSnapshot | null }) {
+function ChartPane({
+  store,
+  world,
+  replayView,
+  onSeek,
+}: PaneProps & { onSeek?: (seconds: number) => void }) {
   const raw = useSyncExternalStore(store.subscribeRaw, store.getRaw)
-  const source = selectDisplaySource(raw, world)
-  const savedRun = raw.viewMode === 'replay' ? source.run?.id : undefined
+  const source = replayView ?? selectLiveDisplay(raw, world)
   return (
     <MissionCharts
-      key={raw.viewMode + ':' + (source.run?.id ?? 'no-run')}
+      key={(replayView ? 'replay' : 'live') + ':' + (source.run?.id ?? 'no-run')}
       frames={source.history}
       frameVersion={source.history.at(-1)?.seq ?? -1}
       events={source.events}
       timeS={source.playheadS ?? source.frame?.t ?? null}
       displayFrame={source.frame}
-      onSeek={savedRun ? (seconds) => store.seekArchive(savedRun, seconds) : undefined}
+      onSeek={onSeek}
     />
   )
 }
@@ -70,7 +84,11 @@ function ChartPane({ store, world }: { store: DashboardStore; world: WorldSnapsh
 export default function App() {
   const [store] = useState(createDashboardStore)
   const snapshot = useSyncExternalStore(store.subscribeHud, store.getHud)
-  const { live, liveSpeed, archive, connection, stale, viewMode } = snapshot
+  const { live, liveSpeed, connection, stale, viewMode } = snapshot
+  const [replay] = useState(createReplayStore)
+  const replayState = useSyncExternalStore(replay.subscribe, replay.getSnapshot)
+  const archive = replayState.source
+  useReplayTransport(replay, viewMode === 'replay', replayState.playing)
   const [scenarios, setScenarios] = useState<ScenarioInfo[]>([])
   const [runs, setRuns] = useState<RunListItem[]>([])
   const [world, setWorld] = useState<WorldSnapshot | null>(null)
@@ -153,8 +171,14 @@ export default function App() {
     if (mode === 'live') {
       archiveRequest.current += 1
       setArchivePending(null)
+      replay.pause()
+      store.setViewMode('live')
+      return
     }
-    store.setViewMode(mode)
+    if (store.getRaw().viewMode === 'replay') return
+    store.setViewMode('replay')
+    const id = replay.getSnapshot().source?.runId ?? runs[0]?.id
+    if (id) void handleSelectRun(id)
   }
   const retryCatalog = () => {
     setCatalogState('loading')
@@ -188,16 +212,10 @@ export default function App() {
     try {
       const [detail, frames] = await Promise.all([api.getRun(runId), api.getFrames(runId)])
       if (archiveRequest.current !== version) return
-      if (
-        detail.id !== runId ||
-        detail.status === 'running' ||
-        frames.runId !== runId ||
-        frames.frames.some((frame) => frame.runId !== runId) ||
-        detail.events.some((event) => event.runId !== runId)
-      ) {
-        throw new Error('The saved telemetry does not match this run.')
-      }
-      store.selectArchive({ detail, frames })
+      if (detail.id !== runId) throw new Error('The saved telemetry does not match this run.')
+      const saved = makeReplaySource(detail, frames)
+      replay.load(saved)
+      store.setViewMode('replay')
     } catch (error) {
       if (archiveRequest.current === version) setArchiveError(describeError(error))
     } finally {
@@ -205,10 +223,15 @@ export default function App() {
     }
   }
 
-  const archiveLastFrame = archive?.frames.frames.at(-1) ?? null
-  const source = selectDisplaySource(snapshot, world)
+  const archiveLastFrame = archive?.frames.at(-1) ?? null
+  const replayView = useMemo(
+    () => (viewMode === 'replay' ? selectReplayDisplay(replayState, world) : null),
+    [replayState, viewMode, world],
+  )
+  const source = replayView ?? selectLiveDisplay(snapshot, world)
   const { run: displayRun, frame: displayFrame, speed, modeLabel: mode } = source
-  const time = displayFrame ? displayFrame.t.toFixed(2) + ' s' : null
+  const shownTime = source.playheadS ?? displayFrame?.t
+  const time = shownTime === undefined ? null : shownTime.toFixed(2) + ' s'
   const connectionLabel =
     stale && connection === 'online' ? 'Telemetry stale' : CONNECTION_LABELS[connection]
   const finished = viewMode === 'live' ? live.finished : null
@@ -300,7 +323,8 @@ export default function App() {
                 <h2 id="arena-title">Rover arena</h2>
               </div>
             </div>
-            <Viewport store={store} world={world} />
+            <Viewport store={store} world={world} replayView={replayView} />
+            {viewMode === 'replay' ? <PlaybackBar replay={replay} state={replayState} /> : null}
             <div className="stage-caption">
               <span>{displayRun?.scenarioName ?? 'Arena overview'}</span>
               <span className="data-value">
@@ -333,7 +357,12 @@ export default function App() {
                 <h2 id="chart-title">Telemetry timeline</h2>
               </div>
             </div>
-            <ChartPane store={store} world={world} />
+            <ChartPane
+              store={store}
+              world={world}
+              replayView={replayView}
+              onSeek={replayView?.run ? replay.seek : undefined}
+            />
           </section>
         </div>
 
@@ -429,11 +458,7 @@ export default function App() {
                 mode={viewMode}
                 events={source.events}
                 playheadS={source.playheadS}
-                onSeek={
-                  viewMode === 'replay' && displayRun
-                    ? (seconds) => store.seekArchive(displayRun.id, seconds)
-                    : undefined
-                }
+                onSeek={replayView?.run ? replay.seekEvent : undefined}
               />
             </div>
           </section>
@@ -504,9 +529,9 @@ export default function App() {
                     {archive.detail.durationS !== null
                       ? ' · ' + archive.detail.durationS.toFixed(2) + ' s'
                       : ''}{' '}
-                    · {archive.frames.frames.length} frame
-                    {archive.frames.frames.length === 1 ? '' : 's'} · {archive.detail.events.length}{' '}
-                    event{archive.detail.events.length === 1 ? '' : 's'}
+                    · {archive.frames.length} frame
+                    {archive.frames.length === 1 ? '' : 's'} · {archive.detail.events.length} event
+                    {archive.detail.events.length === 1 ? '' : 's'}
                   </p>
                   {archiveLastFrame ? (
                     <p className="hint">

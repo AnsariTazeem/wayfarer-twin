@@ -3,7 +3,7 @@ import { indexAtOrBefore, type ReplaySource } from './replaySource'
 export const REPLAY_SPEEDS = [0.25, 0.5, 1, 2, 4] as const
 export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number]
 
-interface ReplayState {
+export interface ReplayState {
   readonly source: ReplaySource | null
   readonly playheadS: number
   readonly playing: boolean

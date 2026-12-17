@@ -1,35 +1,31 @@
-import type { Event, TelemetryFrame, WorldSnapshot } from '../types/generated'
+import { resolveReplayCursor, type ReplayPoses } from '../replay/replaySource'
+import type { ReplayState } from '../replay/replayStore'
+import type { Event, RunDetail, RunMeta, TelemetryFrame, WorldSnapshot } from '../types/generated'
 import type { DashboardStore } from './dashboardStore'
 
 const NO_EVENTS: readonly Event[] = []
-export const NO_FRAMES: readonly TelemetryFrame[] = []
+const NO_FRAMES: readonly TelemetryFrame[] = []
 
 type Snapshot = ReturnType<DashboardStore['getHud']> | ReturnType<DashboardStore['getRaw']>
 
-export function selectDisplaySource(snapshot: Snapshot, baseWorld: WorldSnapshot | null) {
-  const { live, archive, viewMode, liveSpeed } = snapshot
-  if (viewMode === 'replay') {
-    const run = archive?.detail ?? null
-    const history = archive?.frames.frames ?? NO_FRAMES
-    let index = history.length - 1
-    const seek = archive?.previewTimeS
-    if (seek !== undefined) {
-      while (index >= 0 && history[index].t > seek) index--
-    }
-    const frame = history[index] ?? null
-    return {
-      run,
-      history,
-      frame,
-      visibleCount: index + 1,
-      playheadS: seek ?? frame?.t ?? undefined,
-      events: run?.events ?? NO_EVENTS,
-      world: run?.world ?? baseWorld,
-      speed: run?.speed ?? null,
-      modeLabel: run ? 'Saved view' : 'Replay',
-    }
-  }
+export interface DisplaySource {
+  run: RunMeta | RunDetail | null
+  history: readonly TelemetryFrame[]
+  frame: TelemetryFrame | null
+  events: readonly Event[]
+  world: WorldSnapshot | null
+  speed: number | null
+  modeLabel: string
+  playheadS?: number
+  visibleCount?: number
+  replay?: { poses: ReplayPoses | null; seekVersion: number }
+}
 
+export function selectLiveDisplay(
+  snapshot: Snapshot,
+  baseWorld: WorldSnapshot | null,
+): DisplaySource {
+  const { live, liveSpeed } = snapshot
   const run = live.activeRun ?? live.finished?.run ?? null
   const history =
     'history' in snapshot && snapshot.history[0]?.runId === run?.id ? snapshot.history : NO_FRAMES
@@ -40,8 +36,27 @@ export function selectDisplaySource(snapshot: Snapshot, baseWorld: WorldSnapshot
     events: run ? live.events : NO_EVENTS,
     world: run?.world ?? baseWorld,
     speed: liveSpeed,
-    visibleCount: undefined,
-    playheadS: undefined,
     modeLabel: live.activeRun ? 'Live run' : run ? 'Finished run' : 'Idle',
+  }
+}
+
+export function selectReplayDisplay(
+  state: ReplayState,
+  baseWorld: WorldSnapshot | null,
+): DisplaySource {
+  const source = state.source
+  const cursor = source ? resolveReplayCursor(source, state.playheadS) : null
+  const run = source?.detail ?? null
+  return {
+    run,
+    history: source?.frames ?? NO_FRAMES,
+    frame: cursor?.frame ?? null,
+    visibleCount: cursor?.trailCount ?? 0,
+    playheadS: cursor?.playheadS,
+    events: run?.events ?? NO_EVENTS,
+    world: run?.world ?? baseWorld,
+    speed: source ? state.speed : null,
+    modeLabel: 'Replay',
+    replay: { poses: cursor?.poses ?? null, seekVersion: state.seekVersion },
   }
 }
