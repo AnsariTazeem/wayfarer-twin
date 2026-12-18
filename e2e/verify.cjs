@@ -119,6 +119,7 @@ async function api(origin, route, { body, status = 200 } = {}) {
 async function pageFor(browser, origin, viewport) {
   const context = await browser.newContext({
     viewport,
+    colorScheme: 'dark',
     reducedMotion: 'reduce',
   })
   const page = await context.newPage()
