@@ -106,8 +106,16 @@ class Database:
         *,
         metrics: Metrics | None = None,
         event_log: EventLogger | None = None,
+        max_size_bytes: int | None = None,
     ) -> None:
+        if max_size_bytes is not None and (
+            not isinstance(max_size_bytes, int)
+            or isinstance(max_size_bytes, bool)
+            or max_size_bytes <= 0
+        ):
+            raise ValueError("SQLite size limit must be a positive integer")
         self.path = Path(path)
+        self._max_size_bytes = max_size_bytes
         self._metrics = metrics
         self._event_log = event_log or EventLogger()
         self._writer: aiosqlite.Connection | None = None
@@ -125,6 +133,8 @@ class Database:
             await conn.execute_fetchall("PRAGMA synchronous = NORMAL")
             await conn.execute_fetchall("PRAGMA busy_timeout = 5000")
             await conn.execute_fetchall("PRAGMA foreign_keys = ON")
+            if self._max_size_bytes is not None:
+                await self._limit_database_pages(conn, self._max_size_bytes)
             await conn.commit()
             await self._migrate(conn)
             recovered = await self._recover_orphans()
@@ -133,6 +143,18 @@ class Database:
             self._writer = None
             await conn.close()
             raise
+
+    @staticmethod
+    async def _limit_database_pages(conn: aiosqlite.Connection, limit_bytes: int) -> None:
+        """Limit pages on the only writer. WAL and SHM sidecars are not covered."""
+        page_size = int((await conn.execute_fetchall("PRAGMA page_size"))[0][0])
+        max_pages = limit_bytes // page_size
+        if max_pages < 1:
+            raise ValueError("SQLite size limit must allow at least one database page")
+        # PRAGMA syntax does not accept bind parameters; max_pages is a computed integer.
+        effective = await conn.execute_fetchall(f"PRAGMA max_page_count = {max_pages}")
+        if int(effective[0][0]) > max_pages:
+            raise RuntimeError("Existing SQLite database exceeds its configured size limit")
 
     async def _migrate(self, conn: aiosqlite.Connection) -> None:
         rows = await conn.execute_fetchall("PRAGMA user_version")

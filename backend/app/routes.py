@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request, Response
 
 from app.database import Database, DeleteRunResult
 from app.errors import ApiError
+from app.guest_workspaces import GuestWorkspace
 from app.schemas import (
     ErrorCode,
     ExportBundle,
@@ -29,13 +30,22 @@ from app.sim.engine import RunEngine
 router = APIRouter(prefix="/api")
 
 
+def _guest_workspace(request: Request) -> GuestWorkspace | None:
+    guest: GuestWorkspace | None = getattr(request.state, "guest_workspace", None)
+    if guest is None and request.app.state.settings.hosted_guest_enabled:
+        raise ApiError(401, ErrorCode.ACCESS_DENIED, "A temporary workspace is required")
+    return guest
+
+
 def _engine(request: Request) -> RunEngine:
-    engine: RunEngine = request.app.state.engine
+    guest = _guest_workspace(request)
+    engine: RunEngine = guest.engine if guest else request.app.state.engine
     return engine
 
 
 def _database(request: Request) -> Database:
-    database: Database = request.app.state.db
+    guest = _guest_workspace(request)
+    database: Database = guest.db if guest else request.app.state.db
     return database
 
 

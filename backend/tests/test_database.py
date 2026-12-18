@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from statistics import median
@@ -49,6 +50,55 @@ async def test_fresh_database_uses_wal_and_schema_version_one(tmp_path: Path) ->
         assert ("index", "idx_runs_started") in names
     finally:
         await db.close()
+
+
+async def test_opt_in_size_limit_caps_writer_pages_and_rolls_back_full_write(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "limited.db"
+    limit = 128 * 1024 + 31
+    db = Database(path, max_size_bytes=limit)
+    await db.connect()
+    try:
+        writer = db._require_writer()
+        page_size = (await writer.execute_fetchall("PRAGMA page_size"))[0][0]
+        max_pages = (await writer.execute_fetchall("PRAGMA max_page_count"))[0][0]
+        assert max_pages == limit // page_size
+
+        async with db._write_transaction() as conn:
+            await conn.execute("CREATE TABLE size_probe (payload BLOB)")
+            await conn.execute("INSERT INTO size_probe VALUES (zeroblob(128))")
+        with pytest.raises(aiosqlite.OperationalError) as full:
+            async with db._write_transaction() as conn:
+                await conn.execute("INSERT INTO size_probe VALUES (zeroblob(?))", (limit * 2,))
+        assert full.value.sqlite_errorcode == sqlite3.SQLITE_FULL
+        async with db._reader() as reader:
+            rows = await reader.execute_fetchall("SELECT length(payload) FROM size_probe")
+            assert [row[0] for row in rows] == [128]
+        async with db._write_transaction() as conn:
+            await conn.execute("INSERT INTO size_probe VALUES (zeroblob(64))")
+    finally:
+        await db.close()
+    assert path.stat().st_size <= limit
+
+
+async def test_size_limit_is_opt_in_and_refuses_an_already_oversized_file(tmp_path: Path) -> None:
+    path = tmp_path / "uncapped.db"
+    db = Database(path)
+    await db.connect()
+    try:
+        async with db._write_transaction() as conn:
+            await conn.execute("CREATE TABLE size_probe (payload BLOB)")
+            await conn.execute("INSERT INTO size_probe VALUES (zeroblob(262144))")
+    finally:
+        await db.close()
+    assert path.stat().st_size > 128 * 1024
+
+    bounded = Database(path, max_size_bytes=128 * 1024)
+    with pytest.raises(RuntimeError, match="exceeds its configured size limit"):
+        await bounded.connect()
+    await bounded.close()
+    assert path.stat().st_size > 128 * 1024
 
 
 async def test_create_flush_finish_roundtrip(database: Database) -> None:

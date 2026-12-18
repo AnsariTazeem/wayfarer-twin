@@ -58,9 +58,16 @@ class ConnectionManager:
         return json.dumps(message, separators=(",", ":"), allow_nan=False)
 
     async def connect(
-        self, websocket: WebSocket, hello_factory: Callable[[], dict[str, Any]]
+        self,
+        websocket: WebSocket,
+        hello_factory: Callable[[], dict[str, Any]],
+        *,
+        subprotocol: str | None = None,
     ) -> None:
-        await websocket.accept()
+        if subprotocol is None:
+            await websocket.accept()
+        else:
+            await websocket.accept(subprotocol=subprotocol)
         queue: asyncio.Queue[str] = asyncio.Queue(maxsize=self._max_queue_size)
         # Build the hello and register the client without yielding: hello is
         # always the first message and captures every frame emitted before

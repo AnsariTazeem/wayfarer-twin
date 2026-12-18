@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager, suppress
@@ -20,6 +21,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.config import MAX_SPEED, MIN_SPEED, Settings
 from app.database import Database
 from app.errors import ApiError
+from app.guest_access import LIVE_PROTOCOL, HostedGuestMiddleware, accept_guest_socket
+from app.guest_workspaces import GuestRegistry, GuestWorkspace
 from app.hub import ConnectionManager
 from app.logging_setup import EventLogger, LogEvent
 from app.metrics import Metrics
@@ -127,14 +130,51 @@ def _validation_message(exc: RequestValidationError) -> str:
     return f"{field}: {detail}" if field else detail
 
 
+async def _receive_live(websocket: WebSocket) -> None:
+    while True:
+        # Client-to-server messages are ignored by contract.
+        await websocket.receive_text()
+
+
+async def _wait_for_live_close(websocket: WebSocket, session: GuestWorkspace) -> bool:
+    """Return true when a hosted session expires or is revoked."""
+    reader = asyncio.create_task(_receive_live(websocket))
+    revoke = asyncio.create_task(session.revoked.wait())
+    try:
+        done, _ = await asyncio.wait(
+            (reader, revoke), timeout=session.remaining(), return_when=asyncio.FIRST_COMPLETED
+        )
+        if reader in done:
+            reader.result()
+            return False
+        return True
+    finally:
+        for task in (reader, revoke):
+            task.cancel()
+        await asyncio.gather(reader, revoke, return_exceptions=True)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the service. Tests pass explicit settings; production reads env."""
     resolved = settings or Settings.from_env()
-    metrics = Metrics() if resolved.metrics_enabled else None
+    hosted = resolved.hosted_guest_enabled
+    metrics = Metrics() if resolved.metrics_enabled and not hosted else None
     event_log = EventLogger()
+    registry = GuestRegistry(resolved, event_log) if hosted else None
+    origin = resolved.hosted_frontend_origin
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        application.state.settings = resolved
+        if registry is not None:
+            application.state.guest_registry = registry
+            registry.start()
+            try:
+                yield
+            finally:
+                await registry.close()
+            return
+
         database = Database(resolved.database_path, metrics=metrics, event_log=event_log)
         try:
             await database.connect()
@@ -146,7 +186,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.db = database
         application.state.hub = hub
         application.state.engine = engine
-        application.state.settings = resolved
         await engine.start()
         event_log.emit(__name__, LogEvent.APP_START)
         try:
@@ -161,17 +200,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version="0.1.0",
         description="Digital twin dashboard for a simulated differential-drive rover.",
         lifespan=lifespan,
+        docs_url=None if hosted else "/docs",
+        redoc_url=None if hosted else "/redoc",
+        openapi_url=None if hosted else "/openapi.json",
     )
     application.include_router(api_router)
+    if registry is not None:
+        assert origin is not None
+        application.add_middleware(HostedGuestMiddleware, registry=registry, origin=origin)
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=resolved.allowed_origins,
+        allow_origins=(origin,) if origin is not None else resolved.allowed_origins,
         allow_methods=("GET", "POST", "DELETE"),
-        allow_headers=("Content-Type",),
+        allow_headers=("Content-Type", "Authorization") if hosted else ("Content-Type",),
     )
     application.add_middleware(_ObservedHttp, metrics=metrics, event_log=event_log)
     static = None
-    if resolved.static_dir is not None and (resolved.static_dir / "index.html").is_file():
+    if (
+        not hosted
+        and resolved.static_dir is not None
+        and (resolved.static_dir / "index.html").is_file()
+    ):
         static = StaticFiles(directory=resolved.static_dir)
 
     @application.exception_handler(StarletteHTTPException)
@@ -201,13 +250,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @application.websocket("/ws/live")
     async def live_socket(websocket: WebSocket) -> None:
-        engine: RunEngine = websocket.app.state.engine
-        hub: ConnectionManager = websocket.app.state.hub
+        session = None
+        if registry is not None:
+            assert origin is not None
+            session = accept_guest_socket(websocket, registry, origin)
+            if session is None:
+                await websocket.close(code=1008)
+                return
+            engine, hub = session.engine, session.hub
+        else:
+            engine = websocket.app.state.engine
+            hub = websocket.app.state.hub
         try:
-            await hub.connect(websocket, engine.hello_message)
-            while True:
-                # Client-to-server messages are ignored by contract.
-                await websocket.receive_text()
+            if session is None:
+                await hub.connect(websocket, engine.hello_message)
+                await _receive_live(websocket)
+            else:
+                await hub.connect(websocket, engine.hello_message, subprotocol=LIVE_PROTOCOL)
+                if await _wait_for_live_close(websocket, session):
+                    await hub.disconnect(websocket)
+                    with suppress(RuntimeError, WebSocketDisconnect):
+                        await websocket.close(code=1008)
         except WebSocketDisconnect:
             pass
         except Exception as exc:
@@ -216,6 +279,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await websocket.close(code=1011)
         finally:
             await hub.disconnect(websocket)
+            if session is not None and registry is not None:
+                registry.release_socket(session)
 
     return application
 

@@ -1,5 +1,34 @@
 {
   "$defs": {
+    "AccessSessionResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "expiresAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "token",
+        "expiresAt"
+      ],
+      "type": "object"
+    },
+    "AccessTicketResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "ticket": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket"
+      ],
+      "type": "object"
+    },
     "Arena": {
       "additionalProperties": false,
       "properties": {
@@ -217,6 +246,11 @@
     "ErrorCode": {
       "enum": [
         "scenario_not_found",
+        "access_denied",
+        "origin_denied",
+        "rate_limited",
+        "capacity_reached",
+        "guest_run_limit",
         "invalid_request",
         "run_not_found",
         "run_active",
@@ -1864,6 +1898,12 @@
     },
     {
       "$ref": "#/$defs/ExportBundle"
+    },
+    {
+      "$ref": "#/$defs/AccessSessionResponse"
+    },
+    {
+      "$ref": "#/$defs/AccessTicketResponse"
     },
     {
       "$ref": "#/$defs/StartRunRequest"
