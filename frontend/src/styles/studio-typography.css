@@ -8,26 +8,26 @@ body {
 }
 
 .studio-header .brand h1 {
-  font-size: var(--type-title);
+  font-size: 1.0625rem;
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.03em;
 }
 
 .studio-header .navigation a {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 600;
   line-height: 1.4;
 }
 
 .studio-header .brand-subtitle,
 .studio-mission .mission-desk .desk-label {
-  font-size: 0.6875rem;
+  font-size: var(--type-caption);
   font-weight: 600;
 }
 
 .studio-stage-heading h2 {
-  font-size: clamp(1.375rem, 2.4vw, 1.875rem);
+  font-size: clamp(1.25rem, 2.2vw, 1.625rem);
   font-weight: 800;
   line-height: 1.12;
   letter-spacing: -0.015em;
@@ -43,7 +43,7 @@ body {
 }
 
 .studio-mission .studio-section > .panel-heading h2 {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: normal;
@@ -51,7 +51,7 @@ body {
 
 .studio-layout .eyebrow,
 .studio-mission .studio-section > .panel-heading .eyebrow {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: 0.02em;
