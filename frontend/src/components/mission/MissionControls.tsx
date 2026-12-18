@@ -1,9 +1,10 @@
-import { CirclePlay, CircleStop, History, Radio } from 'lucide-react'
+import { ArrowLeft, CirclePlay, CircleStop, History } from 'lucide-react'
 import { ScenarioLibrary } from './ScenarioLibrary'
 import { formatMetric } from './missionModel'
 import type { MissionController } from './useMissionControls'
 import './mission.css'
 import './mission-desk.css'
+import '../arena-button.css'
 import './arena-actions.css'
 
 export function MissionActions({ control }: { control: MissionController }) {
@@ -22,30 +23,23 @@ export function MissionActions({ control }: { control: MissionController }) {
   } = control
   return (
     <div className="arena-run-actions" role="group" aria-label="Arena run controls">
-      <div role="group" aria-label="View mode" className="mission-switch">
+      <div role="group" aria-label="View mode">
         <button
-          className="button"
+          className="arena-button"
           type="button"
-          data-testid="nav-mission"
-          aria-pressed={!replay}
-          onClick={() => onModeChange('live')}
+          onClick={() => onModeChange(replay ? 'live' : 'replay')}
         >
-          <Radio size={15} aria-hidden="true" />
-          Live
-        </button>
-        <button
-          className="button"
-          type="button"
-          aria-pressed={replay}
-          onClick={() => onModeChange('replay')}
-        >
-          <History size={15} aria-hidden="true" />
-          Replay
+          {replay ? (
+            <ArrowLeft size={15} aria-hidden="true" />
+          ) : (
+            <History size={15} aria-hidden="true" />
+          )}
+          {replay ? 'Back to arena' : 'Replay'}
         </button>
       </div>
       {replay ? null : activeRun ? (
         <button
-          className="button button-secondary"
+          className="arena-button"
           type="button"
           data-testid="btn-stop"
           disabled={busy || !online}
@@ -56,7 +50,7 @@ export function MissionActions({ control }: { control: MissionController }) {
         </button>
       ) : (
         <button
-          className="button button-primary"
+          className="arena-button arena-button-primary"
           type="button"
           disabled={!selected || Boolean(blockLaunch) || busy || catalogState !== 'ready'}
           onClick={start}

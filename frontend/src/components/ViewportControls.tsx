@@ -2,6 +2,7 @@ import { Box, Focus, Scan, ZoomIn, ZoomOut } from 'lucide-react'
 import { useId } from 'react'
 
 import type { CameraPreset } from '../three/cameraPresets'
+import './arena-button.css'
 import './viewport-controls.css'
 
 const CAMERAS = [
@@ -42,7 +43,7 @@ export function ViewportControls({
                   checked={key === camera}
                   onChange={() => onCameraChange(key)}
                 />
-                <span className="viewport-camera-face">
+                <span className="viewport-camera-face arena-button">
                   <Icon size={16} aria-hidden="true" />
                   <span className="viewport-camera-label">{label}</span>
                 </span>
@@ -51,7 +52,7 @@ export function ViewportControls({
           </div>
         </fieldset>
         <button
-          className="viewport-zoom"
+          className="viewport-zoom arena-button"
           type="button"
           aria-controls={stageId}
           onClick={onToggleZoom}

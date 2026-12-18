@@ -1,0 +1,87 @@
+/* Small, tactile controls for the scene itself, independent of shell navigation. */
+.arena-button {
+  --arena-button-base: #16181e;
+  --arena-button-hover: #1f222a;
+  --arena-button-stroke: #5a5e6a;
+  --arena-button-shadow: #0006;
+  --arena-button-selected: #1a3320;
+  --arena-button-accent: #62d26f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4375rem;
+  min-block-size: 1.875rem;
+  padding: 0 0.6875rem;
+  border: 1.3px solid var(--arena-button-stroke);
+  border-radius: 0.5rem;
+  background: var(--arena-button-base);
+  box-shadow: 0 1.5px var(--arena-button-shadow);
+  color: var(--text-main);
+  font: 600 var(--type-caption) / 1.25 var(--font-data);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    box-shadow 120ms ease-out,
+    transform 120ms ease-out;
+}
+:root[data-theme='light'] .arena-button {
+  --arena-button-base: #fbf7f1;
+  --arena-button-hover: #fff;
+  --arena-button-stroke: #34302b;
+  --arena-button-shadow: #34302b40;
+  --arena-button-selected: #cfe3b2;
+  --arena-button-accent: var(--accent);
+}
+.arena-button > svg {
+  flex: none;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  stroke-width: 1.8;
+}
+.arena-button:hover:not(:disabled),
+.viewport-camera:hover .arena-button {
+  background: var(--arena-button-hover);
+}
+.arena-button:active:not(:disabled),
+.viewport-camera:active .arena-button {
+  transform: translateY(1px);
+  box-shadow: 0 0.5px var(--arena-button-shadow);
+}
+.arena-button-primary:not(:disabled) {
+  background: var(--arena-button-selected);
+  border-color: var(--arena-button-accent);
+}
+.arena-button-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--arena-button-selected) 82%, var(--arena-button-accent));
+}
+.arena-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.arena-button:focus-visible,
+.viewport-camera input:focus-visible + .arena-button {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+@media (max-width: 40rem) {
+  .arena-button {
+    padding-inline: 0.5rem;
+  }
+}
+@media (pointer: coarse) {
+  .arena-button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-button {
+    transition: none;
+  }
+  .arena-button:active:not(:disabled),
+  .viewport-camera:active .arena-button {
+    transform: none;
+  }
+}
