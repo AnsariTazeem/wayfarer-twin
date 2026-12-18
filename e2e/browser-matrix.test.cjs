@@ -21,6 +21,7 @@ const {
   plan,
   planForScope,
 } = require("./browser-matrix.cjs");
+const { launchArgs } = require("./release-driver.cjs");
 
 const revision = "abcde".repeat(8);
 const script = path.join(__dirname, "browser-matrix.cjs");
@@ -45,6 +46,24 @@ test("Ubuntu pilot runs only stock Firefox, with eight fixed cells", () => {
     { browser: "firefox", viewport: "1280x800", scenario: "nominal-patrol" },
   ]);
   assert.equal(new Set(shards.flatMap(matrixCells).map(key)).size, 8);
+});
+
+test("a larger headless desktop is requested only for Windows Chromium release browsers", () => {
+  const screen = "--screen-info={2560x1440}";
+  for (const browser of ["chrome", "edge"]) {
+    assert(launchArgs(browser, { platform: "win32" }).includes(screen));
+    assert(!launchArgs(browser, { platform: "linux" }).includes(screen));
+    assert(
+      !launchArgs(browser, { platform: "win32", headed: true }).includes(
+        screen,
+      ),
+    );
+  }
+  assert.deepEqual(launchArgs("firefox", { platform: "win32" }), ["-headless"]);
+  assert.deepEqual(
+    launchArgs("firefox", { platform: "linux", headed: true }),
+    [],
+  );
 });
 
 test("Ubuntu pilot summary preserves 8 unavailable cells and rejects a Windows report", () => {

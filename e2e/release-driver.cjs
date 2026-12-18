@@ -30,8 +30,23 @@ const releases = {
   ],
 };
 
+const launchArgs = (channel, { headed, platform = process.platform } = {}) => [
+  ...(headed ? [] : [releases[channel][4]]),
+  ...(channel === "firefox"
+    ? []
+    : [
+        "--no-first-run",
+        "--force-device-scale-factor=1",
+        // Give the real headless desktop room to resize. Do not emulate JS
+        // device metrics: WebDriver must still reach the exact CSS viewport.
+        ...(platform === "win32" && !headed
+          ? ["--screen-info={2560x1440}"]
+          : []),
+      ]),
+];
+
 async function launchRelease(channel, { driverPath, binary, headed } = {}) {
-  const [brand, driver, env, optionsKey, headless] = releases[channel];
+  const [brand, driver, env, optionsKey] = releases[channel];
   const executable =
     driverPath ||
     (process.env[env]
@@ -126,12 +141,7 @@ async function launchRelease(channel, { driverPath, binary, headed } = {}) {
           browserName: brand,
           acceptInsecureCerts: false,
           [optionsKey]: {
-            args: [
-              ...(headed ? [] : [headless]),
-              ...(channel === "firefox"
-                ? []
-                : ["--no-first-run", "--force-device-scale-factor=1"]),
-            ],
+            args: launchArgs(channel, { headed }),
             ...(binary ? { binary } : {}),
           },
         },
@@ -200,4 +210,4 @@ async function launchRelease(channel, { driverPath, binary, headed } = {}) {
   }
 }
 
-module.exports = { launchRelease, releases };
+module.exports = { launchArgs, launchRelease, releases };

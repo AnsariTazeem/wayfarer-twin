@@ -82,7 +82,10 @@ with actual release browsers and their vendor WebDrivers: Chrome and Edge on the
 and Mozilla Firefox on the
 [Ubuntu 24.04 image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md)
 with an Xvfb X11 window and Mesa software GL. Reports keep the actual OS, browser version
-and renderer for each shard.
+and renderer for each shard. Windows Chromium browsers request a larger
+[headless virtual screen](https://chromium.googlesource.com/chromium/src/+/main/components/headless/screen_info/README.md)
+so the runner display does not cap the window. WebDriver still resizes the browser window,
+and measured page dimensions must equal the declared CSS viewport before and during each cell.
 The workflow skips repositories that are not public. The compiled
 local bundle and JSON-only evidence expire after one day. There is no push/PR trigger for this
 campaign and no contact with the hosted simulator.
