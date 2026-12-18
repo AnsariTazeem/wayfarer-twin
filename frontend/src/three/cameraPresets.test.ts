@@ -69,10 +69,10 @@ describe('CameraRig', () => {
       expect(changed).toHaveBeenCalledWith('top')
       expect(camera.position.equals(initial)).toBe(true)
       rig.tick(CAMERA_TWEEN_SECONDS / 2, null)
-      expect(camera.position.y).toBeGreaterThan(10.8)
-      const halfHeight = camera.position.y
+      expect(camera.position.x).toBeCloseTo(initial.x / 2)
+      const halfX = camera.position.x
       rig.tick(CAMERA_TWEEN_SECONDS / 2, null)
-      expect(camera.position.y).toBeGreaterThan(halfHeight)
+      expect(camera.position.x).toBeLessThan(halfX)
       expect(camera.getWorldDirection(new Vector3()).y).toBeLessThan(-0.999)
     } finally {
       rig.dispose()
@@ -119,15 +119,15 @@ describe('CameraRig', () => {
     }
   })
 
-  it('cancels a managed move on real orbit input and detaches on disposal', () => {
+  it('keeps presets under wheel input and stops updating on disposal', () => {
     const { canvas, changed, rig, camera } = mountRig()
     rig.setPreset('top')
     rig.tick(0.1, null)
     canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 80, cancelable: true }))
-    expect(rig.preset).toBe('free')
-    expect(changed.mock.calls).toEqual([['top'], ['free']])
+    expect(rig.preset).toBe('top')
+    expect(changed.mock.calls).toEqual([['top']])
     rig.tick(0.7, null)
-    expect(camera.position.y).toBeLessThan(15)
+    expect(camera.position.y).toBeCloseTo(CAMERAS.top.position.y)
     rig.setPreset('overview')
     const saved = camera.position.clone()
     rig.dispose()

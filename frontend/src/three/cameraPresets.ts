@@ -1,7 +1,7 @@
 import { toThreeXZ } from '../lib/pose'
 import type { Pose } from '../types/generated'
 
-export type CameraPreset = 'overview' | 'top' | 'chase' | 'free'
+export type CameraPreset = 'overview' | 'top' | 'chase'
 
 export interface CameraPoint {
   x: number
@@ -15,11 +15,35 @@ export interface CameraView {
 }
 
 export const CAMERAS = {
-  overview: { position: { x: 0, y: 10.8, z: 8.6 }, target: { x: 0, y: 0, z: 0.6 } },
+  overview: { position: { x: 1, y: Math.sqrt(2 / 3), z: 1 }, target: { x: 0, y: 0, z: 0 } },
+  dock: { position: { x: 0, y: 10.8, z: 8.6 }, target: { x: 0, y: 0, z: 0.6 } },
   // A small north-facing tilt avoids a singular lookAt straight down with +Y up.
   top: { position: { x: 0, y: 15.5, z: 0.01 }, target: { x: 0, y: 0, z: 0 } },
-} as const satisfies Readonly<Record<'overview' | 'top', CameraView>>
+} as const satisfies Readonly<Record<'overview' | 'top' | 'dock', CameraView>>
 
+// A long lens and a 45°/30° view keep metric squares close to 2:1 diamonds.
+export const OVERVIEW_FOV = 22
+const TAN_HALF_FOV = Math.tan((OVERVIEW_FOV * Math.PI) / 360)
+
+/** Fit all four floor corners into 85% of the available frame, including perspective. */
+export function overviewDistance(width: number, depth: number, aspect: number): number {
+  const halfW = width / 2,
+    halfD = depth / 2
+  let distance = 0
+  for (const x of [-halfW, halfW]) {
+    for (const z of [-halfD, halfD]) {
+      const across = (x - z) * Math.SQRT1_2
+      const away = (x + z) * Math.SQRT1_2
+      const towardCamera = (away * Math.sqrt(3)) / 2
+      distance = Math.max(
+        distance,
+        towardCamera +
+          Math.max(Math.abs(across) / aspect, Math.abs(away) / 2) / (TAN_HALF_FOV * 0.85),
+      )
+    }
+  }
+  return distance
+}
 export const CAMERA_TWEEN_SECONDS = 0.55
 export const CHASE_DISTANCE_M = 2.7
 export const CHASE_HEIGHT_M = 1.85
