@@ -213,7 +213,7 @@ it('does not resume an earlier tab workspace after remount', async () => {
 it('downloads hosted archive exports with authorization rather than an archive URL in the DOM', async () => {
   const fetch = paths()
   vi.stubGlobal('fetch', fetch)
-  const create = vi.fn(() => 'blob:https://demo-ui.example/export-test')
+  const create = vi.fn<(blob: Blob) => string>(() => 'blob:https://demo-ui.example/export-test')
   const revoke = vi.fn()
   const BaseUrl = URL
   vi.stubGlobal(
@@ -238,7 +238,10 @@ it('downloads hosted archive exports with authorization rather than an archive U
   expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(
     'wayfarer-run-' + TEST_RUN_ID + '.json',
   )
-  expect(create).toHaveBeenCalledWith(expect.any(Blob))
+  const blob = create.mock.calls[0][0]
+  expect(blob.type).toBe('application/json')
+  expect(blob.size).toBeGreaterThan(0)
+  expect(JSON.parse(await blob.text())).toEqual({ formatVersion: '1.0', frames: [] })
   const exported = fetch.mock.calls.find(
     ([url]) => url === origin + '/api/runs/' + TEST_RUN_ID + '/export',
   )
