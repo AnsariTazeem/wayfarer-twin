@@ -240,17 +240,26 @@ describe('TimeSeriesChart', () => {
       for (const readout of readouts) expect(readout).toHaveAttribute('data-frame-seq', '22')
       expect(readouts[1]).toHaveTextContent('0.32 m/s')
       expect(readouts[2]).toHaveTextContent('31.5')
-      expect(screen.getAllByText(/Inspect .* T\+1 s/)).toHaveLength(3)
+      const clock = screen.getByText('Inspect').parentElement!
+      expect(clock).toHaveTextContent('T+1 s')
+      expect(clock.closest('figure')).toBeNull()
+      expect(
+        within(container)
+          .getAllByRole('figure')
+          .map((figure) => figure.querySelector('figcaption')?.textContent),
+      ).toEqual(['Tracking Error', 'Velocity', 'Power & Thermal'])
       expect(container.querySelectorAll('.signal-chart__hover')).toHaveLength(3)
       expect(screen.queryByRole('tooltip')).toBeNull()
       expect(within(plot).queryByText(/Inspect/)).toBeNull()
       fireEvent.pointerLeave(plot)
+      expect(clock).toHaveTextContent('Current frame')
+      expect(clock).toHaveTextContent('T+0 s')
       for (const readout of screen.getAllByLabelText('Values at current time'))
         expect(readout).toHaveAttribute('data-frame-seq', '21')
       fireEvent.focus(plot)
       fireEvent.keyDown(plot, { key: 'ArrowRight' })
       expect(readouts[1]).toHaveAttribute('data-frame-seq', '22')
-      expect(plot).toHaveAccessibleDescription(/Inspect .* T\+1 s.*Actual.*0.32 m\/s/)
+      expect(plot).toHaveAccessibleDescription(/Inspect T\+1 s.*Actual.*0.32 m\/s/)
       if (seek) {
         expect(seek).not.toHaveBeenCalled()
         fireEvent.keyDown(plot, { key: 'Enter' })
@@ -260,6 +269,28 @@ describe('TimeSeriesChart', () => {
       expect(screen.queryByLabelText('Values at inspected time')).toBeNull()
     },
   )
+
+  it('keeps fractional timestamps in a persistent clock outside every chart title', () => {
+    const samples = frames.map((frame, index) => ({ ...frame, t: [0, 999.95, 1000.05][index] }))
+    render(<MissionCharts compact frames={samples} frameVersion={3} events={[]} timeS={0} />)
+    const clock = screen.getByText('Current frame').parentElement!
+    const plot = screen.getByRole('group', { name: /Tracking Error plot/ })
+    const captions = screen
+      .getAllByRole('figure')
+      .map((figure) => figure.querySelector('figcaption'))
+    fireEvent.focus(plot)
+    for (const label of ['T+999.95 s', 'T+1,000.05 s']) {
+      fireEvent.keyDown(plot, { key: 'ArrowRight' })
+      expect(clock).toHaveTextContent(label)
+      expect(captions.map((caption) => caption?.textContent)).toEqual([
+        'Tracking Error',
+        'Velocity',
+        'Power & Thermal',
+      ])
+    }
+    fireEvent.keyDown(plot, { key: 'Escape' })
+    expect(clock).toHaveTextContent('Current frame T+0 s')
+  })
 
   it('lets keyboard focus inspect, step, commit and dismiss independently of the transport', () => {
     const seek = vi.fn()
