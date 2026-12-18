@@ -100,17 +100,21 @@ export function useMissionControls(props: MissionControlsProps) {
     : [controlSpeed, ...LIVE_SPEEDS].sort((a, b) => a - b)
   const liveFrame = activeRun && frame?.runId === activeRun.id ? frame : null
   const known = online && hasLiveSnapshot
-  const state = activeRun
-    ? !known || stale
-      ? 'Last known: running'
-      : 'Running'
-    : runStatus === 'completed'
-      ? 'Completed'
-      : runStatus === 'aborted'
-        ? 'Aborted'
-        : known
-          ? 'Idle'
-          : 'Awaiting simulator'
+  const status = replay
+    ? { label: 'Replay', tone: 'replay' }
+    : activeRun
+      ? !known || stale
+        ? { label: 'Last known: running', tone: 'warn' }
+        : { label: 'Running', tone: 'active' }
+      : runStatus === 'completed'
+        ? { label: 'Completed', tone: 'good' }
+        : runStatus === 'aborted'
+          ? { label: 'Aborted', tone: 'warn' }
+          : !known || stale
+            ? { label: 'Awaiting simulator', tone: 'quiet' }
+            : catalogState === 'ready' && selected
+              ? { label: 'Ready', tone: 'quiet' }
+              : { label: 'Idle', tone: 'quiet' }
   const errorText = actionError || error
 
   return {
@@ -127,7 +131,7 @@ export function useMissionControls(props: MissionControlsProps) {
     controlSpeed,
     rates,
     liveFrame,
-    state,
+    status,
     errorText,
     stop: () => {
       if (activeRun && online && !replay) void perform('stop', onStop)

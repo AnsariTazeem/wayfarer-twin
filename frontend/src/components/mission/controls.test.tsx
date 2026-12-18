@@ -85,7 +85,7 @@ it('does not claim idle or enable a new run until a simulator snapshot arrives',
   )
   expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled()
   rerender(<Harness {...props} hasLiveSnapshot />)
-  expect(screen.getByRole('status', { name: 'Simulator status' })).toHaveTextContent('Idle')
+  expect(screen.getByRole('status', { name: 'Simulator status' })).toHaveTextContent('Ready')
   expect(screen.getByRole('button', { name: 'Start run' })).toBeEnabled()
 })
 
@@ -113,11 +113,29 @@ it('uses only acknowledged live speed and blocks live commands in replay', async
   expect(props.onModeChange).toHaveBeenNthCalledWith(2, 'live')
   expect(screen.queryByTestId('live-clock')).not.toBeInTheDocument()
   expect(screen.queryByRole('group', { name: 'Run setup' })).not.toBeInTheDocument()
+  expect(screen.getByRole('status', { name: 'Simulator status' })).toHaveTextContent('Replay')
   expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByTestId('btn-open-library'))
   expect(
     within(screen.getByRole('dialog')).getByRole('button', { name: /launch/iu }),
   ).toBeDisabled()
+})
+
+it('highlights acknowledged completion and abort without mislabeling a running rover', () => {
+  const props = build({ runStatus: 'completed' })
+  const { rerender } = render(<Harness {...props} />)
+  const badge = () => screen.getByRole('status', { name: 'Simulator status' })
+  expect(badge()).toHaveTextContent('Completed')
+  expect(badge()).toHaveAttribute('data-tone', 'good')
+  rerender(<Harness {...props} activeRun={makeRunMeta()} />)
+  expect(badge()).toHaveTextContent('Running')
+  expect(badge()).toHaveAttribute('data-tone', 'active')
+  rerender(<Harness {...props} runStatus="aborted" />)
+  expect(badge()).toHaveTextContent('Aborted')
+  expect(badge()).toHaveAttribute('data-tone', 'warn')
+  rerender(<Harness {...props} mode="replay" hasSavedRun />)
+  expect(badge()).toHaveTextContent('Replay')
+  expect(badge()).toHaveAttribute('data-tone', 'replay')
 })
 
 it('does not create a live clock from a different run and disables controls if the link drops', () => {
