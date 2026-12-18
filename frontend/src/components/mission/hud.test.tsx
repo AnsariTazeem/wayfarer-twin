@@ -15,23 +15,21 @@ it('formats real units including precision, docking label, and invalid ranges', 
   frame.sensors.battery.socPct = 87.26
   frame.sensors.lidar = { valid: false, frontRangeM: 0.3, minRangeM: 0.1, drops: 7, rangesM: [] }
   const view = render(<TelemetryHud frame={frame} world={world} />)
-  const motion = screen.getByRole('region', { name: 'Position and motion' })
-  expect(motion).toHaveTextContent('Heading0 \u00b0')
-  expect(motion).toHaveTextContent('Observed X0.00 m')
-  expect(motion).toHaveTextContent('Finish dock')
-  const battery = screen.getByRole('region', { name: 'Battery and thermal' })
-  expect(battery).toHaveTextContent('87.3 %')
-  expect(
-    screen.getByRole('img', { name: 'Heading compass, north is zero degrees' }),
-  ).toBeInTheDocument()
-  expect(screen.getByRole('table', { name: 'Pose comparison' })).toHaveTextContent('Odometry')
-  const plot = screen.getByRole('img', { name: 'LiDAR polar scan: NO SCAN' })
-  const lidar = plot.closest('figure')!
+  const poses = screen.getByRole('table', { name: 'Pose comparison' })
+  expect(within(poses).getByRole('row', { name: /^Heading/ })).toHaveTextContent('0°')
+  expect(within(poses).getByRole('row', { name: /^X / })).toHaveTextContent('0.00')
+  expect(screen.getByText('Finish dock')).toBeVisible()
+  expect(screen.getByRole('table', { name: 'Position and motion' })).toHaveTextContent('Command')
+  expect(screen.getByRole('region', { name: 'Battery and thermal' })).toHaveTextContent('87.3 %')
+  expect(screen.getByRole('img', { name: 'Heading compass, north is zero degrees' })).toBeVisible()
+  const lidar = screen.getByRole('region', { name: 'LiDAR readings' })
+  expect(lidar).toHaveTextContent('NO SCAN')
   expect(lidar).not.toHaveTextContent('0.30')
   expect(lidar).not.toHaveTextContent('0.10')
-  expect(lidar).toHaveTextContent('Scan drops7')
+  expect(lidar).toHaveTextContent('Drops7')
   view.rerender(<TelemetryHud frame={null} world={world} />)
-  expect(screen.getByText('No telemetry for this view yet.')).toBeInTheDocument()
+  expect(screen.getByText('Awaiting telemetry')).toBeVisible()
+  expect(lidar).toHaveTextContent('Awaiting scan')
 })
 
 it('filters mixed sources, orders ties, and only makes replay events seekable', () => {

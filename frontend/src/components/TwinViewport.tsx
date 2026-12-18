@@ -165,6 +165,13 @@ export function TwinViewport({
           </span>
         )}
         {failure === null && (
+          <ul className="viewport-path-key" aria-label="Path legend" role="list">
+            <li>Observed</li>
+            <li className="viewport-path-key__reference">Ideal reference</li>
+            <li className="viewport-path-key__odometry">Wheel odometry</li>
+          </ul>
+        )}
+        {failure === null && (
           <div className="viewport-lidar">
             <LidarPolar
               compact

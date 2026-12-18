@@ -28,6 +28,9 @@ export function createAppearanceStore(host: Window) {
   const apply = (theme: ResolvedAppearance) => {
     host.document.documentElement.dataset.theme = theme
     host.document.documentElement.style.colorScheme = theme
+    host.document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#0b0c11' : '#f1f1eb')
   }
   let snapshot: Appearance = { preference, resolved: resolve(preference) }
   apply(snapshot.resolved)

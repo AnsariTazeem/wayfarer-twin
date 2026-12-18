@@ -59,9 +59,27 @@ it('reports unavailable WebGL without rendering another arena', async () => {
     '3D preview unavailable - WebGL is not enabled in this browser.',
   )
   expect(container.querySelector('canvas, svg')).toBeNull()
+  expect(screen.queryByRole('list', { name: 'Path legend' })).not.toBeInTheDocument()
   expect(screen.queryByRole('group', { name: 'Camera view' })).not.toBeInTheDocument()
   expect(screen.queryByRole('group', { name: 'Scene layers' })).not.toBeInTheDocument()
   expect(screen.queryByRole('radio', { name: /^Plan$/ })).not.toBeInTheDocument()
+})
+
+it('keeps a single readable path key on the canvas through zoom and fit', () => {
+  render(<TwinViewport world={makeWorld()} frame={null} speed={1} />)
+  const surface = screen.getByRole('group', { name: 'Arena view' })
+  const key = screen.getByRole('list', { name: 'Path legend' })
+  expect(key.parentElement).toBe(surface.parentElement)
+  expect(
+    within(key)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(['Observed', 'Ideal reference', 'Wheel odometry'])
+  expect(key.querySelector('button, a, [tabindex]')).toBeNull()
+  fireEvent.keyDown(surface, { key: 'Enter' })
+  expect(key).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
+  expect(screen.getByRole('list', { name: 'Path legend' })).toBe(key)
 })
 
 it('reports a WebGL startup failure', async () => {

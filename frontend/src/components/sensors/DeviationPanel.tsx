@@ -1,9 +1,11 @@
 import type { TelemetryFrame } from '../../types/generated'
+import { formatMetric } from '../mission/missionModel'
 import { formatHeading, formatMeasurement } from './sensorMath'
 
 import './sensors.css'
 
 interface DeviationPanelProps {
+  compact?: boolean
   frame: Pick<TelemetryFrame, 'pose' | 'expectedPose' | 'odomPose' | 'error'> | null
 }
 
@@ -28,7 +30,7 @@ const METRICS = [
   },
 ] as const
 
-export function DeviationPanel({ frame }: DeviationPanelProps) {
+export function DeviationPanel({ frame, compact = false }: DeviationPanelProps) {
   const poses = [
     { label: 'Observed', key: 'observed', pose: frame?.pose },
     { label: 'Expected', key: 'expected', pose: frame?.expectedPose },
@@ -40,10 +42,10 @@ export function DeviationPanel({ frame }: DeviationPanelProps) {
       <table aria-label="Pose comparison">
         <thead>
           <tr>
-            <th scope="col">Reading</th>
+            <th scope="col">{compact ? 'Pose' : 'Reading'}</th>
             {poses.map(({ label, key }) => (
               <th scope="col" key={key}>
-                <i data-series={key} aria-hidden="true" />
+                {!compact && <i data-series={key} aria-hidden="true" />}
                 {label}
               </th>
             ))}
@@ -52,12 +54,16 @@ export function DeviationPanel({ frame }: DeviationPanelProps) {
         <tbody>
           {(['x', 'y', 'theta'] as const).map((field) => (
             <tr key={field}>
-              <th scope="row">{field === 'theta' ? 'Heading' : field.toUpperCase()}</th>
+              <th scope="row">
+                {field === 'theta' ? 'Heading' : field.toUpperCase() + (compact ? ' (m)' : '')}
+              </th>
               {poses.map(({ key, pose }) => (
                 <td key={key}>
                   {field === 'theta'
                     ? formatHeading(pose?.theta)
-                    : formatMeasurement(pose?.[field], 2, 'm')}
+                    : compact
+                      ? formatMetric(pose?.[field], 2)
+                      : formatMeasurement(pose?.[field], 2, 'm')}
                 </td>
               ))}
             </tr>
@@ -70,16 +76,40 @@ export function DeviationPanel({ frame }: DeviationPanelProps) {
           const value = measured != null && Number.isFinite(measured) ? measured : null
           const state = value === null ? 'quiet' : value > nominalMax ? 'warn' : 'good'
           return (
-            <div key={key}>
+            <div
+              key={key}
+              data-state={state}
+              title={
+                label +
+                ': ' +
+                (state === 'quiet'
+                  ? 'No reading'
+                  : state === 'warn'
+                    ? 'Above nominal'
+                    : 'Nominal band')
+              }
+            >
               <dt>
-                {label}
-                <span className="sensor-widget__status" data-state={state}>
-                  {state === 'quiet'
-                    ? 'No reading'
-                    : state === 'warn'
-                      ? 'Above nominal'
-                      : 'Nominal band'}
-                </span>
+                {compact
+                  ? {
+                      positionM: 'Pos. error',
+                      headingRad: 'Angle error',
+                      odomDriftM: 'Odom. drift',
+                    }[key]
+                  : label}
+                {(!compact || state === 'warn') && (
+                  <span className="sensor-widget__status" data-state={state}>
+                    {compact ? (
+                      <span aria-label="Above nominal"> ↑</span>
+                    ) : state === 'quiet' ? (
+                      'No reading'
+                    ) : state === 'warn' ? (
+                      'Above nominal'
+                    ) : (
+                      'Nominal band'
+                    )}
+                  </span>
+                )}
               </dt>
               <dd>{formatMeasurement(value, precision, unit)}</dd>
             </div>

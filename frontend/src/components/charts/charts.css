@@ -261,14 +261,29 @@
   color: var(--text-quiet);
 }
 
-/* Three readable plots on the fitted rail, sharing the normal inspection and seek model. */
+/* Equal plots share the available rail height; captions and readouts stay outside the data. */
+[data-fitted] .studio-signals {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+[data-fitted] .studio-signals > .studio-chart-section {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-block-size: 0;
+}
+
 .mission-charts--compact {
-  gap: var(--space-1);
+  min-block-size: 0;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.5dvh, 1rem);
 }
 
 .mission-charts--compact .signal-chart {
-  gap: 1px;
-  padding-block-start: var(--space-1);
+  min-block-size: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-1);
+  padding-block-start: clamp(0.5rem, 1.4dvh, 1rem);
 }
 
 .mission-charts--compact .signal-chart:first-child {
@@ -277,7 +292,16 @@
 
 .mission-charts--compact .signal-chart__plot,
 .mission-charts--compact .signal-chart__empty {
-  block-size: clamp(3.5rem, calc(19dvh - 3.25rem), 8.25rem);
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.signal-chart__stamp {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  font: 500 var(--type-label) / 1 var(--font-data);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .mission-charts--compact .signal-chart__summary {
@@ -299,12 +323,9 @@
 .mission-charts--compact .signal-chart__reading dd {
   margin: 0;
   text-align: start;
+  white-space: nowrap;
 }
 
 .mission-charts--compact .signal-chart__sample {
   width: 0.65rem;
-}
-
-.mission-charts--compact .signal-chart__tooltip {
-  z-index: 4;
 }

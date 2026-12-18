@@ -102,7 +102,7 @@ const channels = [
 /** All three instruments follow the same run, even when the playhead is paused. */
 export function MissionCharts({ compact, ...props }: SeriesChartData & { compact?: boolean }) {
   const inspection = useChartInspection(props.frames, !!props.onSeek)
-  const shared = props.onSeek ? { inspection, tooltipSeries: allSeries } : undefined
+  const shared = compact || props.onSeek ? { inspection, tooltipSeries: allSeries } : undefined
   if (!props.frames.length && !compact) {
     return (
       <div className="signal-standby">

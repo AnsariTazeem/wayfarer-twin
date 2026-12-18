@@ -1,0 +1,169 @@
+/* Small tables keep related measurements aligned without another instrument view. */
+.instrument-rail,
+.rail-summary {
+  font: 500 0.73rem/1.3 var(--font-ui);
+  color: var(--text-main);
+}
+.instrument-rail {
+  display: grid;
+  gap: 0.45rem;
+}
+.rail-navigation {
+  display: grid;
+  grid-template-columns: 2.85rem minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: center;
+}
+.rail-navigation > div {
+  display: grid;
+  justify-items: start;
+  gap: 0.06rem;
+}
+.rail-kicker,
+.rail-bearing,
+.rail-scan-state,
+.rail-readings dt,
+.rail-motion :is(thead, small) {
+  color: var(--text-secondary);
+}
+.rail-kicker,
+.rail-state,
+.rail-scan-state,
+.rail-readings dt {
+  font-size: 0.66rem;
+}
+.rail-navigation strong {
+  font-weight: 650;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.rail-state {
+  text-transform: capitalize;
+  color: var(--text-secondary);
+}
+.rail-state:is([data-state='blocked'], [data-state='aborted']),
+.rail-scan-state[data-state='warn'] {
+  color: var(--signal-warn);
+}
+.rail-navigation .compass-dial__current {
+  display: none;
+} /* Heading is printed in the pose table below. */
+.instrument-rail :is(.deviation-panel, .rail-motion, .rail-instrument),
+.rail-summary {
+  border-block-start: 1px solid var(--line-subtle);
+  padding-block-start: 0.32rem;
+}
+.instrument-rail h3,
+.rail-summary h3 {
+  font: 650 0.73rem/1.2 var(--font-ui);
+  margin: 0 0 0.22rem;
+  color: var(--text-main);
+}
+.instrument-rail .deviation-panel {
+  display: block;
+}
+.instrument-rail table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: auto;
+}
+.instrument-rail :is(.deviation-panel, .rail-motion) :is(td, th) {
+  padding: 0 0.04rem;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  overflow-wrap: normal;
+}
+.instrument-rail :is(.deviation-panel, .rail-motion) th:first-child {
+  text-align: left;
+}
+.instrument-rail thead th,
+.instrument-rail tbody th {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.instrument-rail .deviation-panel thead th {
+  font-size: 0.64rem;
+}
+.instrument-rail .deviation-panel thead {
+  border: 0;
+}
+.instrument-rail table td,
+.rail-readings dd,
+.rail-bearing {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+.instrument-rail .deviation-panel__metrics,
+.rail-readings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.15rem 0.16rem;
+  margin: 0;
+}
+.instrument-rail .deviation-panel__metrics {
+  margin-block-start: 0.2rem;
+  border: 0;
+  padding: 0;
+}
+.instrument-rail .deviation-panel__metrics > div,
+.rail-readings > div {
+  display: block;
+}
+.instrument-rail .deviation-panel__metrics dt {
+  display: block;
+  font: 500 0.66rem/1.2 var(--font-ui);
+}
+.instrument-rail .deviation-panel__metrics dd,
+.rail-readings dd {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 0.71rem;
+  line-height: 1.25;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.instrument-rail .deviation-panel__metrics [data-state='warn'] dd {
+  color: var(--signal-warn);
+}
+.rail-scan-state {
+  margin-inline-start: 0.35rem;
+  font-weight: 500;
+}
+.rail-motion {
+  border-spacing: 0;
+}
+.rail-motion thead th:first-child {
+  color: var(--text-main);
+  font-weight: 650;
+}
+.rail-motion small {
+  font-size: 0.63rem;
+}
+.rail-summary {
+  margin-block-start: 0.3rem;
+}
+.rail-summary .rail-readings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rail-note {
+  margin: 0 0 0.25rem;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+}
+@media (min-width: 68rem) and (max-height: 42rem) {
+  [data-fitted] .instrument-rail {
+    gap: 0.28rem;
+  }
+  [data-fitted] .instrument-rail :is(.deviation-panel, .rail-motion, .rail-instrument) {
+    padding-block-start: 0.18rem;
+  }
+  [data-fitted] .studio-mission > .studio-section > .panel-heading {
+    padding-block: 0.32rem;
+  }
+  [data-fitted] .studio-mission > .studio-section > .panel-body {
+    padding-block-end: 0.3rem;
+  }
+}

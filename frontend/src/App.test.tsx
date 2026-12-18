@@ -149,7 +149,6 @@ describe('App', () => {
     expect(tools.getByRole('region', { name: 'Event feed' })).toBeInTheDocument()
     const signals = within(screen.getByRole('complementary', { name: 'Run inspector' }))
     expect(signals.getByRole('region', { name: 'Telemetry timeline' })).toBeInTheDocument()
-    expect(signals.getByRole('region', { name: 'Telemetry' })).toBeInTheDocument()
     const arena = within(screen.getByRole('region', { name: 'Rover arena' }))
     const actions = arena.getByRole('group', { name: 'Arena run controls' })
     expect(within(actions).getByRole('button', { name: 'Start run' })).toBeDisabled()
@@ -173,7 +172,7 @@ describe('App', () => {
     expect(link).toHaveTextContent('Connecting')
     expect(arena.getByText('Arena preview')).toBeInTheDocument()
     expect(screen.getByLabelText('Simulator status')).toHaveTextContent('Awaiting simulator')
-    expect(screen.getByRole('combobox', { name: 'Theme' })).toHaveValue('system')
+    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument()
 
     expect(await screen.findByRole('option', { name: 'Nominal Patrol' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Wet Floor — Wheel Slip' })).toBeInTheDocument()
@@ -221,8 +220,11 @@ describe('App', () => {
     expect(inspector.queryByRole('combobox', { name: 'Signal' })).not.toBeInTheDocument()
     const metrics = within(stage).getByLabelText('Arena readings')
     expect(metrics).toHaveAttribute('data-frame-seq', '0')
-    fireEvent.click(screen.getByRole('button', { name: 'All instruments' }))
-    expect(screen.getByRole('dialog', { name: 'Instruments' })).toBeVisible()
+    const rail = within(screen.getByRole('region', { name: 'Rover instruments' }))
+    expect(rail.getByRole('table', { name: 'Pose comparison' })).toBeVisible()
+    expect(rail.getByRole('region', { name: 'Battery and thermal' })).toBeVisible()
+    expect(rail.getByLabelText('Rover telemetry')).toHaveAttribute('data-frame-seq', '0')
+    expect(screen.queryByRole('button', { name: 'All instruments' })).not.toBeInTheDocument()
   })
 
   it('streams a live run over the socket and refreshes the saved runs list', async () => {
@@ -281,7 +283,11 @@ describe('App', () => {
       socket.emit({ type: 'frame', runId: TEST_RUN_ID, frame })
     })
     expect(screen.getByTestId('arena-time')).toHaveTextContent('0.25 s')
-    expect(screen.getByText('Observed X')).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Pose comparison' })).toHaveTextContent('Observed')
+    expect(screen.getByLabelText('Rover telemetry')).toHaveAttribute(
+      'data-frame-seq',
+      String(frame.seq),
+    )
     expect(screen.getByText(/Mission complete in 0\.25 s/)).toBeInTheDocument()
 
     server.runs = [makeRunListItem()]
@@ -361,12 +367,12 @@ describe('App', () => {
     expect(arenaActions.getByRole('button', { name: 'Play' })).toBeEnabled()
     fireEvent.click(playback.getByRole('button', { name: 'Next frame' }))
     expect(screen.getByTestId('arena-time')).toHaveTextContent('0.05 s')
-    const theme = screen.getByRole('combobox', { name: 'Theme' })
-    fireEvent.change(theme, { target: { value: 'light' } })
+    const theme = screen.getByRole('button', { name: 'Switch to light theme' })
+    fireEvent.click(theme)
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
     expect(screen.getByTestId('arena-time')).toHaveTextContent('0.05 s')
     expect(arenaActions.getByRole('button', { name: 'Play' })).toBeEnabled()
-    fireEvent.change(theme, { target: { value: 'system' } })
+    fireEvent.click(theme)
     fireEvent.change(playback.getByRole('combobox', { name: 'Playback speed' }), {
       target: { value: '4' },
     })
