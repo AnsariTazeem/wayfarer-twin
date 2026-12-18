@@ -69,7 +69,7 @@ function StudioDialog({
   title,
   children,
 }: {
-  dialogRef: RefObject<HTMLDialogElement | null>
+  dialogRef: RefObject<HTMLDialogElement>
   id: string
   title: string
   children: ReactNode
