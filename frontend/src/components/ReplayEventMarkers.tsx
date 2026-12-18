@@ -1,5 +1,15 @@
 import { ChevronDown, Flag } from 'lucide-react'
-import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react'
 import { formatEventTime, groupTimelineEvents, timelineEvents } from '../replay/eventMarkers'
 import type { ReplaySource } from '../replay/replaySource'
 import type { Event } from '../types/generated'
@@ -53,8 +63,12 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
   const rail = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLOListElement>(null)
   const listToggle = useRef<HTMLButtonElement>(null)
+  const disclosure = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement | null>(null)
   const requestedRow = useRef<number | null>(null)
+  const listMode = useRef<'hover' | 'explicit' | null>(null)
+  const leaveTimer = useRef<number>()
+  const pressType = useRef<string>()
   const [width, setWidth] = useState(0)
   const [listOpen, setListOpen] = useState(false)
   const [hint, setHint] = useState('')
@@ -66,6 +80,39 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
     () => groupTimelineEvents(events, source.durationS, width),
     [events, source.durationS, width],
   )
+
+  const closeList = useCallback((restoreFocus = false) => {
+    window.clearTimeout(leaveTimer.current)
+    listMode.current = null
+    requestedRow.current = null
+    if (restoreFocus && list.current?.contains(document.activeElement)) {
+      const trigger = opener.current?.isConnected ? opener.current : listToggle.current
+      trigger?.focus({ preventScroll: true })
+    }
+    setListOpen(false)
+  }, [])
+
+  useEffect(() => () => window.clearTimeout(leaveTimer.current), [])
+
+  useEffect(() => {
+    if (!listOpen) return
+    const dismissOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') closeList(true)
+    }
+    const dismissOutside = (event: globalThis.Event) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (!disclosure.current?.contains(target) && !rail.current?.contains(target)) closeList()
+    }
+    document.addEventListener('keydown', dismissOnEscape)
+    document.addEventListener('pointerdown', dismissOutside, true)
+    document.addEventListener('focusin', dismissOutside)
+    return () => {
+      document.removeEventListener('keydown', dismissOnEscape)
+      document.removeEventListener('pointerdown', dismissOutside, true)
+      document.removeEventListener('focusin', dismissOutside)
+    }
+  }, [closeList, listOpen])
 
   useLayoutEffect(() => {
     const element = rail.current
@@ -92,6 +139,8 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
 
   if (!events.length) return null
   const openAt = (seq: number, trigger: HTMLButtonElement) => {
+    window.clearTimeout(leaveTimer.current)
+    listMode.current = 'explicit'
     opener.current = trigger
     if (listOpen)
       list.current?.querySelector<HTMLButtonElement>('[data-seq="' + seq + '"]')?.focus()
@@ -143,56 +192,82 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
         })}
       </div>
       <div className="replay-event-caption">
-        <button
-          type="button"
-          ref={listToggle}
-          className="replay-list-toggle"
-          aria-expanded={listOpen}
-          aria-controls={listOpen ? listId : undefined}
-          onClick={() => {
+        <div
+          ref={disclosure}
+          className="replay-list-disclosure"
+          onPointerEnter={(event) => {
+            if (event.pointerType !== 'mouse') return
+            window.clearTimeout(leaveTimer.current)
+            if (listOpen) return
             opener.current = listToggle.current
-            setListOpen(!listOpen)
+            listMode.current = 'hover'
+            setListOpen(true)
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType !== 'mouse' || listMode.current !== 'hover') return
+            window.clearTimeout(leaveTimer.current)
+            leaveTimer.current = window.setTimeout(() => closeList(true), 100)
           }}
         >
-          Event list ({events.length}) <ChevronDown size={14} aria-hidden="true" />
-        </button>
+          <button
+            type="button"
+            ref={listToggle}
+            className="replay-list-toggle"
+            aria-expanded={listOpen}
+            aria-controls={listOpen ? listId : undefined}
+            onPointerDown={(event) => {
+              pressType.current = event.pointerType
+            }}
+            onClick={(event) => {
+              const kind =
+                'pointerType' in event.nativeEvent
+                  ? event.nativeEvent.pointerType
+                  : pressType.current
+              if (event.detail > 0 && listMode.current === 'hover' && kind === 'mouse') return
+              if (listOpen) closeList()
+              else {
+                opener.current = listToggle.current
+                listMode.current = 'explicit'
+                setListOpen(true)
+              }
+            }}
+          >
+            Event list ({events.length}) <ChevronDown size={14} aria-hidden="true" />
+          </button>
+          {listOpen && (
+            <div className="replay-list-popup">
+              <ol
+                id={listId}
+                ref={list}
+                className="replay-event-list"
+                aria-label="Replay timeline event list"
+                onKeyDown={(event) => moveFocus(event, true)}
+              >
+                {events.map((event) => (
+                  <li key={event.eventSeq}>
+                    <button
+                      type="button"
+                      data-seq={event.eventSeq}
+                      aria-label={seekLabel(event)}
+                      aria-current={selectedEventSeq === event.eventSeq ? 'true' : undefined}
+                      onClick={() => onSelectEvent(event)}
+                    >
+                      <span className="replay-event-stamp">{formatEventTime(event.t)}</span>
+                      <span>
+                        <span className="replay-event-level">{event.severity}</span>{' '}
+                        {eventName(event)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
         <span className="replay-mark-hint">
           {hint || 'Select a mark to seek. Numbered marks open the event list.'}
         </span>
       </div>
-      {listOpen && (
-        <ol
-          id={listId}
-          ref={list}
-          className="replay-event-list"
-          aria-label="Replay timeline event list"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              setListOpen(false)
-              const trigger = opener.current?.isConnected ? opener.current : listToggle.current
-              trigger?.focus()
-            } else moveFocus(event, true)
-          }}
-        >
-          {events.map((event) => (
-            <li key={event.eventSeq}>
-              <button
-                type="button"
-                data-seq={event.eventSeq}
-                aria-label={seekLabel(event)}
-                aria-current={selectedEventSeq === event.eventSeq ? 'true' : undefined}
-                onClick={() => onSelectEvent(event)}
-              >
-                <span className="replay-event-stamp">{formatEventTime(event.t)}</span>
-                <span>
-                  <span className="replay-event-level">{event.severity}</span> {eventName(event)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
     </div>
   )
 })

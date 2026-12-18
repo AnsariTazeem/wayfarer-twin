@@ -7,7 +7,10 @@ import { makeEvent, makeFramesResponse, makeRunDetail, TEST_RUN_ID } from '../te
 import type { Event } from '../types/generated'
 import { PlaybackBar } from './PlaybackBar'
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
 
 const events = [
   makeEvent({ eventSeq: 3, t: 0.3, message: 'Motion' }),
@@ -139,4 +142,48 @@ it('keeps scrubbing and explicit event selection separate', () => {
   })
   expect(replay.getSnapshot()).toMatchObject({ playing: true, playheadS: 0.4 })
   expect(select).not.toHaveBeenCalled()
+})
+
+it('browses the event list on hover without seeking and dismisses on leave or Escape', () => {
+  vi.useFakeTimers()
+  const select = vi.fn()
+  const { replay } = mount(events, select)
+  const toggle = screen.getByRole('button', { name: /Event list \(/u })
+  fireEvent.pointerOver(toggle, { pointerType: 'mouse' })
+  const list = screen.getByRole('list', { name: 'Replay timeline event list' })
+  fireEvent.pointerOut(toggle, { pointerType: 'mouse', relatedTarget: list.parentElement })
+  act(() => vi.advanceTimersByTime(150))
+  expect(list).toBeInTheDocument()
+  expect(list.contains(document.activeElement)).toBe(false)
+  fireEvent.wheel(list, { deltaY: 60 })
+  expect(select).not.toHaveBeenCalled()
+  expect(replay.getSnapshot()).toMatchObject({ playing: true, playheadS: 0 })
+
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  fireEvent.pointerMove(toggle, { pointerType: 'mouse' })
+  expect(list).not.toBeInTheDocument()
+  fireEvent.pointerOut(toggle, { pointerType: 'mouse', relatedTarget: document.body })
+  fireEvent.pointerOver(toggle, { pointerType: 'mouse', relatedTarget: document.body })
+  fireEvent.pointerOut(screen.getByRole('list'), {
+    pointerType: 'mouse',
+    relatedTarget: document.body,
+  })
+  act(() => vi.advanceTimersByTime(150))
+  expect(screen.queryByRole('list')).not.toBeInTheDocument()
+})
+
+it('changes playback speed only when an option is chosen and keeps touch event access', () => {
+  const { replay } = mount()
+  const rate = screen.getByRole('combobox', { name: 'Playback speed' })
+  fireEvent.pointerOver(rate, { pointerType: 'mouse' })
+  const choices = within(screen.getByRole('listbox', { name: 'Playback speed' }))
+  expect(replay.getSnapshot()).toMatchObject({ speed: 1, playheadS: 0 })
+  fireEvent.click(choices.getByRole('option', { name: '4x' }))
+  expect(replay.getSnapshot()).toMatchObject({ speed: 4, playheadS: 0, playing: true })
+
+  const toggle = screen.getByRole('button', { name: /Event list \(/u })
+  fireEvent.pointerOver(toggle, { pointerType: 'touch' })
+  expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  fireEvent.click(toggle, { detail: 1 })
+  expect(screen.getByRole('list', { name: 'Replay timeline event list' })).toBeInTheDocument()
 })

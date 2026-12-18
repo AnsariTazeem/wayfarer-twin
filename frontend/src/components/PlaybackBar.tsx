@@ -8,8 +8,11 @@ import {
   type ReplayStore,
 } from '../replay/replayStore'
 import type { Event } from '../types/generated'
+import { OptionPicker } from './OptionPicker'
 import { ReplayEventMarkers } from './ReplayEventMarkers'
 import './playback.css'
+
+const RATE_OPTIONS = REPLAY_SPEEDS.map((speed) => ({ value: String(speed), label: speed + 'x' }))
 
 interface PlaybackBarProps {
   replay: ReplayStore
@@ -76,21 +79,18 @@ export function PlaybackBar({ replay, state, selectedEventSeq, onSelectEvent }: 
             <StepForward size={16} aria-hidden="true" />
           </button>
         </div>
-        <label className="playback-rate">
-          <Gauge size={15} aria-hidden="true" />
-          <span>Playback speed</span>
-          <select
-            value={speed}
-            onChange={(event) => replay.setSpeed(Number(event.target.value) as ReplaySpeed)}
-            disabled={!available}
-          >
-            {REPLAY_SPEEDS.map((value) => (
-              <option key={value} value={value}>
-                {value}×
-              </option>
-            ))}
-          </select>
-        </label>
+        <OptionPicker
+          key={source.runId}
+          className="playback-rate"
+          label="Playback speed"
+          labelIcon={<Gauge size={13} aria-hidden="true" />}
+          value={String(speed)}
+          options={RATE_OPTIONS}
+          onChange={(value) => replay.setSpeed(Number(value) as ReplaySpeed)}
+          disabled={!available}
+          side="top"
+          align="end"
+        />
       </div>
       {available ? (
         <>
