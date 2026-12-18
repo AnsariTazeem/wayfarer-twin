@@ -211,8 +211,10 @@ function ChartPane({
   onSeek,
   compact,
 }: PaneProps & { onSeek?: (seconds: number) => void; compact?: boolean }) {
-  const raw = useSyncExternalStore(store.subscribeRaw, store.getRaw)
-  const source = replayView ?? selectLiveDisplay(raw, world)
+  // A 4× run delivers up to 80 wire samples/s. The full journal and arena stay raw;
+  // plot rendering follows the 10 Hz instrument publication, not every append.
+  const published = useSyncExternalStore(store.subscribeHud, store.getHud)
+  const source = replayView ?? selectLiveDisplay(published, world)
   return (
     <MissionCharts
       key={(replayView ? 'replay' : 'live') + ':' + (source.run?.id ?? 'no-run')}

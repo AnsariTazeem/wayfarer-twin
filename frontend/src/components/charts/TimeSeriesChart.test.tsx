@@ -256,6 +256,43 @@ describe('TimeSeriesChart', () => {
     expect(seek).toHaveBeenLastCalledWith(2)
   })
 
+  it('retains a live inspection across append snapshots and follows the tail when released', () => {
+    const livePlots = (samples: typeof frames) => (
+      <MissionCharts
+        compact
+        frames={samples}
+        frameVersion={samples.at(-1)!.seq}
+        events={events}
+        timeS={samples.at(-1)!.t}
+      />
+    )
+    const { container, rerender } = render(livePlots(frames))
+    const tracking = screen.getByRole('group', { name: /Tracking Error plot/ })
+    const clock = container.querySelector('.signal-chart__stamp')
+    fireEvent.pointerMove(tracking, { pointerId: 1, clientX: 100 })
+    const pointerStamp = clock?.textContent
+    expect(pointerStamp).toMatch(/Inspect/)
+    const appended = [...frames, makeFrame(24, { t: 3 })]
+    rerender(livePlots(appended))
+    expect(clock?.textContent).toBe(pointerStamp)
+    fireEvent.pointerLeave(tracking, { pointerId: 1 })
+    expect(clock).toHaveTextContent('Current frame T+3 s')
+
+    fireEvent.focus(tracking)
+    fireEvent.keyDown(tracking, { key: 'ArrowLeft' })
+    const keyStamp = clock?.textContent
+    expect(keyStamp).toMatch(/Inspect/)
+    rerender(livePlots([...appended, makeFrame(25, { t: 4 })]))
+    expect(clock?.textContent).toBe(keyStamp)
+    fireEvent.blur(tracking)
+    expect(clock).toHaveTextContent('Current frame T+4 s')
+
+    fireEvent.focus(tracking)
+    expect(clock).toHaveTextContent('Inspect')
+    rerender(livePlots([makeFrame(0, { t: 0, runId: 'new-run' })]))
+    expect(clock).toHaveTextContent('Current frame T+0 s')
+  })
+
   it('shares one real sample across replay charts without seeking or repainting the canvas', () => {
     const seek = vi.fn()
     const samples = [
