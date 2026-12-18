@@ -1,9 +1,9 @@
 /** Scene-specific surfaces and lighting, plus the same semantic inks as the dashboard. */
 const dark = {
-  background: '#101820',
-  floor: '#253748',
-  grid: '#3c5262',
-  gridMajor: '#577083',
+  background: '#0e1015',
+  floor: '#0e1015',
+  grid: '#3d414a',
+  gridMajor: '#535964',
   observed: '#45cce2',
   reference: '#baaaff',
   odometry: '#f5b657',
