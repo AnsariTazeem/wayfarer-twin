@@ -8,36 +8,13 @@
 .mission-card h3 {
   margin: 0;
 }
-.mission-switch,
 .mission-run-status,
-.mission-actions,
 .mission-tags,
 .mission-tag {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-.mission-switch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-control);
-  background: var(--surface-quiet);
-}
-.mission-switch .button {
-  min-width: 0;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-inset);
-  color: var(--text-secondary);
-}
-.mission-switch .button[aria-pressed='true'] {
-  background: var(--control-selected-surface);
-  color: var(--accent);
-  border-color: currentColor;
 }
 .mission-run-status {
   color: var(--text-secondary);
@@ -313,18 +290,15 @@ button.mission-event-row:focus-visible,
 }
 @media (pointer: coarse) {
   .mission-control-grid select,
-  .mission-advanced :is(input, summary),
-  .mission-switch .button {
+  .mission-advanced :is(input, summary) {
     min-height: 44px;
   }
 }
 @media (forced-colors: active) {
-  .mission-switch .button[aria-pressed='true'],
   .mission-event-row[aria-current='true'] .mission-event-time {
     text-decoration: underline double;
     text-underline-offset: 0.2em;
   }
-  .mission-switch .button:focus-visible,
   .mission-events button.mission-event-row:focus-visible {
     outline-color: Highlight;
   }
