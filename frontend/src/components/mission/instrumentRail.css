@@ -9,45 +9,70 @@
   gap: 0.45rem;
 }
 .rail-navigation {
+  --rail-dial-size: 5.25rem;
   display: grid;
-  grid-template-columns: 2.85rem minmax(0, 1fr);
-  gap: 0.55rem;
+  grid-template-columns: var(--rail-dial-size) minmax(0, 1fr);
+  gap: 0.4rem;
   align-items: center;
+  border-radius: var(--radius-control);
+  background: var(--surface-base);
+  padding-inline: 0.3rem;
 }
-.rail-navigation > div {
+.studio-mission .rail-navigation .compass-dial__body > svg {
+  inline-size: var(--rail-dial-size);
+}
+.rail-route {
   display: grid;
-  justify-items: start;
-  gap: 0.06rem;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.12rem 0.38rem;
 }
-.rail-kicker,
-.rail-bearing,
+.rail-route > :is(.rail-heading, .rail-target) {
+  grid-column: 1 / -1;
+}
+.rail-route :is(dt, dd) {
+  line-height: 1.2;
+}
+.rail-route dt,
 .rail-scan-state,
 .rail-readings dt,
 .rail-motion :is(thead, small) {
   color: var(--text-secondary);
-}
-.rail-kicker,
-.rail-state,
-.rail-scan-state,
-.rail-readings dt {
   font-size: 0.66rem;
 }
-.rail-navigation strong {
-  font-weight: 650;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
+.rail-heading dd {
+  font: 690 1.25rem / 1.05 var(--font-data);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
 }
-.rail-state {
+.rail-target dd {
+  overflow-wrap: anywhere;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+.rail-bearing {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.18rem;
+  font-variant-numeric: tabular-nums;
+}
+.rail-state dt {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rail-state dd {
+  font-size: 0.66rem;
   text-transform: capitalize;
   color: var(--text-secondary);
 }
-.rail-state:is([data-state='blocked'], [data-state='aborted']),
+.rail-state:is([data-state='blocked'], [data-state='aborted']) dd,
 .rail-scan-state[data-state='warn'] {
   color: var(--signal-warn);
 }
-.rail-navigation .compass-dial__current {
-  display: none;
-} /* Heading is printed in the pose table below. */
 .instrument-rail :is(.deviation-panel, .rail-motion, .rail-instrument),
 .rail-summary {
   border-block-start: 1px solid var(--line-subtle);
@@ -90,11 +115,14 @@
   padding-inline-start: 0.24rem;
 }
 .instrument-rail .deviation-panel thead {
-  border: 0;
+  border-block-end: 1px solid var(--line-subtle);
+}
+.instrument-rail .deviation-panel thead th:first-child {
+  color: var(--text-main);
+  font-weight: 650;
 }
 .instrument-rail table td,
-.rail-readings dd,
-.rail-bearing {
+.rail-readings dd {
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
 }
@@ -182,27 +210,11 @@
   line-height: 1.2;
 }
 
-[data-fitted] .studio-setup .panel-heading {
-  gap: 0.25rem;
-}
-[data-fitted] .studio-setup .rail-event-trigger {
-  gap: 0.24rem;
-  min-inline-size: 0;
-  min-block-size: 2.25rem;
-  padding: 0.2rem 0.35rem;
-  font-size: var(--type-caption);
-  white-space: nowrap;
-}
-@media (pointer: coarse) {
-  [data-fitted] .studio-setup .rail-event-trigger {
-    min-block-size: 2.75rem;
-  }
-}
 @media (min-width: 68rem) and (max-height: 42rem) {
-  [data-fitted] .studio-mission > .studio-section > .panel-heading {
+  [data-fitted] .studio-layout .studio-mission > .studio-section > .panel-heading {
     padding-block: 0.3rem;
   }
-  [data-fitted] .studio-mission > .studio-section > .panel-body {
+  [data-fitted] .studio-layout .studio-mission > .studio-section > .panel-body {
     padding-block-end: 0.3rem;
   }
   [data-fitted] .studio-mission .instrument-rail {
@@ -215,10 +227,7 @@
     padding-block-start: 0.18rem;
   }
   [data-fitted] .studio-mission .rail-navigation {
-    grid-template-columns: 2.625rem minmax(0, 1fr);
-  }
-  [data-fitted] .studio-mission .compass-dial__body > svg {
-    inline-size: 2.625rem;
+    --rail-dial-size: 4.75rem;
   }
   [data-fitted] .studio-mission .warning {
     margin-block: 0.25rem 0;

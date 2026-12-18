@@ -202,7 +202,6 @@
 
   .studio-mission > .studio-setup {
     grid-column: 1;
-    grid-row: span 2;
   }
 
   .studio-mission > :not(.studio-setup) {
@@ -390,11 +389,6 @@
   padding-block: var(--studio-gutter) var(--space-2);
 }
 
-.studio-rail-count {
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
 .studio-dialog {
   max-block-size: min(calc(100dvh - 1.5rem), 54rem);
   overflow: auto;
@@ -405,7 +399,7 @@
   align-items: center;
 }
 
-.studio-dialog :is(.studio-events, .studio-telemetry, .run-archive) {
+.studio-dialog .run-archive {
   border-radius: 0;
   border-inline: 0;
   border-block-end: 0;
@@ -464,18 +458,6 @@
 .studio-instruments .compass-dial__body > svg {
   inline-size: 3.5rem;
   max-inline-size: 100%;
-}
-
-.compass-dial__current {
-  display: grid;
-  justify-items: center;
-  color: var(--text-secondary);
-  font: var(--type-caption) / 1.2 var(--font-data);
-}
-
-.compass-dial__current strong {
-  color: var(--text-main);
-  font-variant-numeric: tabular-nums;
 }
 
 [data-fitted] .studio-mission > .studio-section > .panel-heading {

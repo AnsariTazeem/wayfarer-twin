@@ -50,14 +50,7 @@ export function CompassDial({
   const targetDot = bearing !== null ? point(bearing, DIAL_RADIUS - 3) : null
   return (
     <figure className={'sensor-widget compass-dial' + (compact ? ' compass-dial--compact' : '')}>
-      {compact ? (
-        <figcaption className="compass-dial__current">
-          <span>Heading</span>
-          <strong>{formatHeading(pose?.theta)}</strong>
-        </figcaption>
-      ) : (
-        <figcaption className="sensor-widget__title">Heading compass</figcaption>
-      )}
+      {!compact && <figcaption className="sensor-widget__title">Heading compass</figcaption>}
       <div className="compass-dial__body">
         <svg viewBox="0 0 120 120" role="img" aria-label="Heading compass, north is zero degrees">
           <circle className="compass-dial__ring" cx={CENTER} cy={CENTER} r={DIAL_RADIUS} />
