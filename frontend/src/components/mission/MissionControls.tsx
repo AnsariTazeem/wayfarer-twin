@@ -1,7 +1,7 @@
 import { ArrowLeft, CirclePlay, CircleStop, History, Pause, Play } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ReplayState, ReplayStore } from '../../replay/replayStore'
-import { RunPicker } from './RunPicker'
+import { OptionPicker } from '../OptionPicker'
 import { formatMetric } from './missionModel'
 import type { MissionController } from './useMissionControls'
 import './mission.css'
@@ -138,7 +138,7 @@ export function MissionSetup({ control }: { control: MissionController }) {
   if (replay) return null
   return (
     <div className="mission-setup" role="group" aria-label="Run setup">
-      <RunPicker
+      <OptionPicker
         label="Scenario"
         value={activeRun?.scenarioId ?? selected ?? ''}
         disabled={catalogState !== 'ready' || !selected || Boolean(activeRun) || busy}
@@ -163,8 +163,9 @@ export function MissionSetup({ control }: { control: MissionController }) {
             : []),
         ]}
       />
-      <RunPicker
+      <OptionPicker
         label={activeRun ? 'Live speed' : 'Next run speed'}
+        align="end"
         value={String(controlSpeed)}
         disabled={busy || !online}
         onChange={(rate) => changeSpeed(Number(rate))}
