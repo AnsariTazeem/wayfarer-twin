@@ -172,6 +172,33 @@ it('browses the event list on hover without seeking and dismisses on leave or Es
   expect(screen.queryByRole('list')).not.toBeInTheDocument()
 })
 
+it('toggles the hover-open Event list without seeking or reopening under a stationary pointer', () => {
+  vi.useFakeTimers()
+  const select = vi.fn()
+  const { replay } = mount(events, select)
+  const toggle = screen.getByRole('button', { name: /Event list/u })
+  const click = () => {
+    fireEvent.pointerDown(toggle, { pointerType: 'mouse' })
+    fireEvent.click(toggle, { detail: 1 })
+  }
+  fireEvent.pointerOver(toggle, { pointerType: 'mouse' })
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  click()
+  fireEvent.pointerMove(toggle, { pointerType: 'mouse' })
+  act(() => vi.advanceTimersByTime(200))
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+  click()
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.pointerOut(toggle, { pointerType: 'mouse', relatedTarget: document.body })
+  act(() => vi.advanceTimersByTime(110))
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.pointerOver(toggle, { pointerType: 'mouse', relatedTarget: document.body })
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(replay.getSnapshot()).toMatchObject({ playheadS: 0, playing: true })
+  expect(select).not.toHaveBeenCalled()
+})
+
 it('changes playback speed only when an option is chosen and keeps touch event access', () => {
   const { replay } = mount()
   const rate = screen.getByRole('combobox', { name: 'Playback speed' })

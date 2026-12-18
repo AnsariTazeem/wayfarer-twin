@@ -190,9 +190,12 @@ export function OptionPicker({
         onClick={(event) => {
           const kind =
             'pointerType' in event.nativeEvent ? event.nativeEvent.pointerType : pointerType.current
-          if (event.detail > 0 && kind === 'mouse') return
           if (open) dismiss()
-          else preview(Math.max(0, selected), 'explicit')
+          else
+            preview(
+              Math.max(0, selected),
+              event.detail > 0 && kind === 'mouse' ? 'hover' : 'explicit',
+            )
         }}
         onKeyDown={onKeyDown}
       >

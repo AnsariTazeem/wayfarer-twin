@@ -237,11 +237,10 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
                 'pointerType' in event.nativeEvent
                   ? event.nativeEvent.pointerType
                   : pressType.current
-              if (event.detail > 0 && listMode.current === 'hover' && kind === 'mouse') return
-              if (listOpen) closeList()
+              opener.current = event.currentTarget
+              if (listOpen) closeList(true)
               else {
-                opener.current = listToggle.current
-                listMode.current = 'explicit'
+                listMode.current = event.detail > 0 && kind === 'mouse' ? 'hover' : 'explicit'
                 announceOpening()
                 setListOpen(true)
               }
