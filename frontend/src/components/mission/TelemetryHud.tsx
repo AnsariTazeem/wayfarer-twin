@@ -1,23 +1,29 @@
 import type { TelemetryFrame, WorldSnapshot } from '../../types/generated'
-import { CompassDial, DeviationPanel, LidarPolar } from '../sensors'
-import { formatMetric, headingDegrees } from './missionModel'
+import { CompassDial, DeviationPanel } from '../sensors'
+import { formatHeading, waypointBearing } from '../sensors/sensorMath'
+import { calibratedScan, scanStatus } from '../sensors/scanReadings'
+import { formatMetric } from './missionModel'
 import './mission.css'
+import './instrumentRail.css'
 
-interface MetricProps {
+function Meter({
+  label,
+  value,
+  unit = '',
+  precision = 2,
+}: {
   label: string
-  value: number | null | undefined
+  value?: number | null
   unit?: string
   precision?: number
-}
-
-function Metric({ label, value, unit, precision = 2 }: MetricProps) {
-  const reading = formatMetric(value, precision)
+}) {
+  const available = value != null && Number.isFinite(value)
   return (
-    <div className="mission-metric">
+    <div>
       <dt>{label}</dt>
       <dd>
-        {reading}
-        {unit && value != null && Number.isFinite(value) ? <span> {unit}</span> : null}
+        {formatMetric(value, precision)}
+        {available && unit ? ' ' + unit : ''}
       </dd>
     </div>
   )
@@ -30,51 +36,82 @@ export function TelemetryHud({
   frame: TelemetryFrame | null
   world: WorldSnapshot | null
 }) {
-  if (!frame) return <p className="mission-note">No telemetry for this view yet.</p>
-  const { pose, expectedPose, odomPose, velocity, commanded, sensors, targetWaypoint, status } =
-    frame
-  const { battery, lidar } = sensors
-  const target = world?.waypoints.find(({ index }) => index === targetWaypoint)
-  const statusText = status.charAt(0).toUpperCase() + status.slice(1)
+  const target = world?.waypoints.find(({ index }) => index === frame?.targetWaypoint)
+  const bearing = waypointBearing(frame?.pose ?? null, target ?? null)
+  const scan = frame?.sensors.lidar ?? null
+  const spec = world?.lidarSpec ?? null
+  const displayed = calibratedScan(scan, spec)
+  const battery = frame?.sensors.battery
   return (
-    <div className="mission-hud">
-      <section className="mission-card" aria-label="Position and motion">
-        <header>
-          <h3>Position and motion</h3>
-          <span
-            className="mission-tag"
-            data-tone={status === 'aborted' ? 'fault' : status === 'blocked' ? 'warn' : 'good'}
-          >
-            {statusText}
+    <div className="instrument-rail" aria-label="Rover telemetry" data-frame-seq={frame?.seq}>
+      <div className="rail-navigation">
+        <CompassDial
+          compact
+          pose={frame?.pose ?? null}
+          expectedPose={frame?.expectedPose ?? null}
+          odomPose={frame?.odomPose ?? null}
+          target={target}
+        />
+        <div>
+          <span className="rail-kicker">Target waypoint</span>
+          <strong>
+            {target?.name ?? (frame ? 'Waypoint ' + frame.targetWaypoint : 'No target')}
+          </strong>
+          <span className="rail-bearing">Bearing {formatHeading(bearing ?? undefined)}</span>
+          <span className="rail-state" data-state={frame?.status}>
+            {frame?.status ?? 'Awaiting telemetry'}
           </span>
-        </header>
-        <dl>
-          <Metric label="Observed X" value={pose.x} unit="m" />
-          <Metric label="Observed Y" value={pose.y} unit="m" />
-          <Metric label="Heading" value={headingDegrees(pose.theta)} unit="°" precision={0} />
-          <div className="mission-metric mission-metric--text">
-            <dt>Target</dt>
-            <dd>{target?.name ?? `Waypoint ${targetWaypoint}`}</dd>
-          </div>
-          <Metric label="Speed" value={velocity.v} unit="m/s" />
-          <Metric label="Commanded speed" value={commanded.v} unit="m/s" />
-          <Metric label="Turn rate" value={velocity.omega} unit="rad/s" />
-          <Metric label="Commanded turn" value={commanded.omega} unit="rad/s" />
+        </div>
+      </div>
+      <DeviationPanel frame={frame} compact />
+      <table className="rail-motion" aria-label="Position and motion">
+        <thead>
+          <tr>
+            <th scope="col">Drive</th>
+            <th scope="col">Actual</th>
+            <th scope="col">Command</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(
+            [
+              ['Speed', 'm/s', 'v'],
+              ['Turn', 'rad/s', 'omega'],
+            ] as const
+          ).map(([label, unit, k]) => (
+            <tr key={k}>
+              <th scope="row">
+                {label} <small>{unit}</small>
+              </th>
+              <td>{formatMetric(frame?.velocity[k], 2)}</td>
+              <td>{formatMetric(frame?.commanded[k], 2)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <section className="rail-instrument" aria-label="Battery and thermal">
+        <h3>Power &amp; temperature</h3>
+        <dl className="rail-readings">
+          <Meter label="Charge" value={battery?.socPct} unit="%" precision={1} />
+          <Meter label="Voltage" value={battery?.voltageV} unit="V" />
+          <Meter label="Current" value={battery?.currentA} unit="A" />
+          <Meter label="Power" value={battery?.powerW} unit="W" precision={1} />
+          <Meter label="Temp." value={battery?.temperatureC} unit="°C" precision={1} />
         </dl>
-        <CompassDial pose={pose} expectedPose={expectedPose} odomPose={odomPose} target={target} />
       </section>
-      <DeviationPanel frame={frame} />
-      <section className="mission-card" aria-label="Battery and thermal">
-        <h3>Battery and thermal</h3>
-        <dl>
-          <Metric label="Charge" value={battery.socPct} unit="%" precision={1} />
-          <Metric label="Voltage" value={battery.voltageV} unit="V" />
-          <Metric label="Current" value={battery.currentA} unit="A" />
-          <Metric label="Power" value={battery.powerW} unit="W" precision={1} />
-          <Metric label="Temperature" value={battery.temperatureC} unit="°C" precision={1} />
+      <section className="rail-instrument" aria-label="LiDAR readings">
+        <h3>
+          LiDAR{' '}
+          <span className="rail-scan-state" data-state={scan?.valid === false ? 'warn' : undefined}>
+            {scanStatus(scan, spec, displayed)}
+          </span>
+        </h3>
+        <dl className="rail-readings">
+          <Meter label="Front" value={displayed?.scan.frontRangeM} unit="m" />
+          <Meter label="Nearest" value={displayed?.scan.minRangeM} unit="m" />
+          <Meter label="Drops" value={scan?.drops} precision={0} />
         </dl>
       </section>
-      <LidarPolar scan={lidar} lidarSpec={world?.lidarSpec ?? null} />
     </div>
   )
 }

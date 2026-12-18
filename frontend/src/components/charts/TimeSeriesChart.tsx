@@ -80,6 +80,7 @@ export function TimeSeriesChart({
   const titleId = useId()
   const { resolved } = useAppearance()
   const replaying = !!onSeek
+  const canInspectByKey = replaying || compact
   const area = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const cursor = useRef<HTMLDivElement>(null)
@@ -236,9 +237,9 @@ export function TimeSeriesChart({
       clear(titleId)
       return
     }
-    if (!onSeek) return
+    if (!canInspectByKey) return
     const time = (ownsInspection ? inspected?.t : null) ?? displayFrame?.t ?? timeS ?? plot.first
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && onSeek) {
       event.preventDefault()
       const target = frames[nearestIndexByTime(frames, time)]
       if (target) onSeek(target.t)
@@ -253,12 +254,14 @@ export function TimeSeriesChart({
     }
   }
 
-  const chosen =
+  const currentFrame =
     displayFrame !== undefined
       ? displayFrame
       : timeS === null
         ? undefined
         : frames[nearestIndexByTime(frames, timeS)]
+  const inlineInspection = compact ? inspected : undefined
+  const chosen = inlineInspection ?? currentFrame
   const relative =
     inspected && plot.last > plot.first ? (inspected.t - plot.first) / (plot.last - plot.first) : 0
   const inspectRatio = inspected ? (inspected.t - plot.first) / (plot.end - plot.first) : 0
@@ -273,13 +276,22 @@ export function TimeSeriesChart({
 
   return (
     <figure className="signal-chart" aria-labelledby={titleId}>
-      <figcaption id={titleId}>
+      <figcaption>
         {Icon && <Icon aria-hidden="true" strokeWidth={1.75} />}
-        {title}
+        <span id={titleId}>{title}</span>
+        {inlineInspection && (
+          <span className="signal-chart__stamp" id={tooltipId}>
+            Inspect &middot; T+{numberFormat.format(inlineInspection.t)} s
+          </span>
+        )}
       </figcaption>
       <dl
         className="signal-chart__summary"
-        aria-label="Values at current time"
+        id={titleId + '-readings'}
+        aria-label={inlineInspection ? 'Values at inspected time' : 'Values at current time'}
+        aria-live={
+          compact && ownsInspection && selection.input === 'keyboard' ? 'polite' : undefined
+        }
         data-frame-seq={chosen?.seq}
         data-run-id={chosen?.runId}
       >
@@ -314,10 +326,16 @@ export function TimeSeriesChart({
         <div
           className={'signal-chart__plot' + (onSeek ? ' signal-chart__plot--seek' : '')}
           ref={area}
-          tabIndex={onSeek ? 0 : undefined}
+          tabIndex={canInspectByKey ? 0 : undefined}
           role="group"
           aria-label={
-            onSeek ? title + ' plot, arrow keys select time, Enter seeks' : title + ' plot'
+            title +
+            ' plot' +
+            (onSeek
+              ? ', arrow keys select time, Enter seeks'
+              : compact
+                ? ', arrow keys inspect'
+                : '')
           }
           onPointerMove={pointerMove}
           onPointerDown={pointerDown}
@@ -326,7 +344,7 @@ export function TimeSeriesChart({
           onPointerCancel={clearDrag}
           onPointerLeave={() => clear(titleId, 'pointer')}
           onFocus={() => {
-            if (replaying && activePointer.current === null)
+            if (canInspectByKey && activePointer.current === null)
               show(
                 titleId,
                 nearestIndexByTime(frames, displayFrame?.t ?? timeS ?? plot.first),
@@ -334,7 +352,13 @@ export function TimeSeriesChart({
               )
           }}
           onBlur={() => clear(titleId, 'keyboard')}
-          aria-describedby={ownsInspection ? tooltipId : undefined}
+          aria-describedby={
+            ownsInspection
+              ? compact
+                ? tooltipId + ' ' + titleId + '-readings'
+                : tooltipId
+              : undefined
+          }
           onKeyDown={seekByKey}
         >
           <canvas ref={canvas} aria-hidden="true" />
@@ -347,7 +371,7 @@ export function TimeSeriesChart({
               style={{ left: hoverX }}
             />
           )}
-          {inspected && ownsInspection && (
+          {!compact && inspected && ownsInspection && (
             <div
               id={tooltipId}
               className="signal-chart__tooltip"

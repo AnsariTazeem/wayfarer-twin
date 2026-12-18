@@ -347,37 +347,6 @@ p {
 .stage-meta dd {
   overflow-wrap: anywhere;
 }
-.track-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  list-style: none;
-  margin: 0 0 var(--space-3);
-  padding: var(--space-2);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-control);
-  background: var(--surface-quiet);
-}
-.track-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--type-small);
-}
-.track-legend li::before {
-  content: '';
-  width: 16px;
-  border-top: 2px solid var(--track-observed);
-}
-.track-legend .ideal::before {
-  border-top-style: dashed;
-  border-top-color: var(--track-reference);
-}
-.track-legend .odometry::before {
-  border-top-style: dotted;
-  border-top-color: var(--track-odometry);
-}
 .chart-slot {
   min-block-size: 98px;
 }

@@ -82,21 +82,29 @@
   justify-content: flex-end;
   order: initial;
 }
-.workspace-appearance {
+.workspace-appearance,
+.workspace-profile {
   --appearance-ink: #62d26f;
   --appearance-edge: #3a3d47;
   --appearance-fill: rgb(21 22 27 / 0.7);
   --appearance-hover-edge: #666a76;
   --appearance-hover-fill: rgb(27 29 35 / 0.95);
   --appearance-shadow: inset 0 1px #ffffff08, 0 1px 3px #00000032;
-  position: relative;
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  inline-size: 34px;
-  block-size: 34px;
+  height: 34px;
+  border: 1.3px solid var(--appearance-edge);
+  border-radius: 9px;
+  background: var(--appearance-fill);
+  box-shadow: var(--appearance-shadow);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
-:root[data-theme='light'] .workspace-appearance {
+:root[data-theme='light'] :is(.workspace-appearance, .workspace-profile) {
   --appearance-ink: var(--text-secondary);
   --appearance-edge: #b6ac9f;
   --appearance-fill: var(--surface-panel);
@@ -104,68 +112,95 @@
   --appearance-hover-fill: var(--surface-quiet);
   --appearance-shadow: inset 0 1px #ffffff80, 0 1px 3px #18221e14;
 }
-.workspace-appearance .appearance-face {
-  display: grid;
-  place-items: center;
-  inline-size: 34px;
-  block-size: 34px;
-  border: 1.3px solid var(--appearance-edge);
-  border-radius: 9px;
-  background: var(--appearance-fill);
-  box-shadow: var(--appearance-shadow);
+.workspace-appearance {
+  width: 34px;
+  padding: 0;
   color: var(--appearance-ink);
-  pointer-events: none;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease;
 }
-.workspace-appearance .appearance-face svg {
+.workspace-appearance svg {
   transition: transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.workspace-appearance select {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
+.workspace-profile {
+  padding-inline: 9px;
+  gap: 7px;
+  color: var(--text-main);
+  font-size: var(--type-caption);
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
 }
-.workspace-appearance:hover .appearance-face {
+.workspace-profile img {
+  display: block;
+}
+:root[data-theme='dark'] .workspace-profile img {
+  filter: invert(1);
+}
+:is(.workspace-appearance, .workspace-profile):hover {
   border-color: var(--appearance-hover-edge);
   background: var(--appearance-hover-fill);
 }
-@media (hover: hover) {
-  .workspace-appearance:hover .appearance-face svg {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .workspace-appearance:hover svg {
     transform: rotate(-18deg);
   }
 }
-.workspace-appearance:has(select:focus-visible) .appearance-face {
+:is(.workspace-appearance, .workspace-profile):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 @media (pointer: coarse) {
-  .workspace-appearance {
-    inline-size: 44px;
-    block-size: 44px;
+  .workspace-appearance,
+  .workspace-profile {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .workspace-appearance .appearance-face,
-  .workspace-appearance .appearance-face svg {
-    transition: none;
+@media (max-width: 38rem) {
+  .workspace-profile {
+    width: 34px;
+    padding: 0;
   }
-  .workspace-appearance:hover .appearance-face svg {
-    transform: none;
+  .workspace-profile span {
+    display: none;
   }
 }
 @media (forced-colors: active) {
-  .workspace-appearance .appearance-face {
+  :is(.workspace-appearance, .workspace-profile) {
     border-color: ButtonText;
+  }
+  .workspace-appearance {
     color: ButtonText;
   }
-  .workspace-appearance:has(select:focus-visible) .appearance-face {
+  :is(.workspace-appearance, .workspace-profile):focus-visible {
     outline-color: Highlight;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme-reveal]::view-transition {
+    pointer-events: none;
+  }
+  :root[data-theme-reveal]::view-transition-old(root),
+  :root[data-theme-reveal]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  :root[data-theme-reveal]::view-transition-new(root) {
+    animation: reveal-workspace 560ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+}
+@keyframes reveal-workspace {
+  from {
+    clip-path: circle(0 at var(--reveal-x) var(--reveal-y));
+  }
+  to {
+    clip-path: circle(var(--reveal-radius) at var(--reveal-x) var(--reveal-y));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-appearance,
+  .workspace-profile,
+  .workspace-appearance svg {
+    transition: none;
   }
 }
 

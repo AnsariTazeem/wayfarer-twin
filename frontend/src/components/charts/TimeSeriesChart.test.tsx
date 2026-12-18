@@ -219,6 +219,48 @@ describe('TimeSeriesChart', () => {
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
+  it.each([false, true])(
+    'keeps compact inspect values beside all plots, not over them (replay=%s)',
+    (replay) => {
+      const seek = replay ? vi.fn() : undefined
+      const { container } = render(
+        <MissionCharts
+          compact
+          frames={frames}
+          frameVersion={3}
+          events={events}
+          timeS={0}
+          onSeek={seek}
+        />,
+      )
+      const plot = screen.getByRole('group', { name: /Velocity plot/ })
+      fireEvent.pointerMove(plot, { pointerId: 1, clientX: 180 })
+      const readouts = screen.getAllByLabelText('Values at inspected time')
+      expect(readouts).toHaveLength(3)
+      for (const readout of readouts) expect(readout).toHaveAttribute('data-frame-seq', '22')
+      expect(readouts[1]).toHaveTextContent('0.32 m/s')
+      expect(readouts[2]).toHaveTextContent('31.5')
+      expect(screen.getAllByText(/Inspect .* T\+1 s/)).toHaveLength(3)
+      expect(container.querySelectorAll('.signal-chart__hover')).toHaveLength(3)
+      expect(screen.queryByRole('tooltip')).toBeNull()
+      expect(within(plot).queryByText(/Inspect/)).toBeNull()
+      fireEvent.pointerLeave(plot)
+      for (const readout of screen.getAllByLabelText('Values at current time'))
+        expect(readout).toHaveAttribute('data-frame-seq', '21')
+      fireEvent.focus(plot)
+      fireEvent.keyDown(plot, { key: 'ArrowRight' })
+      expect(readouts[1]).toHaveAttribute('data-frame-seq', '22')
+      expect(plot).toHaveAccessibleDescription(/Inspect .* T\+1 s.*Actual.*0.32 m\/s/)
+      if (seek) {
+        expect(seek).not.toHaveBeenCalled()
+        fireEvent.keyDown(plot, { key: 'Enter' })
+        expect(seek).toHaveBeenLastCalledWith(1)
+      }
+      fireEvent.keyDown(plot, { key: 'Escape' })
+      expect(screen.queryByLabelText('Values at inspected time')).toBeNull()
+    },
+  )
+
   it('lets keyboard focus inspect, step, commit and dismiss independently of the transport', () => {
     const seek = vi.fn()
     const { container } = render(

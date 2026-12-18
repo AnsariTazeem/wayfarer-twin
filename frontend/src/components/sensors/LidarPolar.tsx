@@ -1,3 +1,4 @@
+import { calibratedScan, scanStatus, type DisplayedScan } from './scanReadings'
 import { ScanLine } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -15,25 +16,6 @@ interface LidarPolarProps {
 
 const RAD_PER_DEG = Math.PI / 180
 const RANGE_RINGS = [1, 2, 4]
-
-type DisplayedScan = { scan: LidarData; spec: LidarSpec }
-
-function canPlot(scan: LidarData | null, spec: LidarSpec | null): DisplayedScan | null {
-  if (
-    !scan?.valid ||
-    !spec ||
-    !Number.isFinite(spec.maxRangeM) ||
-    spec.maxRangeM <= 0 ||
-    !Number.isFinite(spec.angleStartDeg) ||
-    !Number.isFinite(spec.angleEndDeg) ||
-    spec.angleEndDeg <= spec.angleStartDeg ||
-    spec.rays <= 0 ||
-    scan.rangesM.length !== spec.rays
-  ) {
-    return null
-  }
-  return { scan, spec }
-}
 
 function lidarPalette(canvas: HTMLCanvasElement) {
   const css = getComputedStyle(canvas)
@@ -164,21 +146,20 @@ export function LidarPolar({ scan, lidarSpec, compact = false }: LidarPolarProps
   useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (canvas && palette.current) {
-      drawPlot(canvas, size.width, size.height, canPlot(scan, lidarSpec), palette.current, compact)
+      drawPlot(
+        canvas,
+        size.width,
+        size.height,
+        calibratedScan(scan, lidarSpec),
+        palette.current,
+        compact,
+      )
     }
   }, [scan, lidarSpec, size, resolved, compact])
 
-  const displayed = canPlot(scan, lidarSpec)
+  const displayed = calibratedScan(scan, lidarSpec)
   const dropped = scan?.valid === false
-  const label = displayed
-    ? 'Scan valid'
-    : dropped
-      ? 'NO SCAN'
-      : scan === null
-        ? 'Awaiting scan'
-        : !lidarSpec
-          ? 'Calibration unavailable'
-          : 'Scan unavailable'
+  const label = scanStatus(scan, lidarSpec, displayed)
   const frontLabel =
     compact && displayed
       ? `; front clearance ${formatMeasurement(displayed.scan.frontRangeM, 2, 'm')}`

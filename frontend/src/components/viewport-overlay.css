@@ -1,9 +1,11 @@
 .viewport-screen {
+  --viewport-lidar-width: clamp(3.75rem, 14cqi, 5.75rem);
   --viewport-inset: clamp(0.375rem, 1.2cqi, 0.75rem);
 }
 
 .viewport-overlay-actions,
 .viewport-overlay-readings,
+.viewport-path-key,
 .viewport-lidar {
   position: absolute;
   z-index: 1;
@@ -39,7 +41,52 @@
 
 .viewport-lidar {
   inset-block-end: var(--viewport-inset);
-  inline-size: clamp(3.75rem, 14cqi, 5.75rem);
+  inline-size: var(--viewport-lidar-width);
+}
+
+.viewport-path-key {
+  --key-inset: 0.875rem;
+  inset-block-end: 0.625rem;
+  inset-inline-start: var(--key-inset);
+  /* Keep the full scan plus a gutter clear even when the key wraps. */
+  max-inline-size: calc(
+    100% - var(--key-inset) - var(--viewport-lidar-width) - 2 * var(--viewport-inset)
+  );
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1875rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+
+.twin-stage:is([data-inspection='zoomed'], [data-inspection='dragging']) ~ .viewport-path-key {
+  padding: 0.1875rem 0.5rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--surface-panel) 90%, transparent);
+}
+
+.viewport-path-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.viewport-path-key li::before {
+  content: '';
+  flex: 0 0 1rem;
+  border-block-start: 2px solid var(--track-observed);
+}
+
+.viewport-path-key .viewport-path-key__reference::before {
+  border-block-start: 2px dashed var(--track-reference);
+}
+
+.viewport-path-key .viewport-path-key__odometry::before {
+  border-block-start: 2px dotted var(--track-odometry);
 }
 
 .viewport-lidar .lidar-polar--compact {
@@ -67,6 +114,11 @@
 }
 
 @media (forced-colors: active) {
+  .viewport-path-key {
+    background: Canvas;
+    color: CanvasText;
+  }
+
   .viewport-lidar .lidar-polar--compact {
     border-color: CanvasText;
   }

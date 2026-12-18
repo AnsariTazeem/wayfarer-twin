@@ -20,7 +20,6 @@ import { MissionCharts } from './components/charts/MissionCharts'
 import { MissionActions, MissionControls, MissionSetup } from './components/mission/MissionControls'
 import { TelemetryHud } from './components/mission/TelemetryHud'
 import { formatMetric } from './components/mission/missionModel'
-import { CompassDial } from './components/sensors'
 import { EventFeed, EventLocation } from './components/mission/EventFeed'
 import { useMissionControls } from './components/mission/useMissionControls'
 import { TwinViewport } from './components/TwinViewport'
@@ -168,61 +167,6 @@ function ArenaReadings({ source }: { source: DisplaySource }) {
   )
 }
 
-function RoverInstruments({
-  frame,
-  world,
-  onOpen,
-}: {
-  frame: TelemetryFrame | null
-  world: WorldSnapshot | null
-  onOpen?: () => void
-}) {
-  const target = world?.waypoints.find(({ index }) => index === frame?.targetWaypoint)
-  return (
-    <section
-      className="studio-section studio-instruments"
-      aria-labelledby="rover-instruments-title"
-    >
-      <div className="panel-heading">
-        <h2 id="rover-instruments-title">Rover instruments</h2>
-      </div>
-      <div className="panel-body" data-frame-seq={frame?.seq}>
-        <CompassDial
-          compact
-          pose={frame?.pose ?? null}
-          expectedPose={frame?.expectedPose ?? null}
-          odomPose={frame?.odomPose ?? null}
-          target={target}
-        />
-        <dl className="studio-instrument-metrics" aria-label="Current rover readings">
-          <div>
-            <dt>Heading error</dt>
-            <dd>{reading(frame ? (frame.error.headingRad * 180) / Math.PI : null, 1, '°')}</dd>
-          </div>
-          <div>
-            <dt>Motor temp.</dt>
-            <dd>{reading(frame?.sensors.battery.temperatureC, 1, ' °C')}</dd>
-          </div>
-          <div>
-            <dt>Battery</dt>
-            <dd>{reading(frame?.sensors.battery.socPct, 1, '%')}</dd>
-          </div>
-        </dl>
-        {onOpen && (
-          <button
-            className="button button-secondary"
-            type="button"
-            aria-haspopup="dialog"
-            onClick={onOpen}
-          >
-            All instruments
-          </button>
-        )}
-      </div>
-    </section>
-  )
-}
-
 function Viewport({
   store,
   world,
@@ -295,7 +239,6 @@ export default function App() {
   const archiveRegion = useRef<HTMLDivElement>(null)
   const archiveDialog = useRef<HTMLDialogElement>(null)
   const eventsDialog = useRef<HTMLDialogElement>(null)
-  const instrumentsDialog = useRef<HTMLDialogElement>(null)
   const showArchive = () => {
     if (archiveDialog.current && !archiveDialog.current.open) archiveDialog.current.showModal()
     else if (!archiveDialog.current) archiveRegion.current?.focus()
@@ -549,51 +492,6 @@ export default function App() {
       </div>
     </section>
   )
-  const instrumentsSection = (
-    <section
-      className="studio-section studio-telemetry"
-      data-testid="sidebar-sensors"
-      aria-labelledby="telemetry-title"
-    >
-      <div className="panel-heading">
-        <div>
-          <p className="eyebrow">Instruments</p>
-          <h2 id="telemetry-title">Telemetry</h2>
-        </div>
-      </div>
-      <div className="panel-body">
-        {viewMode === 'live' && live.activeRun && !displayFrame ? (
-          <p className="hint" role="status">
-            Waiting for the first telemetry frame.
-          </p>
-        ) : null}
-        {finished ? (
-          <div className="run-state">
-            <p className="result-title">Run {finished.run.status}</p>
-            <dl className="telemetry-grid">
-              <div>
-                <dt>Duration</dt>
-                <dd className="data-value">{finished.summary.durationS.toFixed(2)} s</dd>
-              </div>
-              <div>
-                <dt>Distance</dt>
-                <dd className="data-value">{finished.summary.distanceM.toFixed(2)} m</dd>
-              </div>
-              <div>
-                <dt>Max position error</dt>
-                <dd className="data-value">{finished.summary.maxPositionErrorM.toFixed(3)} m</dd>
-              </div>
-              <div>
-                <dt>Events</dt>
-                <dd className="data-value">{finishedEvents}</dd>
-              </div>
-            </dl>
-          </div>
-        ) : null}
-        <TelemetryHud frame={displayFrame} world={source.world} />
-      </div>
-    </section>
-  )
   const archiveContent = (
     <RunArchive
       list={archive.list}
@@ -756,21 +654,44 @@ export default function App() {
               ) : null}
             </div>
           </section>
-          <RoverInstruments
-            frame={displayFrame}
-            world={source.world}
-            onOpen={fitted ? () => instrumentsDialog.current?.showModal() : undefined}
-          />
-          <section className="studio-section studio-path-key" aria-labelledby="path-key-title">
+          <section
+            className="studio-section studio-instruments"
+            aria-labelledby="rover-instruments-title"
+            data-testid="sidebar-sensors"
+          >
             <div className="panel-heading">
-              <h2 id="path-key-title">Path key</h2>
+              <h2 id="rover-instruments-title">Rover instruments</h2>
             </div>
             <div className="panel-body">
-              <ul className="track-legend" aria-label="Path legend">
-                <li>Observed</li>
-                <li className="ideal">Ideal reference</li>
-                <li className="odometry">Wheel odometry</li>
-              </ul>
+              {viewMode === 'live' && live.activeRun && !displayFrame && (
+                <p className="rail-note" role="status">
+                  Waiting for the first telemetry frame.
+                </p>
+              )}
+              <TelemetryHud frame={displayFrame} world={source.world} />
+              {finished ? (
+                <section className="rail-summary" aria-label="Final run summary">
+                  <h3>Run {finished.run.status}</h3>
+                  <dl className="rail-readings">
+                    <div>
+                      <dt>Duration</dt>
+                      <dd>{finished.summary.durationS.toFixed(2)} s</dd>
+                    </div>
+                    <div>
+                      <dt>Distance</dt>
+                      <dd>{finished.summary.distanceM.toFixed(2)} m</dd>
+                    </div>
+                    <div>
+                      <dt>Max error</dt>
+                      <dd>{finished.summary.maxPositionErrorM.toFixed(3)} m</dd>
+                    </div>
+                    <div>
+                      <dt>Events</dt>
+                      <dd>{finishedEvents}</dd>
+                    </div>
+                  </dl>
+                </section>
+              ) : null}
             </div>
           </section>
           {fitted ? (
@@ -808,7 +729,6 @@ export default function App() {
               compact={fitted}
             />
           </section>
-          {!fitted && instrumentsSection}
         </aside>
         {!fitted && (
           <div
@@ -828,13 +748,6 @@ export default function App() {
           </StudioDialog>
           <StudioDialog dialogRef={eventsDialog} id="studio-event-details" title="Mission log">
             {eventsSection}
-          </StudioDialog>
-          <StudioDialog
-            dialogRef={instrumentsDialog}
-            id="studio-instrument-details"
-            title="Instruments"
-          >
-            {instrumentsSection}
           </StudioDialog>
         </>
       )}
