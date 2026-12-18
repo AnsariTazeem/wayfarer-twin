@@ -16,11 +16,12 @@ export function useChartInspection(frames: readonly TelemetryFrame[], replay: bo
   const [selection, setSelection] = useState<Selection | null>(null)
   if (
     selection &&
-    (selection.frames !== frames ||
-      selection.replay !== replay ||
+    (selection.replay !== replay ||
+      (replay && selection.frames !== frames) ||
       frames[selection.index] !== selection.frame)
   ) {
-    // A replaced recording or evicted live sample invalidates the entire selection.
+    // New live prefixes preserve recorded frame objects; keep inspecting that exact sample.
+    // A replaced replay or cleared/evicted live sample still invalidates the selection.
     setSelection(null)
   }
 

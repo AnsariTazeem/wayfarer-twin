@@ -19,6 +19,8 @@ interface RawSnapshot {
 interface HudSnapshot {
   viewMode: ViewMode
   live: LiveState
+  // Live plots share the HUD cadence; capture the same bounded journal revision as the frame.
+  history: readonly TelemetryFrame[]
   liveSpeed: number
   connection: ConnectionStatus
   hasLiveSnapshot: boolean
@@ -38,6 +40,7 @@ export function createDashboardStore() {
   let hud: HudSnapshot = {
     viewMode: 'live',
     live: initialLiveState,
+    history: [],
     liveSpeed: 1,
     connection: 'connecting',
     hasLiveSnapshot: false,
@@ -53,10 +56,19 @@ export function createDashboardStore() {
     if (hudTimer !== null) clearTimeout(hudTimer)
     hudTimer = null
     lastHud = performance.now()
+    // The raw journal appends in place. Keep a stable prefix for this publication so plot
+    // ranges, labels and pointer inspection cannot see samples ahead of their displayed frame.
+    const history =
+      raw.history.length === hud.history.length &&
+      raw.history[0] === hud.history[0] &&
+      raw.history.at(-1) === hud.history.at(-1)
+        ? hud.history
+        : raw.history.slice()
     hud = {
       ...hud,
       viewMode: raw.viewMode,
       live: raw.live,
+      history,
       liveSpeed: raw.liveSpeed,
     }
     signalHud()

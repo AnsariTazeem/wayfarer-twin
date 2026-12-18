@@ -1,18 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { makeFrame, makeRunMeta, TEST_RUN_ID } from '../test/fixtures'
+import { makeFrame, makeRunMeta, makeSummary, TEST_RUN_ID } from '../test/fixtures'
 import { createDashboardStore } from './dashboardStore'
 
 describe('dashboard store', () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }))
   afterEach(() => vi.useRealTimers())
 
-  it('captures raw frames immediately but publishes HUD frames at most 10 Hz', () => {
+  it('captures all raw frames but releases coherent HUD and chart history at 10 Hz', () => {
     const store = createDashboardStore()
     const listener = vi.fn()
     const unsubscribe = store.subscribeHud(listener)
     store.receive({ type: 'run_started', run: makeRunMeta() })
     store.receive({ type: 'frame', runId: TEST_RUN_ID, frame: makeFrame(0) })
+    const firstPublication = store.getHud().history
     const count = listener.mock.calls.length
     store.receive({ type: 'frame', runId: TEST_RUN_ID, frame: makeFrame(1) })
     store.receive({ type: 'frame', runId: TEST_RUN_ID, frame: makeFrame(2) })
@@ -20,11 +21,15 @@ describe('dashboard store', () => {
     expect(store.getRaw().history.map((frame) => frame.seq)).toEqual([0, 1, 2])
     expect(store.getRaw().live.frame?.seq).toBe(2)
     expect(store.getHud().live.frame?.seq).toBe(0)
+    expect(store.getHud().history).toBe(firstPublication)
+    expect(firstPublication.map((frame) => frame.seq)).toEqual([0])
     vi.advanceTimersByTime(99)
     expect(listener).toHaveBeenCalledTimes(count)
     vi.advanceTimersByTime(1)
     expect(listener).toHaveBeenCalledTimes(count + 1)
     expect(store.getHud().live.frame?.seq).toBe(2)
+    expect(store.getHud().history.map((frame) => frame.seq)).toEqual([0, 1, 2])
+    expect(firstPublication.map((frame) => frame.seq)).toEqual([0])
     unsubscribe()
     store.dispose()
   })
@@ -64,6 +69,28 @@ describe('dashboard store', () => {
     expect(store.getHud().live.frame?.seq).toBe(12)
     expect(store.getRaw().liveSpeed).toBe(4)
     expect(store.getRaw().history.map((frame) => frame.seq)).toEqual([12])
+    expect(store.getHud().history.map((frame) => frame.seq)).toEqual([12])
+    store.dispose()
+  })
+
+  it('flushes the last plot samples immediately when a run stops and resets on the next start', () => {
+    const store = createDashboardStore()
+    store.receive({ type: 'run_started', run: makeRunMeta() })
+    store.receive({ type: 'frame', runId: TEST_RUN_ID, frame: makeFrame(0) })
+    store.receive({ type: 'frame', runId: TEST_RUN_ID, frame: makeFrame(1) })
+    expect(store.getHud().history.map((frame) => frame.seq)).toEqual([0])
+
+    const stopped = makeRunMeta({ status: 'aborted' })
+    store.receive({ type: 'run_finished', run: stopped, summary: makeSummary() })
+    const finalHistory = store.getHud().history
+    expect(store.getHud().live.finished?.run).toBe(stopped)
+    expect(finalHistory.map((frame) => frame.seq)).toEqual([0, 1])
+    expect(store.getRaw().history).toEqual(finalHistory)
+
+    store.receive({ type: 'run_started', run: makeRunMeta({ id: 'fresh-run' }) })
+    expect(store.getHud().history).toEqual([])
+    expect(store.getRaw().history).toEqual([])
+    expect(finalHistory.map((frame) => frame.seq)).toEqual([0, 1])
     store.dispose()
   })
 })
