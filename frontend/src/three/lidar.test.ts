@@ -33,21 +33,38 @@ it('places polar endpoints in rover-local coordinates and moves them with the di
   scan.dispose()
 })
 
-it('draws measured surfaces, never a ring of max-range misses', () => {
+it('draws the full finite fan without marking max-range beams as hits', () => {
   const spec = makeWorld().lidarSpec
   const scan = new LidarScan(spec, 0.1)
   const returns = Array<number>(spec.rays).fill(spec.maxRangeM)
   const data = { ...makeFrame(0).sensors.lidar, rangesM: returns, valid: true }
   scan.setScan(data)
-  expect(scan.rays.geometry.drawRange.count).toBe(0)
+  expect(scan.rays.geometry.drawRange.count).toBe(spec.rays * 2)
   expect(scan.points.geometry.drawRange.count).toBe(0)
+  const positions = scan.rays.geometry.getAttribute('position')
+  const colors = scan.rays.geometry.getAttribute('color')
+  const beamLength = (i: number) =>
+    Math.hypot(
+      positions.getX(2 * i + 1) - positions.getX(2 * i),
+      positions.getZ(2 * i + 1) - positions.getZ(2 * i),
+    )
+  for (let i = 0; i < spec.rays; i++) {
+    expect(beamLength(i)).toBeCloseTo(spec.maxRangeM)
+  }
+  expect(colors.getW(1)).toBeLessThan(colors.getW(0))
 
   returns.fill(1.5, 0, 12)
-  returns[33] = 2 // isolated return still gets a beam
+  returns[33] = 2
+  returns[34] = spec.maxRangeM + 1
   scan.setScan(data)
+  expect(scan.rays.geometry.drawRange.count).toBe(spec.rays * 2)
   expect(scan.points.geometry.drawRange.count).toBe(13)
-  expect(scan.rays.geometry.drawRange.count).toBe(8)
+  expect(beamLength(0)).toBeCloseTo(1.5)
+  expect(beamLength(33)).toBeCloseTo(2)
+  expect(beamLength(34)).toBeCloseTo(spec.maxRangeM)
+  expect(colors.getW(1)).toBeGreaterThan(colors.getW(2 * 34 + 1))
   scan.setScan({ ...data, valid: false })
   expect(scan.rays.geometry.drawRange.count).toBe(0)
+  expect(scan.points.geometry.drawRange.count).toBe(0)
   scan.dispose()
 })
