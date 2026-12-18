@@ -1,4 +1,5 @@
 import { Crosshair, Gauge, Thermometer } from 'lucide-react'
+import { useState } from 'react'
 
 import {
   TimeSeriesChart,
@@ -93,7 +94,8 @@ const channels = [
 ] as const
 
 /** All three instruments follow the same run, even when the playhead is paused. */
-export function MissionCharts(props: SeriesChartData) {
+export function MissionCharts({ compact, ...props }: SeriesChartData & { compact?: boolean }) {
+  const [visibleChannel, setVisibleChannel] = useState<string>(channels[0].title)
   const inspection = useChartInspection(props.frames, !!props.onSeek)
   const shared = props.onSeek ? { inspection, tooltipSeries: allSeries } : undefined
   if (!props.frames.length) {
@@ -119,9 +121,24 @@ export function MissionCharts(props: SeriesChartData) {
   }
   return (
     <div className="mission-charts">
-      {channels.map((channel) => (
-        <TimeSeriesChart key={channel.title} {...props} {...shared} {...channel} />
-      ))}
+      {compact && (
+        <label className="studio-channel">
+          <span>Signal</span>
+          <select
+            value={visibleChannel}
+            onChange={(event) => setVisibleChannel(event.target.value)}
+          >
+            {channels.map(({ title }) => (
+              <option key={title}>{title}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {channels
+        .filter(({ title }) => !compact || title === visibleChannel)
+        .map((channel) => (
+          <TimeSeriesChart key={channel.title} {...props} {...shared} {...channel} />
+        ))}
     </div>
   )
 }
