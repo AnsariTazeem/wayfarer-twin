@@ -6,13 +6,19 @@ each gate. Keep this candidate unreleased until all required checks are verified
 
 ## Local validation
 
+The [loopback container](../deploy/README.md) runs one shared simulator and archive for use on a
+trusted local machine. It does not require browser sign-in. Keep its controls, telemetry, archive
+and metrics off the public internet. Use a persistent SQLite volume for local history and follow
+the [local backup and recovery guide](operations.md#backup-export-and-restart).
+
 - Run the repository's backend, frontend, and contract checks against the proposed release commit.
   In addition to the happy paths, verify unknown scenarios, invalid rates and seeds, reviewable
   REST errors, rejection of active-run deletion, and a saved run export that validates as an
   `ExportBundle`. Use a disposable archive for mutation and restart tests.
-- Verify restart recovery and a graceful stop: an interrupted run remains available with the last
-  saved frames, and completed records remain unchanged. Exercise the 4× pace with real telemetry
-  before claiming stability.
+- Run the [local container smoke](../deploy/README.md#verify-a-local-container) with a disposable
+  SQLite volume. Verify that an interrupted run retains its committed frames and that completed
+  runs still open and export after a graceful service restart. Exercise the 4× pace with real
+  telemetry before claiming stability.
 - Check the tracked tree with `git ls-files`. Release commits must not include credentials,
   local databases, generated bundles, dependency caches, private notes, or scratch output.
 - Run `npm audit --json` and `npm audit --omit=dev --json` from `frontend/`. Scan the resolved
@@ -30,7 +36,8 @@ each gate. Keep this candidate unreleased until all required checks are verified
 
 - Check light and dark contrast, meaningful focus indicators, landmark names, status labels and
   indicators, reduced motion, and forced colors. Navigate the archive, replay, and dialogs without a
-  mouse. Test scrollable disclosures, Escape dismissal, and focus return.
+  mouse. Test scrollable disclosures, Escape dismissal, and focus return. Use the
+  [browser QA guide](../e2e/README.md) to distinguish automated flows from native browser evidence.
 - Capture Lighthouse accessibility results for Mission Control, the archive, and a loaded replay;
   the target is at least 95 on each view. Keep the artifacts tied to the measured commit.
 - On the same GPU-backed browser at 1440×900, record real live and replay traces to verify at least
@@ -44,22 +51,29 @@ each gate. Keep this candidate unreleased until all required checks are verified
 
 ## Staging, production, and publishing
 
-- Select the authorized HTTPS/WSS destination, trusted proxy and browser origins, persistent volume
-  and backup/restore procedure, health check, restart policy, and observability endpoints.
-  Set explicit `ALLOWED_ORIGINS` values for any required cross-origin UI.
-- CORS governs what browsers may read; it is not authorization. This application serves a shared
-  simulator and archive without per-user authentication. Do not expose unrestricted run controls,
-  archive records/deletion, live telemetry, or metrics to the public internet. An authenticated
-  ingress or a separately verified read-only demo boundary is a release prerequisite.
-- Verify the authorized deployed origin using production-format assets and WSS: health, main
-  views, saved run read/replay/export, the approved control policy, and persistence after a
-  controlled restart with a test record. Rehearse rollback. Do not mutate a real saved run in a smoke
-  test.
+- Follow the [hosted guest checklist](../deploy/hosted-vercel-aws.md#verify-and-operate-the-demo)
+  for the approved destination. Record the frontend build and backend image, verify trusted
+  HTTPS/WSS and the exact frontend origin, and check health, the restart policy, and certificate
+  renewal. Do not expose the backend's app port, API docs, metrics or local archive.
+- The hosted simulator allocates a temporary workspace without asking a visitor to sign in.
+  Workspace credentials, not CORS, authorize commands, saved runs and live telemetry. Verify from
+  two independent browser profiles that each can run, replay and export its own recording and
+  cannot access or change the other workspace. Test missing or expired credentials and enforce
+  the approved resource limits. Use generated recordings, never a personal archive.
+- Rehearse rollback and a controlled restart in an approved disposable environment. Verify that
+  health recovers and a fresh workspace can run a mission and receive WSS updates. Reloading
+  opens a new workspace; expiry or backend restart ends access to old recordings. Export JSON
+  before leaving to keep a copy. The durable archive persistence gate belongs to the loopback
+  smoke above. A deployed URL or a local pass alone does not establish hosted release readiness.
 - Verify documentation, screenshots, and demo video reflect the exact deployed candidate. Once
   gates pass and publication is approved, date the changelog, align the version metadata, then
   create the v1.0.0 tag and release for that exact commit.
 
 ## Evidence recorded
+
+The checks below are scoped to their recorded environment. They do not establish that the current
+candidate passes the browser, dependency, or hosted release gates. Attach fresh results to the
+release candidate before tagging.
 
 - **2026-12-18, local Windows baseline `4d0eefd`.** npm audit returned no advisories in either
   the complete frontend lockfile scan or the production-only scan. An
