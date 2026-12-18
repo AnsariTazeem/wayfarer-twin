@@ -1,0 +1,118 @@
+/* Studio hierarchy: compact mono labels, readable copy, and distinct rail titles. */
+body {
+  font-size: var(--type-body);
+  line-height: 1.4;
+  font-feature-settings:
+    'calt' 0,
+    'liga' 0;
+}
+
+.studio-header .brand h1 {
+  font-size: var(--type-title);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.studio-header .navigation a {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.studio-header .brand-subtitle,
+.studio-header .link-label,
+.studio-mission .mission-desk .desk-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.studio-stage-heading h2 {
+  font-size: clamp(1.375rem, 2.4vw, 1.875rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+}
+
+.studio-section > .panel-heading h2,
+.studio-archive .run-archive__header h2,
+.studio-shell .mission-dialog-head h2 {
+  font-size: var(--type-title);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.studio-mission .studio-section > .panel-heading h2 {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+
+.studio-layout .eyebrow,
+.studio-mission .studio-section > .panel-heading .eyebrow {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+
+.studio-signals .studio-section > .panel-heading .eyebrow {
+  font-size: var(--type-label);
+  font-weight: 700;
+}
+
+.studio-stage-heading .eyebrow {
+  font-size: var(--type-label);
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.studio-mission .mission-desk .mission-control-grid label,
+.studio-mission .track-legend li {
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.studio-signals .signal-chart figcaption {
+  font-size: var(--type-body);
+}
+
+.studio-shell :is(.mission-note, .mission-dialog-head p, .mission-scenario p, .mission-scenario li),
+.studio-shell :is(.mission-event-message, .warning, .error, .run-archive p) {
+  font-size: var(--type-reading);
+  line-height: 1.65;
+}
+
+.studio-shell .hint-tooltip-text {
+  font-size: var(--type-helper);
+  line-height: 1.4;
+}
+
+/* Font shorthand rules reset OpenType options; keep ligatures off on rendered UI. */
+.studio-shell
+  :is(
+    .studio-stage-heading h2,
+    .run-context dd,
+    .mission-control-grid label,
+    .mission-control-grid select,
+    .mission-advanced input,
+    .mission-metric--text dd,
+    .mission-metric dd span,
+    .run-archive button,
+    .run-archive input,
+    .run-archive select,
+    .run-archive a[download],
+    .signal-chart figcaption,
+    .signal-chart__summary,
+    .signal-chart__tooltip,
+    .viewport-camera-face,
+    .viewport-zoom
+  ) {
+  font-feature-settings:
+    'calt' 0,
+    'liga' 0;
+}
