@@ -69,7 +69,7 @@ export function ScenarioLibrary({
   return (
     <>
       <button
-        className="button mission-library-link"
+        className="mission-library-link"
         data-testid="btn-open-library"
         aria-haspopup="dialog"
         aria-controls={dialogId}
@@ -78,8 +78,8 @@ export function ScenarioLibrary({
         onClick={() => dialog.current?.showModal()}
       >
         <Library size={16} aria-hidden="true" />
-        Scenario library
-        <ArrowUpRight size={14} aria-hidden="true" />
+        <span className="mission-library-label">Scenario library</span>
+        <ArrowUpRight className="mission-library-arrow" size={14} aria-hidden="true" />
       </button>
       <dialog
         id={dialogId}
