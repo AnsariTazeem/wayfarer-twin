@@ -70,6 +70,7 @@ jobs:
           path: frontend/dist
       - run: python -m pip install -r backend/requirements.txt
       - name: Test the installed release browser
+        timeout-minutes: 9
         run: node e2e/browser-matrix.cjs --browser "$env:MATRIX_BROWSER" --viewport "$env:MATRIX_VIEWPORT" --scenario "$env:MATRIX_SCENARIO" --report matrix-result.json
       - uses: actions/upload-artifact@v4
         if: always()
