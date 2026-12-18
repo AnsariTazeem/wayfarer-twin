@@ -1,5 +1,4 @@
 import { Crosshair, Gauge, Thermometer } from 'lucide-react'
-import { useState } from 'react'
 
 import {
   TimeSeriesChart,
@@ -14,6 +13,7 @@ const tracking: readonly ChartSeries[] = [
   {
     id: 'position',
     label: 'Position error',
+    shortLabel: 'Position',
     unit: 'm',
     color: 'observed',
     read: (frame) => frame.error.positionM,
@@ -21,6 +21,7 @@ const tracking: readonly ChartSeries[] = [
   {
     id: 'heading',
     label: 'Heading error',
+    shortLabel: 'Heading',
     unit: '°',
     color: 'secondary',
     axis: 'right',
@@ -32,6 +33,7 @@ const velocity: readonly ChartSeries[] = [
   {
     id: 'actual-speed',
     label: 'Actual velocity',
+    shortLabel: 'Actual',
     unit: 'm/s',
     color: 'observed',
     read: (frame) => frame.velocity.v,
@@ -39,6 +41,7 @@ const velocity: readonly ChartSeries[] = [
   {
     id: 'command-speed',
     label: 'Commanded velocity',
+    shortLabel: 'Command',
     unit: 'm/s',
     color: 'reference',
     read: (frame) => frame.commanded.v,
@@ -46,6 +49,7 @@ const velocity: readonly ChartSeries[] = [
   {
     id: 'actual-turn',
     label: 'Angular velocity',
+    shortLabel: 'Turn',
     unit: 'rad/s',
     color: 'secondary',
     axis: 'right',
@@ -57,6 +61,7 @@ const power: readonly ChartSeries[] = [
   {
     id: 'soc',
     label: 'Battery charge',
+    shortLabel: 'Charge',
     unit: '%',
     color: 'observed',
     read: (frame) => frame.sensors.battery.socPct,
@@ -64,6 +69,7 @@ const power: readonly ChartSeries[] = [
   {
     id: 'temp',
     label: 'Temperature',
+    shortLabel: 'Temp.',
     unit: '°C',
     color: 'secondary',
     axis: 'right',
@@ -95,10 +101,9 @@ const channels = [
 
 /** All three instruments follow the same run, even when the playhead is paused. */
 export function MissionCharts({ compact, ...props }: SeriesChartData & { compact?: boolean }) {
-  const [visibleChannel, setVisibleChannel] = useState<string>(channels[0].title)
   const inspection = useChartInspection(props.frames, !!props.onSeek)
   const shared = props.onSeek ? { inspection, tooltipSeries: allSeries } : undefined
-  if (!props.frames.length) {
+  if (!props.frames.length && !compact) {
     return (
       <div className="signal-standby">
         <div className="signal-standby__grid">
@@ -120,25 +125,16 @@ export function MissionCharts({ compact, ...props }: SeriesChartData & { compact
     )
   }
   return (
-    <div className="mission-charts">
-      {compact && (
-        <label className="studio-channel">
-          <span>Signal</span>
-          <select
-            value={visibleChannel}
-            onChange={(event) => setVisibleChannel(event.target.value)}
-          >
-            {channels.map(({ title }) => (
-              <option key={title}>{title}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      {channels
-        .filter(({ title }) => !compact || title === visibleChannel)
-        .map((channel) => (
-          <TimeSeriesChart key={channel.title} {...props} {...shared} {...channel} />
-        ))}
+    <div className={compact ? 'mission-charts mission-charts--compact' : 'mission-charts'}>
+      {channels.map((channel) => (
+        <TimeSeriesChart
+          key={channel.title}
+          {...props}
+          {...shared}
+          {...channel}
+          compact={compact}
+        />
+      ))}
     </div>
   )
 }
