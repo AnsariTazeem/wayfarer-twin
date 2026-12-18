@@ -11,7 +11,7 @@ import {
   makeRunMeta,
   makeScenario,
 } from '../../test/fixtures'
-import { MissionActions, MissionControls } from './MissionControls'
+import { MissionActions, MissionControls, MissionSetup } from './MissionControls'
 import { useMissionControls, type MissionControlsProps } from './useMissionControls'
 
 import { mockDialogMethods } from './dialog.test-utils'
@@ -32,6 +32,7 @@ function Harness(props: Props) {
   return (
     <>
       <MissionActions control={control} />
+      <MissionSetup control={control} />
       <MissionControls control={control} />
     </>
   )
@@ -107,6 +108,7 @@ it('uses only acknowledged live speed and blocks live commands in replay', async
   fireEvent.click(screen.getByRole('button', { name: 'Back to arena' }))
   expect(props.onModeChange).toHaveBeenNthCalledWith(2, 'live')
   expect(screen.queryByTestId('live-clock')).not.toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Run setup' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByTestId('btn-open-library'))
   expect(
@@ -155,4 +157,20 @@ it('pauses and resumes the saved run from the arena controls without losing time
 
   act(() => store.clear())
   expect(controls.getByRole('button', { name: 'Play' })).toBeDisabled()
+})
+
+it('keeps scenario and speed in a compact setup group and launches the chosen scenario', async () => {
+  const props = build({
+    scenarios: [makeScenario(), makeScenario({ id: 'wheel-slip', name: 'Wet Floor - Wheel Slip' })],
+  })
+  render(<Harness {...props} />)
+  const setup = within(screen.getByRole('group', { name: 'Run setup' }))
+  const scenario = setup.getByRole('combobox', { name: 'Scenario' })
+  const speed = setup.getByRole('combobox', { name: 'Next run speed' })
+  fireEvent.change(scenario, { target: { value: 'wheel-slip' } })
+  fireEvent.change(speed, { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Start run' }))
+  await waitFor(() =>
+    expect(props.onLaunch).toHaveBeenCalledExactlyOnceWith({ scenarioId: 'wheel-slip', speed: 2 }),
+  )
 })
