@@ -1,0 +1,73 @@
+# Browser QA and release evidence
+
+The Playwright runner exercises the built application from the same FastAPI and WebSocket
+entry point as the normal browser. It starts its **own loopback-only process**, owns a fresh
+temporary SQLite database, and cleans up after itself. It does not read, write or stop a
+user-facing preview or an existing archive.
+
+## Run the acceptance smoke
+
+From the repository root, install Python requirements into an active virtual environment.
+Use Node.js 24 for the frontend.
+
+```sh
+python -m pip install -r backend/requirements.txt
+cd frontend
+npm ci
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
+On Linux CI use `npx playwright install --with-deps chromium`. To select another Python
+interpreter, set `WAYFARER_QA_PYTHON` to its executable path. Set `WAYFARER_QA_REVISION`
+to the commit that produced `frontend/dist`; never use an old bundle as evidence for new code.
+
+The smoke covers:
+
+| Flow | Observable contract |
+| --- | --- |
+| Idle shell and keyboard | Empty archive, skip link, modal close and restored focus; no overflow at three desktop dimensions. |
+| Nominal Patrol live | Scenario Library launch, WebSocket-driven HUD and a changing WebGL scene, successful docking and persisted waypoint events. |
+| Wheel-slip replay | Real default-seed completed run; autoplay, pause, rate, stepping, and an explicit chart seek share a saved frame with arena/instrument readouts. Hover only inspects and does not resize plots or seek. |
+| Resilience | Concurrent tab sees current run, disconnect/reconnect restores live state, UI Stop produces an aborted recording, real JSON download includes ordered frames, delete requires confirmation, and abrupt stop of the QA-owned process exercises startup recovery. |
+
+Waypoint milestones are verified against recorded events in Run Archive. There is no second live
+event feed in the instrument rail. The browser workflow runs this short suite with software-rendered
+Chromium; it is functional, **not** a hardware performance result.
+
+## Browser compatibility matrix
+
+Install the Playwright-managed Firefox with `npx playwright install firefox` and have Chrome and Edge
+available locally. The separate coverage run is intentionally opt-in because it starts and archives
+real simulations. It has 144 cases per browser: six scenarios × live/replay × 0.5×/1×/2×/4× ×
+1280×800/1440×900/1920×1080.
+
+```sh
+npm run test:e2e -- --matrix --browser chrome --report chrome-matrix.json
+npm run test:e2e -- --matrix --browser edge --report edge-matrix.json
+npm run test:e2e -- --matrix --browser firefox --report firefox-matrix.json
+```
+
+From these reports, record each combination as **pass**, **fail**, **unavailable**, or **not run**.
+The default CI Chromium smoke never implies all 432 matrix cases passed. Record the branch head,
+browser version, mode, viewport, speed and brief user-visible symptom for each failure, linked to
+its fix and repeat test. Use P0 for data loss, security or boot failures; P1 for broken core flows;
+P2 for degraded but usable interaction; P3 for visual/copy issues. Rapid repeated start/stop and
+hardware/OS-specific behavior remain manual checks if not explicitly shown in the JSON report.
+
+## Reproduce screenshots and metrics
+
+```sh
+npm run test:e2e -- --browser chrome --performance --memory --screenshots ./qa-screenshots --report ./qa-result.json
+```
+
+Screenshots are captured from a real default-seed, paused wheel-slip recording, dark and light, at
+1440×900. Before publishing one, inspect that it contains only project-generated telemetry and no
+private information. The optional native browser metrics report the WebGL renderer, 3-second
+foreground animation-frame rates, 20 sequential warmed loopback requests per measured endpoint and
+a three-minute 4× replay repeat with post-GC JavaScript heap and DOM node counts. This is a local
+sample, not a published benchmark. Report the actual renderer and repeat with DevTools Performance
+before using the FPS metric as a release gate. The memory sampler is Chromium-only; OS process and
+GPU memory need separate DevTools review. Do not turn software-rendered results into claims of
+native performance. See [the release checklist](../docs/release.md) for remaining gates.
