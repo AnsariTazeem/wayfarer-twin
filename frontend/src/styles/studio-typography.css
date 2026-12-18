@@ -26,13 +26,6 @@ body {
   font-weight: 600;
 }
 
-.studio-stage-heading h2 {
-  font-size: clamp(1.25rem, 2.2vw, 1.625rem);
-  font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -0.015em;
-}
-
 .studio-section > .panel-heading h2,
 .studio-archive .run-archive__header h2,
 .studio-shell .mission-dialog-head h2 {
@@ -62,13 +55,6 @@ body {
   font-weight: 700;
 }
 
-.studio-stage-heading .eyebrow {
-  font-size: var(--type-label);
-  font-weight: 500;
-  letter-spacing: normal;
-  text-transform: none;
-}
-
 .studio-mission .mission-desk .mission-control-grid label,
 .studio-mission .track-legend li {
   font-size: var(--type-body);
@@ -94,7 +80,6 @@ body {
 /* Font shorthand rules reset OpenType options; keep ligatures off on rendered UI. */
 .studio-shell
   :is(
-    .studio-stage-heading h2,
     .run-context dd,
     .mission-control-grid label,
     .mission-control-grid select,

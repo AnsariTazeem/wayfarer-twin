@@ -46,29 +46,44 @@
   box-shadow: none;
 }
 
-.studio-stage-top > .studio-stage-heading {
+/* Keep the two run controls beside the arena label when there is room. */
+.studio-stage-top {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  padding: clamp(0.875rem, 2vw, 1.5rem) var(--studio-gutter);
+  gap: var(--space-2) var(--space-4);
+  min-inline-size: 0;
+  padding: var(--space-3) var(--studio-gutter);
+  border-block-end: var(--studio-rule);
   background: var(--surface-panel);
 }
 
-.studio-stage-heading .eyebrow {
+.studio-arena-identity {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-inline-size: 0;
+}
+
+.studio-arena-identity h2 {
+  font-size: var(--type-title);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.studio-arena-source {
+  padding-inline-start: var(--space-2);
+  border-inline-start: var(--studio-rule);
   color: var(--text-secondary);
-  letter-spacing: 0.08em;
+  font-size: var(--type-caption);
+  line-height: 1.4;
 }
 
-.studio-stage-heading .eyebrow::before {
-  content: '';
-  inline-size: 1rem;
-  border-block-start: 2px solid var(--accent);
-}
-
-.studio-stage-heading h2 {
-  font: 620 clamp(1.45rem, 2.4vw, 2.5rem) / 1.05 var(--font-ui);
-  letter-spacing: -0.045em;
+.studio-stage-top > .mission-setup {
+  flex: 1 1 23rem;
+  align-items: center;
 }
 
 .studio-stage-context.run-context {
@@ -151,7 +166,7 @@
 }
 
 :root[data-theme='dark']
-  :is(.studio-layout, .studio-stage, .studio-stage-heading, .studio-stage-context) {
+  :is(.studio-layout, .studio-stage, .studio-stage-top, .studio-stage-context) {
   background: var(--surface-base);
 }
 
@@ -283,9 +298,7 @@
   min-block-size: 0;
 }
 
-[data-fitted] .studio-stage-top > .studio-stage-heading {
-  min-inline-size: 0;
-  gap: var(--space-2);
+[data-fitted] .studio-stage-top {
   padding-block: var(--space-2);
 }
 
@@ -401,15 +414,6 @@
 .studio-dialog .mission-events {
   max-block-size: none;
   overflow: visible;
-}
-
-.studio-stage-top,
-.studio-scenario-tools {
-  min-inline-size: 0;
-}
-
-.studio-scenario-tools {
-  padding: 0 var(--studio-gutter) var(--space-2);
 }
 
 .studio-viewport-readings {
