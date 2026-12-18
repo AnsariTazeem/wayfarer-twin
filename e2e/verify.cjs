@@ -61,16 +61,16 @@ async function startServer(scratch, port) {
   })
   const reader = readline.createInterface({ input: child.stdout })
   try {
-    const bound = await new Promise((resolve, reject) => {
+    const { port: bound, pid } = await new Promise((resolve, reject) => {
       const deadline = setTimeout(
         () => reject(new Error('Server startup timeout: ' + output)),
         20_000,
       )
       reader.on('line', (line) => {
-        const match = /^WAYFARER_QA_READY (\d+)$/.exec(line)
+        const match = /^WAYFARER_QA_READY (\d+) (\d+)$/.exec(line)
         if (!match) return
         clearTimeout(deadline)
-        resolve(Number(match[1]))
+        resolve({ port: Number(match[1]), pid: Number(match[2]) })
       })
       finished.then(() => {
         clearTimeout(deadline)
@@ -81,6 +81,7 @@ async function startServer(scratch, port) {
       child,
       finished,
       port: bound,
+      pid,
       origin: 'http://127.0.0.1:' + bound,
     }
   } catch (error) {
@@ -90,16 +91,27 @@ async function startServer(scratch, port) {
   }
 }
 
+function killOwnedQaBackend(server) {
+  // A Windows venv may spawn a Python worker behind its launcher. The server itself
+  // reports its PID on this child's private stdout after binding the owned socket.
+  assert(Number.isSafeInteger(server.pid) && server.pid > 1 && server.pid !== process.pid)
+  try {
+    process.kill(server.pid, 'SIGKILL')
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error
+  }
+}
+
 async function stopServer(server, signal = 'SIGTERM') {
   if (server.child.exitCode !== null || server.child.signalCode !== null) return
-  if (signal === 'SIGKILL') server.child.kill(signal)
+  if (signal === 'SIGKILL') killOwnedQaBackend(server)
   else server.child.stdin.end('stop\n')
   const stopped = await Promise.race([
     server.finished.then(() => true),
     sleep(10_000, false, { ref: false }),
   ])
   if (!stopped) {
-    server.child.kill('SIGKILL')
+    killOwnedQaBackend(server)
     await server.finished
     throw new Error('Owned QA process did not shut down cleanly')
   }

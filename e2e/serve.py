@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 from pathlib import Path
 from socket import SO_REUSEADDR, SOL_SOCKET, socket
@@ -23,7 +24,7 @@ class QAServer(uvicorn.Server):
         await super().startup(sockets=sockets)
         if self.started:
             assert sockets
-            print(f"WAYFARER_QA_READY {sockets[0].getsockname()[1]}", flush=True)
+            print(f"WAYFARER_QA_READY {sockets[0].getsockname()[1]} {os.getpid()}", flush=True)
 
 
 def main():
@@ -45,9 +46,8 @@ def main():
             allowed_origins=(),
         )
     )
-    server = QAServer(
-        uvicorn.Config(app, access_log=False, timeout_graceful_shutdown=5)
-    )
+    server = QAServer(uvicorn.Config(app, access_log=False, timeout_graceful_shutdown=5))
+
     def shutdown_from_parent() -> None:
         sys.stdin.readline()
         server.should_exit = True
