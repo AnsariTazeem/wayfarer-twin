@@ -19,42 +19,6 @@ function texture(
   return map
 }
 
-/** A repeating one-metre floor tile; grid weight stays in world units. */
-export function floorTexture(
-  width: number,
-  depth: number,
-  anisotropy: number,
-  palette: ScenePalette,
-  previous?: THREE.CanvasTexture | null,
-) {
-  const map = texture(
-    256,
-    (ctx, size) => {
-      ctx.fillStyle = palette.colors.floor
-      ctx.fillRect(0, 0, size, size)
-      let seed = 0x53acf
-      const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-      for (let i = 0; i < size * 12; i++) {
-        ctx.fillStyle = random() > 0.5 ? 'rgba(230,240,238,.06)' : 'rgba(5,13,22,.08)'
-        ctx.fillRect(random() * size, random() * size, 1.3, 1)
-      }
-      ctx.fillStyle = palette.colors.grid
-      ctx.fillRect(size / 2, 0, 1, size)
-      ctx.fillRect(0, size / 2, size, 1)
-      ctx.fillStyle = palette.colors.gridMajor
-      ctx.fillRect(0, 0, 2, size)
-      ctx.fillRect(0, 0, size, 2)
-    },
-    previous,
-  )
-  if (map) {
-    map.wrapS = map.wrapT = THREE.RepeatWrapping
-    map.repeat.set(width, depth)
-    map.anisotropy = Math.min(8, Math.max(1, anisotropy))
-  }
-  return map
-}
-
 export function crateTexture() {
   return texture(128, (ctx, size) => {
     ctx.fillStyle = '#ae8965'

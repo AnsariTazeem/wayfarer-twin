@@ -3,7 +3,8 @@ import * as THREE from 'three'
 import { toThreeXZ } from '../lib/pose'
 import type { BoxObstacle, CylinderObstacle, WorldSnapshot } from '../types/generated'
 import { scenePalette, type SceneColors, type ScenePalette } from './scenePalette'
-import { crateTexture, floorTexture, waypointTexture } from './arenaTextures'
+import { createArenaGround } from './arenaGround'
+import { crateTexture, waypointTexture } from './arenaTextures'
 
 const TAU = 2 * Math.PI
 export const worldYaw = (degrees: number) => THREE.MathUtils.degToRad(degrees)
@@ -137,12 +138,12 @@ function addObstacle(o: BoxObstacle | CylinderObstacle, mats: ObstacleMaterials)
   return group
 }
 
-export function buildArena(world: WorldSnapshot, anisotropy = 1, initial = scenePalette('dark')) {
+export function buildArena(world: WorldSnapshot, initial = scenePalette('dark')) {
   const group = new THREE.Group(),
     labels = new THREE.Group(),
     route = new THREE.Group(),
     dynamic = new Map<string, THREE.Group>()
-  const { arena, dock } = world
+  const { dock } = world
   const painters: ((palette: ScenePalette) => void)[] = []
   const bind = (color: THREE.Color, role: keyof SceneColors) => {
     color.set(initial.colors[role])
@@ -153,43 +154,9 @@ export function buildArena(world: WorldSnapshot, anisotropy = 1, initial = scene
   group.name = 'Arena'
   labels.name = 'Waypoint labels'
   route.name = 'Planned route'
-  const floorMap = floorTexture(arena.widthM, arena.depthM, anisotropy, initial)
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(arena.widthM, arena.depthM),
-    new THREE.MeshStandardMaterial({
-      color: floorMap ? 0xffffff : initial.colors.floor,
-      map: floorMap,
-      roughness: 0.84,
-      metalness: 0.1,
-    }),
-  )
-  if (floorMap) {
-    painters.push((palette) => {
-      floorTexture(arena.widthM, arena.depthM, anisotropy, palette, floorMap)
-    })
-  } else bind(floor.material.color, 'floor')
-  floor.name = 'Arena floor'
-  floor.rotation.x = -Math.PI / 2
-  floor.receiveShadow = true
-  group.add(floor)
-  const boundary = outline(arena.innerWidthM / 2, arena.innerDepthM / 2, initial.colors.edge, 0.012)
-  bind(boundary.material.color, 'edge')
-  group.add(boundary)
-  const wall = new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0.22 })
-  const trim = new THREE.MeshStandardMaterial({
-    roughness: 0.62,
-  })
-  bind(wall.color, 'wall')
-  bind(trim.color, 'trim')
-  const { wallHeightM: h, wallThicknessM: t, widthM: w, depthM: d } = arena
-  for (const [ww, dd, x, z] of [
-    [w, t, 0, -(d - t) / 2],
-    [w, t, 0, (d - t) / 2],
-    [t, d - t * 2, -(w - t) / 2, 0],
-    [t, d - t * 2, (w - t) / 2, 0],
-  ]) {
-    group.add(box(ww, h, dd, wall, x, h / 2, z), box(ww, 0.025, dd, trim, x, h + 0.012, z))
-  }
+  const ground = createArenaGround(initial)
+  group.add(ground.mesh)
+  painters.push(ground.setPalette)
   // Allocate a material only when a world object actually uses it.
   const materials: Partial<ObstacleMaterials> = {}
   const mats: ObstacleMaterials = {

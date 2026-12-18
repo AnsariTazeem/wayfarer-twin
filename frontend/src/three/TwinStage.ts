@@ -81,7 +81,7 @@ export class TwinStage {
     this.renderer.domElement.setAttribute('role', 'img')
     container.appendChild(this.renderer.domElement)
     this.scene.background = new THREE.Color()
-    this.scene.fog = new THREE.FogExp2(0, 0.023)
+    this.scene.fog = new THREE.FogExp2(0, 0.006)
     this.rig = new CameraRig(this.camera, this.renderer.domElement, onPresetChange)
     this.key.position.set(5.5, 11, 4.5)
     this.key.castShadow = true
@@ -125,7 +125,7 @@ export class TwinStage {
     if (this.scene.background instanceof THREE.Color) this.scene.background.set(colors.background)
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.set(colors.background)
-      this.scene.fog.density = daylight ? 0.014 : 0.023
+      this.scene.fog.density = daylight ? 0.004 : 0.006
     }
     this.sky.color.set(colors.sky)
     this.sky.groundColor.set(colors.bounce)
@@ -178,7 +178,7 @@ export class TwinStage {
       this.arena = null
     }
     if (world) {
-      this.arena = buildArena(world, this.renderer.capabilities.getMaxAnisotropy(), this.palette)
+      this.arena = buildArena(world, this.palette)
       this.scene.add(this.arena.group)
       this.dockLight.position.set(world.dock.x, 0.5, -world.dock.y)
     }
