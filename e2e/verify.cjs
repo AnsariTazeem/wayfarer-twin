@@ -225,7 +225,7 @@ async function chooseRate(page, label, rate) {
   assert.match((await picker.textContent()).trim(), name)
 }
 async function launchLibrary(page, id) {
-  await page.getByRole('button', { name: 'Scenario library', exact: true }).click()
+  await page.getByRole('button', { name: 'Scenario library', exact: true }).press('Enter')
   const card = page.getByTestId('scenario-card-' + id)
   await card.waitFor()
   const choice = card.locator('button[aria-controls]')
@@ -577,18 +577,25 @@ async function matrix(browser, server, settings) {
   const origin = server.origin
   const catalog = await api(origin, '/api/scenarios')
   assert.equal(catalog.length, 6)
+  const selected = catalog.filter(
+    ({ id }) => !settings['matrix-scenario'] || id === settings['matrix-scenario'],
+  )
+  const dimensions = viewports.filter(
+    (viewport) => !settings['matrix-viewport'] || size(viewport) === settings['matrix-viewport'],
+  )
+  assert(selected.length && dimensions.length, 'Choose a real scenario and a matrix viewport')
   const recorded = new Map()
   // Seed actual completed recordings once and then run the public UI for every case.
-  for (const scenario of catalog) {
+  for (const scenario of selected) {
     const { run } = await api(origin, '/api/sim/start', {
       body: { scenarioId: scenario.id, speed: 4 },
     })
     recorded.set(scenario.id, await finish(origin, run.id))
   }
-  for (const viewport of viewports) {
+  for (const viewport of dimensions) {
     const b = await pageFor(browser, origin, viewport)
     try {
-      for (const scenario of catalog) {
+      for (const scenario of selected) {
         for (const rate of speeds) {
           for (const mode of ['live', 'replay']) {
             const trial = [browserName[settings.browser], size(viewport), scenario.id, mode, rate]
@@ -621,6 +628,10 @@ async function matrix(browser, server, settings) {
                 await api(origin, '/api/sim/stop', { body: {} })
               await b.page.reload()
             }
+            const result = settings.report.matrix.at(-1)
+            console.log(result.slice(0, 6).join(' / '))
+            if (settings.reportPath)
+              await writeFile(settings.reportPath, JSON.stringify(settings.report, null, 2) + '\n')
           }
         }
       }
@@ -638,6 +649,8 @@ async function main() {
       browser: { type: 'string', default: 'chromium' },
       executable: { type: 'string' },
       matrix: { type: 'boolean' },
+      'matrix-scenario': { type: 'string' },
+      'matrix-viewport': { type: 'string' },
       'resilience-only': { type: 'boolean' },
       performance: { type: 'boolean' },
       memory: { type: 'boolean' },
@@ -677,7 +690,7 @@ async function main() {
     })
     report.browserVersion = browser.version()
     if (values.screenshots) await mkdir(values.screenshots, { recursive: true })
-    const settings = { ...values, report, restart }
+    const settings = { ...values, reportPath: values.report, report, restart }
     assert(!(values.matrix && values['resilience-only']), 'Choose the matrix or focused recovery')
     await baseline(browser, server, settings)
     if (values.matrix) await matrix(browser, server, settings)
