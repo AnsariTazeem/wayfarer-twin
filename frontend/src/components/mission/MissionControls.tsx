@@ -164,7 +164,13 @@ export function MissionSetup({ control }: { control: MissionController }) {
   )
 }
 
-export function MissionControls({ control }: { control: MissionController }) {
+export function MissionControls({
+  control,
+  compact = false,
+}: {
+  control: MissionController
+  compact?: boolean
+}) {
   const {
     scenarios,
     catalogState,
@@ -183,7 +189,7 @@ export function MissionControls({ control }: { control: MissionController }) {
     hasSavedRun,
   } = control
   return (
-    <div className="mission-controls mission-desk">
+    <div className={'mission-controls mission-desk' + (compact ? ' mission-desk--compact' : '')}>
       {!replay ? (
         <div className="mission-run-status">
           <div>
@@ -198,13 +204,15 @@ export function MissionControls({ control }: { control: MissionController }) {
               {state}
             </span>
           </div>
-          <div>
-            <span className="desk-label">Sim time</span>
-            <span className="mission-clock" data-testid="live-clock" aria-label="Simulation time">
-              {formatMetric(liveFrame?.t, 2)}
-              {liveFrame ? ' s' : ''}
-            </span>
-          </div>
+          {!compact && (
+            <div>
+              <span className="desk-label">Sim time</span>
+              <span className="mission-clock" data-testid="live-clock" aria-label="Simulation time">
+                {formatMetric(liveFrame?.t, 2)}
+                {liveFrame ? ' s' : ''}
+              </span>
+            </div>
+          )}
         </div>
       ) : (
         <p className="mission-note">

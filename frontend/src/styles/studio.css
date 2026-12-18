@@ -552,3 +552,25 @@
     min-block-size: 2.25rem;
   }
 }
+
+[data-fitted] .mission-desk--compact {
+  gap: var(--space-1);
+}
+
+[data-fitted] .mission-desk--compact .mission-run-status {
+  display: block;
+  padding: 0;
+}
+
+[data-fitted] .mission-desk--compact .mission-run-status > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+@media (pointer: fine) {
+  [data-fitted] .mission-desk--compact .mission-library-link {
+    min-block-size: 2.25rem;
+  }
+}
