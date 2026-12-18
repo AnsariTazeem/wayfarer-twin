@@ -40,6 +40,10 @@ const plan = (smoke = false) =>
       })),
     ),
   );
+const planForScope = (scope) =>
+  scope === "firefox-linux"
+    ? plan(true).filter(({ browser }) => browser === "firefox")
+    : plan(scope === "smoke");
 const matrixCells = (shard) =>
   speeds.flatMap((speed) =>
     modes.map((mode) => ({ ...shard, speed, mode, status: "not run" })),
@@ -58,6 +62,13 @@ async function runShard(values) {
     waitForValue,
   } = require("./verify.cjs");
   const { browser, scenario, viewport } = values;
+  assert(
+    !values.headed ||
+      (browser === "firefox" &&
+        os.platform() === "linux" &&
+        process.env.DISPLAY),
+    "--headed requires stock Firefox and a Linux X11 display",
+  );
   assert(
     Object.hasOwn(releases, browser) &&
       scenarios.includes(scenario) &&
@@ -80,6 +91,7 @@ async function runShard(values) {
     browserVersion: null,
     renderer: null,
     platform: os.platform(),
+    displayMode: values.headed ? "x11" : "headless",
     runnerImage: process.env.ImageOS ?? null,
     runnerImageVersion: process.env.ImageVersion ?? null,
     cells,
@@ -99,6 +111,7 @@ async function runShard(values) {
     driver = await launchRelease(browser, {
       driverPath: values.driver,
       binary: values.binary,
+      headed: values.headed,
     });
     report.browserVersion = driver.version;
     await driver.viewport(...viewport.split("x").map(Number));
@@ -343,7 +356,7 @@ async function runShard(values) {
 
 async function aggregate(input, reportPath, scope) {
   const expected = new Map(
-    plan(scope === "smoke")
+    planForScope(scope)
       .flatMap(matrixCells)
       .map((cell) => [key(cell), cell]),
   );
@@ -365,6 +378,11 @@ async function aggregate(input, reportPath, scope) {
     if (report.cells.some((cell) => cell.status === "pass")) {
       assert(report.browserVersion && report.renderer && report.platform);
     }
+    if (scope === "firefox-linux")
+      assert(
+        report.platform === "linux" && report.displayMode === "x11",
+        "Ubuntu Firefox pilot requires Linux X11 evidence",
+      );
     shards.push({
       browser: report.browser,
       viewport: report.viewport,
@@ -372,6 +390,7 @@ async function aggregate(input, reportPath, scope) {
       browserVersion: report.browserVersion,
       renderer: report.renderer,
       platform: report.platform,
+      displayMode: report.displayMode,
       runnerImage: report.runnerImage,
       runnerImageVersion: report.runnerImageVersion,
       error: report.error,
@@ -424,11 +443,15 @@ async function main() {
       scenario: { type: "string" },
       driver: { type: "string" },
       binary: { type: "string" },
+      headed: { type: "boolean" },
     },
   });
-  assert(["smoke", "full"].includes(values.scope), "Choose smoke or full");
+  assert(
+    ["smoke", "firefox-linux", "full"].includes(values.scope),
+    "Choose smoke, firefox-linux, or full",
+  );
   if (values.plan)
-    console.log(JSON.stringify({ include: plan(values.scope === "smoke") }));
+    console.log(JSON.stringify({ include: planForScope(values.scope) }));
   else if (values.aggregate)
     await aggregate(values.aggregate, values.report, values.scope);
   else await runShard(values);
@@ -439,4 +462,4 @@ if (require.main === module)
     console.error(error);
     process.exitCode = 1;
   });
-module.exports = { key, matrixCells, plan };
+module.exports = { key, matrixCells, plan, planForScope };

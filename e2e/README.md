@@ -83,6 +83,13 @@ The workflow skips repositories that are not public. The compiled
 local bundle and JSON-only evidence expire after one day. There is no push/PR trigger for this
 campaign and no contact with the hosted simulator.
 
+The separate `firefox-linux` pilot tests eight Nominal Patrol live/replay combinations at
+1280x800 with stock Mozilla Firefox and GeckoDriver on the standard
+[Ubuntu 24.04 image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md).
+It uses a headed X11 window under Xvfb with Mesa software GL, verifies a genuine WebGL2 context,
+and reports the browser version, OS, display mode and renderer. It is not Windows Firefox,
+physical GPU or FPS evidence. This selection neither starts nor changes the full campaign.
+
 For a local targeted shard, build `frontend/dist` from the selected revision, install the
 backend requirements as above and set `WAYFARER_QA_REVISION` to that 40-character commit SHA.
 From the repository root with Node.js 24:
