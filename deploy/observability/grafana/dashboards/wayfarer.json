@@ -1,0 +1,232 @@
+{
+  "uid": "wayfarer-runtime",
+  "title": "Wayfarer Twin Runtime",
+  "tags": [
+    "wayfarer"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Engine loop lag",
+      "description": "95th percentile time the simulation loop was behind its schedule.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "wayfarer-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "wayfarer-prometheus"
+          },
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(wayfarer_engine_loop_lag_seconds_bucket[2m])))",
+          "legendFormat": "p95",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "SQLite flush latency",
+      "description": "95th percentile duration of SQLite frame flush attempts.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "wayfarer-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "wayfarer-prometheus"
+          },
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(wayfarer_db_flush_seconds_bucket[2m])))",
+          "legendFormat": "p95",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "WebSocket clients",
+      "description": "Currently connected live readers.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "wayfarer-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "wayfarer-prometheus"
+          },
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "wayfarer_ws_clients",
+          "legendFormat": "clients",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Frames per second",
+      "description": "Average published telemetry frames per second.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "wayfarer-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "wayfarer-prometheus"
+          },
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "rate(wayfarer_frames_emitted_total[1m])",
+          "legendFormat": "frames/s",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Run outcomes",
+      "description": "Last-five-minute increments of durably finalized run outcomes, by status.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "wayfarer-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "wayfarer-prometheus"
+          },
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "sum by (status) (increase(wayfarer_runs_total[5m]))",
+          "legendFormat": "{{status}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Active simulation",
+      "description": "One when a live run is active; zero otherwise.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "wayfarer-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "wayfarer-prometheus"
+          },
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "wayfarer_runs_active",
+          "legendFormat": "active run",
+          "range": true
+        }
+      ]
+    }
+  ]
+}
