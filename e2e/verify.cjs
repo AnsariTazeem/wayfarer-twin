@@ -349,20 +349,31 @@ async function baseline(browser, server, settings) {
   console.log('Desktop geometry and archive keyboard/focus passed')
 }
 
+async function visibleStage({ canvas, stage }) {
+  if (!(await canvas.isVisible())) {
+    throw new Error('3D stage disappeared: ' + (await stage.innerText()))
+  }
+  const box = await canvas.boundingBox()
+  assert(box && box.width > 0 && box.height > 0, '3D stage must have a visible canvas')
+  return box
+}
+
 async function flow(browser, server, settings) {
   const { origin } = server
   const evidence = (settings.report.mainFlows = [])
-  const b = await pageFor(browser, origin, viewports[1])
+  const software = settings.browser === 'chromium'
+  const b = await pageFor(browser, origin, software ? viewports[0] : viewports[1])
   const { page } = b
   try {
-    await chooseRate(page, 'Next run speed', 4)
+    const rate = software ? 2 : 4
+    await chooseRate(page, 'Next run speed', rate)
     const nominal = await launchLibrary(page, 'nominal-patrol')
     assert.equal(nominal.seed, 1)
-    assert.equal(nominal.speed, 4)
+    assert.equal(nominal.speed, rate)
     await matching(page, '[data-testid="status-pill"]', /^Running$/).waitFor()
     await waitForValue(async () => (await seconds(page)) >= 0.25, 'Live HUD did not advance')
-    const canvasRect = await b.canvas.boundingBox()
-    assert(canvasRect, '3D canvas is visible')
+    const canvasRect = await visibleStage(b)
+    const canvasNode = await b.canvas.elementHandle()
     const stageBefore = await page.screenshot({ clip: canvasRect })
     if (settings.performance) {
       settings.report.renderer = await b.canvas.evaluate((canvas) => {
@@ -373,7 +384,12 @@ async function flow(browser, server, settings) {
       settings.report.liveRafFps = await framesPerSecond(page)
     }
     await waitForValue(async () => (await seconds(page)) >= 4, 'Live actual run was not streamed')
-    const stageAfter = await page.screenshot({ clip: canvasRect })
+    const afterRect = await visibleStage(b)
+    assert(
+      await canvasNode.evaluate((canvas) => canvas.isConnected),
+      '3D canvas remounted during a run',
+    )
+    const stageAfter = await page.screenshot({ clip: afterRect })
     assert.notDeepEqual(
       stageBefore,
       stageAfter,
@@ -680,22 +696,31 @@ async function main() {
   try {
     await restart()
     const type = values.browser === 'firefox' ? 'firefox' : 'chromium'
-    browser = await playwright[type].launch({
-      headless: true,
-      executablePath: values.executable,
-      channel: values.executable ? undefined : { chrome: 'chrome', edge: 'msedge' }[values.browser],
-      args:
-        type !== 'chromium'
-          ? []
-          : values.browser === 'chromium'
-            ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
-            : ['--enable-webgl', '--ignore-gpu-blocklist'],
-    })
+    const launch = () =>
+      playwright[type].launch({
+        headless: true,
+        executablePath: values.executable,
+        channel: values.executable
+          ? undefined
+          : { chromium: 'chromium', chrome: 'chrome', edge: 'msedge' }[values.browser],
+        args:
+          type !== 'chromium'
+            ? []
+            : values.browser === 'chromium'
+              ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+              : ['--enable-webgl', '--ignore-gpu-blocklist'],
+      })
+    browser = await launch()
     report.browserVersion = browser.version()
     if (values.screenshots) await mkdir(values.screenshots, { recursive: true })
     const settings = { ...values, reportPath: values.report, report, restart }
     assert(!(values.matrix && values['resilience-only']), 'Choose the matrix or focused recovery')
     await baseline(browser, server, settings)
+    // Isolate software WebGL from the geometry contexts before exercising a real run.
+    if (values.browser === 'chromium') {
+      await browser.close()
+      browser = await launch()
+    }
     if (values.matrix) await matrix(browser, server, settings)
     else if (values['resilience-only']) await resilienceOnly(browser, server, settings)
     else await flow(browser, server, settings)

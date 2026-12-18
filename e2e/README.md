@@ -56,6 +56,16 @@ its fix and repeat test. Use P0 for data loss, security or boot failures; P1 for
 P2 for degraded but usable interaction; P3 for visual/copy issues. Rapid repeated start/stop and
 hardware/OS-specific behavior remain manual checks if not explicitly shown in the JSON report.
 
+For a targeted rerun after a fix:
+
+```sh
+npm run test:e2e -- --browser chrome --resilience-only --report recovery.json
+npm run test:e2e -- --browser chrome --matrix --matrix-scenario nominal-patrol --matrix-viewport 1280x800 --report chrome-nominal.json
+```
+
+A partial run is not a substitute for the full matrix. The report records individual cases as
+they finish, so an interrupted run does not discard completed results.
+
 ## Reproduce screenshots and metrics
 
 ```sh
