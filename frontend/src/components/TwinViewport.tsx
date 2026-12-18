@@ -1,4 +1,4 @@
-import { LocateFixed } from 'lucide-react'
+import { LocateFixed, Maximize } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { TwinStage } from '../three/TwinStage'
@@ -11,7 +11,8 @@ import { ViewportControls } from './ViewportControls'
 import './viewport-overlay.css'
 
 interface TwinViewportProps {
-  overlayActions?: ReactNode
+  overlayActions?: ReactNode | ((fitButton: ReactNode) => ReactNode)
+  overlayReadings?: ReactNode
   frame: TelemetryFrame | null
   world: WorldSnapshot | null
   speed: number
@@ -30,6 +31,7 @@ export function TwinViewport({
   replay,
   locatedFrame,
   overlayActions,
+  overlayReadings,
 }: TwinViewportProps) {
   const [failure, setFailure] = useState<string | null>(null)
   const [camera, setCamera] = useState<CameraPreset>('overview')
@@ -108,10 +110,36 @@ export function TwinViewport({
     stageRef.current?.setLocatedPose(located && frame ? frame.pose : null)
   }, [located, frame, world])
 
+  const fitButton =
+    failure === null && inspection.zoomed ? (
+      <button
+        type="button"
+        className="arena-button viewport-fit"
+        aria-controls={stageId}
+        onClick={() => {
+          inspection.setZoom(false)
+          containerRef.current?.focus({ preventScroll: true })
+        }}
+        title="Restore the original framing"
+      >
+        <Maximize size={16} aria-hidden="true" />
+        Fit
+      </button>
+    ) : null
+  const actions =
+    typeof overlayActions === 'function' ? (
+      overlayActions(fitButton)
+    ) : (
+      <>
+        {fitButton}
+        {overlayActions}
+      </>
+    )
+
   return (
     <div className="twin-frame">
       <div className="viewport-screen">
-        {overlayActions && <div className="viewport-overlay-actions">{overlayActions}</div>}
+        {(overlayActions || fitButton) && <div className="viewport-overlay-actions">{actions}</div>}
         <div
           className="twin-stage"
           id={stageId}
@@ -132,8 +160,8 @@ export function TwinViewport({
         {failure === null && (
           <span id={hintId} className="viewport-visually-hidden">
             {inspection.zoomed
-              ? 'Drag or use the arrow keys to pan. Double-click or press Escape to reset the view.'
-              : 'Double-click or press Enter to zoom in.'}
+              ? 'Drag or use the arrow keys to pan. Double-click, double-tap, or press Escape to fit the view.'
+              : 'Double-click, double-tap, or press Enter or Space to zoom in.'}
           </span>
         )}
         {failure === null && (
@@ -145,23 +173,25 @@ export function TwinViewport({
             />
           </div>
         )}
-        {located && (
-          <p className="viewport-located">
-            <strong>
-              <LocateFixed size={14} aria-hidden="true" />
-              Located rover pose
-            </strong>
-            <span>X {frame.pose.x.toFixed(2)} m</span>
-            <span>Y {frame.pose.y.toFixed(2)} m</span>
-          </p>
+        {(overlayReadings || located) && (
+          <div className="viewport-overlay-readings">
+            {overlayReadings}
+            {located && (
+              <p className="viewport-located">
+                <strong>
+                  <LocateFixed size={14} aria-hidden="true" />
+                  Located rover pose
+                </strong>
+                <span>X {frame.pose.x.toFixed(2)} m</span>
+                <span>Y {frame.pose.y.toFixed(2)} m</span>
+              </p>
+            )}
+          </div>
         )}
       </div>
       {failure === null && (
         <ViewportControls
           camera={camera}
-          zoomed={inspection.zoomed}
-          stageId={stageId}
-          onToggleZoom={() => inspection.setZoom(!inspection.zoomed)}
           onCameraChange={(mode) => {
             if (inspection.zoomed) inspection.setZoom(false)
             stageRef.current?.setCamera(

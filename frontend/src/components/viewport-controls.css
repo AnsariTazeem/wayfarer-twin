@@ -24,14 +24,11 @@
   outline-offset: -2px;
 }
 .viewport-located {
-  position: absolute;
-  inset-block-start: var(--space-3);
-  inset-inline-start: var(--space-3);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
-  max-inline-size: calc(100% - 2 * var(--space-3));
+  justify-self: start;
   margin: 0;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line-emphasis);
@@ -103,9 +100,6 @@
 .viewport-camera:hover input:checked + .viewport-camera-face {
   background: color-mix(in srgb, var(--arena-button-selected) 82%, var(--arena-button-accent));
 }
-.viewport-zoom {
-  margin-inline-end: auto;
-}
 @container viewport (max-width: 30rem) {
   .viewport-camera input:not(:checked) + .viewport-camera-face .viewport-camera-label {
     position: absolute;
@@ -119,8 +113,7 @@
   }
 }
 @media (pointer: coarse) {
-  .viewport-camera-face,
-  .viewport-zoom {
+  .viewport-camera-face {
     min-block-size: 44px;
     min-inline-size: 44px;
   }

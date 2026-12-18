@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { makeFrame, makePose, makeWorld } from '../test/fixtures'
@@ -117,7 +118,7 @@ it('inspects about the double-click, pans only while zoomed and resets with eith
   expect(stage.pan).not.toHaveBeenCalled()
   fireEvent.doubleClick(canvas, { clientX: 70, clientY: 85 })
   expect(stage.zoom).toHaveBeenLastCalledWith(true, { x: 0.25, y: 0.75 })
-  expect(screen.getByRole('button', { name: 'Reset view' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Fit' })).toHaveAttribute('aria-controls', surface.id)
   down()
   move()
   expect(stage.pan).toHaveBeenLastCalledWith(25, 20)
@@ -125,7 +126,8 @@ it('inspects about the double-click, pans only while zoomed and resets with eith
   expect(surface).toHaveAttribute('data-inspection', 'zoomed')
   fireEvent.doubleClick(canvas, { clientX: 150, clientY: 35 })
   expect(stage.zoom).toHaveBeenLastCalledWith(false, undefined)
-  fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+  expect(screen.queryByRole('button', { name: 'Zoom in' })).not.toBeInTheDocument()
+  fireEvent.keyDown(surface, { key: ' ' })
   fireEvent.keyDown(surface, { key: 'ArrowRight' })
   expect(stage.pan).toHaveBeenLastCalledWith(-32, 0)
   fireEvent.keyDown(surface, { key: 'Escape' })
@@ -134,10 +136,7 @@ it('inspects about the double-click, pans only while zoomed and resets with eith
   fireEvent.click(screen.getByRole('radio', { name: 'Top-down' }))
   expect(stage.zoom).toHaveBeenLastCalledWith(false, undefined)
   expect(stage.camera.mock.lastCall?.[0]).toBe('top')
-  expect(screen.getByRole('button', { name: 'Zoom in' })).toHaveAttribute(
-    'aria-controls',
-    surface.id,
-  )
+  expect(screen.queryByRole('button', { name: 'Fit' })).not.toBeInTheDocument()
 })
 
 it('displays only the current frame in the compact scan and keeps overlay actions off the arena surface', () => {
@@ -145,10 +144,14 @@ it('displays only the current frame in the compact scan and keeps overlay action
   const props = {
     world: makeWorld(),
     speed: 1,
-    overlayActions: (
-      <button type="button" onClick={action}>
-        Start run
-      </button>
+    overlayReadings: <p>Arena readings sample</p>,
+    overlayActions: (fitButton: ReactNode) => (
+      <>
+        {fitButton}
+        <button type="button" onClick={action}>
+          Start run
+        </button>
+      </>
     ),
   }
   const first = makeFrame(3)
@@ -162,20 +165,62 @@ it('displays only the current frame in the compact scan and keeps overlay action
   fireEvent.doubleClick(start)
   expect(action).toHaveBeenCalledTimes(1)
   expect(stage.zoom).not.toHaveBeenCalled()
+  expect(container.querySelector('.viewport-overlay-readings')).toHaveTextContent(
+    'Arena readings sample',
+  )
+  fireEvent.keyDown(surface, { key: 'Enter' })
+  const fit = screen.getByRole('button', { name: 'Fit' })
+  expect(fit.nextElementSibling).toBe(start)
+  fireEvent.click(fit)
+  expect(surface).toHaveFocus()
+  expect(fit).not.toBeInTheDocument()
   const lidar = within(container.querySelector<HTMLElement>('.viewport-lidar')!)
-  expect(lidar.getByRole('img', { name: /240 rays/ })).toBeVisible()
-  expect(lidar.getByText('1.25 m')).toBeVisible()
+  expect(lidar.getByRole('img', { name: /240 rays.*1\.25 m/ })).toBeVisible()
+  expect(lidar.queryByText('LiDAR')).not.toBeInTheDocument()
+  expect(lidar.queryByText('Front')).not.toBeInTheDocument()
 
   const replay = makeFrame(4)
   replay.sensors.lidar.frontRangeM = 3.75
   rerender(<TwinViewport {...props} frame={replay} replay={{ poses: null, seekVersion: 1 }} />)
-  expect(lidar.getByText('3.75 m')).toBeVisible()
-  expect(lidar.queryByText('1.25 m')).not.toBeInTheDocument()
+  expect(lidar.getByRole('img', { name: /3\.75 m/ })).toBeVisible()
+  expect(lidar.queryByRole('img', { name: /1\.25 m/ })).not.toBeInTheDocument()
   expect(surface.querySelector('canvas')).toBe(canvas)
 
   const dropped = makeFrame(5)
   dropped.sensors.lidar.valid = false
   rerender(<TwinViewport {...props} frame={dropped} replay={{ poses: null, seekVersion: 2 }} />)
   expect(lidar.getByRole('img', { name: 'LiDAR polar scan: NO SCAN' })).toBeVisible()
-  expect(lidar.queryByText('3.75 m')).not.toBeInTheDocument()
+  expect(lidar.queryByRole('img', { name: /3\.75 m/ })).not.toBeInTheDocument()
+})
+
+it('supports a deliberate double tap without treating a scroll as a tap or toggling twice', () => {
+  const { container } = render(<TwinViewport world={makeWorld()} frame={null} speed={1} />)
+  const canvas = container.querySelector<HTMLCanvasElement>('.twin-stage canvas')!
+  const surface = screen.getByRole('group', { name: 'Arena view' })
+  vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
+  const touch = {
+    pointerType: 'touch',
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
+    clientX: 50,
+    clientY: 60,
+  }
+  const tap = () => {
+    fireEvent.pointerDown(canvas, touch)
+    fireEvent.pointerUp(canvas, touch)
+  }
+  fireEvent.pointerDown(canvas, touch)
+  fireEvent.pointerMove(canvas, { ...touch, clientY: 85 })
+  fireEvent.pointerCancel(canvas, touch)
+  tap()
+  expect(stage.zoom).not.toHaveBeenCalled()
+  tap()
+  expect(stage.zoom).toHaveBeenLastCalledWith(true, { x: 0.25, y: 0.6 })
+  fireEvent.doubleClick(canvas, { clientX: 50, clientY: 60 })
+  expect(stage.zoom).toHaveBeenCalledTimes(1)
+  tap()
+  tap()
+  expect(stage.zoom).toHaveBeenLastCalledWith(false, undefined)
+  expect(screen.queryByRole('button', { name: 'Fit' })).not.toBeInTheDocument()
 })

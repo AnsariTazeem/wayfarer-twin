@@ -179,23 +179,27 @@ export function LidarPolar({ scan, lidarSpec, compact = false }: LidarPolarProps
         : !lidarSpec
           ? 'Calibration unavailable'
           : 'Scan unavailable'
+  const frontLabel =
+    compact && displayed
+      ? `; front clearance ${formatMeasurement(displayed.scan.frontRangeM, 2, 'm')}`
+      : ''
   const plotLabel = displayed
-    ? `LiDAR polar scan: ${displayed.spec.rays} rays, ${displayed.spec.maxRangeM} metre range, rover front up`
+    ? `LiDAR polar scan: ${displayed.spec.rays} rays, ${displayed.spec.maxRangeM} metre range, rover front up${frontLabel}`
     : `LiDAR polar scan: ${label}`
 
   return (
     <figure className={'sensor-widget lidar-polar' + (compact ? ' lidar-polar--compact' : '')}>
-      <figcaption className="sensor-widget__title">
-        {compact ? 'LiDAR' : 'LiDAR polar'}
-        {!compact && (
+      {!compact && (
+        <figcaption className="sensor-widget__title">
+          LiDAR polar
           <span
             className="sensor-widget__status"
             data-state={displayed ? 'good' : dropped ? 'warn' : 'quiet'}
           >
             {label}
           </span>
-        )}
-      </figcaption>
+        </figcaption>
+      )}
       <div className="lidar-polar__plot" role="img" aria-label={plotLabel}>
         <canvas ref={canvasRef} aria-hidden="true" />
         {!displayed && (
@@ -205,18 +209,11 @@ export function LidarPolar({ scan, lidarSpec, compact = false }: LidarPolarProps
             data-state={dropped ? 'warn' : 'quiet'}
           >
             <ScanLine aria-hidden="true" strokeWidth={1.75} />
-            {compact ? label : dropped ? 'NO SCAN' : 'No returns to display'}
+            {!compact && (dropped ? 'NO SCAN' : 'No returns to display')}
           </span>
         )}
       </div>
-      {compact ? (
-        displayed && (
-          <p className="lidar-polar__summary">
-            <span>Front</span>{' '}
-            <strong>{formatMeasurement(displayed.scan.frontRangeM, 2, 'm')}</strong>
-          </p>
-        )
-      ) : (
+      {!compact && (
         <dl className="lidar-polar__readings">
           <div>
             <dt>Front clearance</dt>
