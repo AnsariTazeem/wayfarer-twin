@@ -46,11 +46,12 @@
   box-shadow: none;
 }
 
-/* Keep the two run controls beside the arena label when there is room. */
+/* Center the setup tools against the full title block, not a text baseline. */
 .studio-stage-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2) var(--space-4);
   min-inline-size: 0;
   padding: var(--space-3) var(--studio-gutter);
@@ -59,30 +60,29 @@
 }
 
 .studio-arena-identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
+  display: grid;
+  gap: 0.1875rem;
   min-inline-size: 0;
 }
 
 .studio-arena-identity h2 {
-  font-size: var(--type-title);
-  font-weight: 800;
-  line-height: 1.25;
+  margin: 0;
+  font-size: clamp(1.125rem, 1.6vw, 1.5rem);
+  font-weight: 750;
+  line-height: 1.15;
   letter-spacing: -0.02em;
 }
 
 .studio-arena-source {
-  padding-inline-start: var(--space-2);
-  border-inline-start: var(--studio-rule);
+  margin: 0;
   color: var(--text-secondary);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   line-height: 1.4;
 }
 
 .studio-stage-top > .mission-setup {
-  flex: 1 1 23rem;
+  flex: 0 1 auto;
+  max-inline-size: 100%;
   align-items: center;
 }
 

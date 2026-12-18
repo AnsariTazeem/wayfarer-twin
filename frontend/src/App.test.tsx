@@ -149,11 +149,11 @@ describe('App', () => {
     expect(tools.queryByRole('region', { name: 'Event feed' })).not.toBeInTheDocument()
     const signals = within(screen.getByRole('complementary', { name: 'Run inspector' }))
     expect(signals.getByRole('region', { name: 'Telemetry timeline' })).toBeInTheDocument()
-    const arena = within(screen.getByRole('region', { name: 'Arena' }))
+    const arena = within(screen.getByRole('region', { name: 'Rover Arena' }))
     const actions = arena.getByRole('group', { name: 'Arena run controls' })
     expect(within(actions).getByRole('button', { name: 'Start run' })).toBeDisabled()
     expect(within(actions).getByRole('button', { name: 'Replay' })).toBeInTheDocument()
-    expect(arena.getByRole('heading', { name: 'Arena' })).toBeInTheDocument()
+    expect(arena.getByRole('heading', { name: 'Rover Arena' })).toBeInTheDocument()
     const setup = within(arena.getByRole('group', { name: 'Run setup' }))
     expect(setup.getByRole('combobox', { name: 'Scenario' })).toBeInTheDocument()
     expect(setup.getByRole('combobox', { name: 'Next run speed' })).toBeInTheDocument()
@@ -172,7 +172,9 @@ describe('App', () => {
     )
     const link = screen.getByRole('status', { name: 'Live link' })
     expect(link).toHaveTextContent('Connecting')
-    expect(arena.getByText('Arena preview')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Rover Arena' })).toHaveAccessibleDescription(
+      'Arena preview · Choose a scenario to begin.',
+    )
     expect(screen.getByLabelText('Simulator status')).toHaveTextContent('Awaiting simulator')
     expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument()
 
@@ -203,7 +205,7 @@ describe('App', () => {
       dialog.close = () => dialog.removeAttribute('open')
     }
 
-    const stage = screen.getByRole('region', { name: 'Arena' })
+    const stage = screen.getByRole('region', { name: 'Rover Arena' })
     const arena = screen.getByTestId('twin-stage')
     expect(screen.getByRole('region', { name: 'Rover instruments' })).toBeVisible()
     fireEvent.click(within(stage).getByRole('button', { name: 'Replay' }))
@@ -356,7 +358,7 @@ describe('App', () => {
     expect(screen.queryByTestId('playback-bar')).not.toBeInTheDocument()
     fireEvent.click(open)
     const playback = within(await screen.findByTestId('playback-bar'))
-    const stage = screen.getByRole('region', { name: 'Arena' })
+    const stage = screen.getByRole('region', { name: 'Rover Arena' })
     expect(stage).toHaveFocus()
     expect(fetchCall(RUN_DETAIL + '/frames')).toBeTruthy()
     act(() => FakeWebSocket.instances[0].close())
@@ -410,7 +412,7 @@ describe('App', () => {
     locate.focus()
     expect(locate).toHaveFocus()
     fireEvent.click(locate)
-    expect(screen.getByRole('region', { name: 'Arena' })).toHaveFocus()
+    expect(screen.getByRole('region', { name: 'Rover Arena' })).toHaveFocus()
     expect(screen.getByText('Located rover pose')).toBeInTheDocument()
     expect(screen.getByRole('slider', { name: 'Replay timeline' })).toHaveValue('0.075')
     expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled()

@@ -442,15 +442,15 @@ export default function App() {
     />
   ) : null
   const { run: displayRun, frame: displayFrame, speed } = source
-  const sourceLabel = replayView
-    ? 'Saved replay'
+  const [sourceLabel, sourceHint] = replayView
+    ? ['Saved replay', 'Scrub the recorded route.']
     : live.finished
-      ? 'Finished live run'
+      ? ['Finished live run', 'Review the final readings.']
       : live.activeRun
         ? connection === 'online' && !stale && snapshot.hasLiveSnapshot
-          ? 'Live simulation'
-          : 'Last live data'
-        : 'Arena preview'
+          ? ['Live simulation', 'Following the rover.']
+          : ['Last live data', 'Waiting for fresh telemetry.']
+        : ['Arena preview', 'Choose a scenario to begin.']
   const delayed = stale && connection === 'online' && snapshot.hasLiveSnapshot
   const LinkIcon = delayed ? Clock3 : CONNECTION_ICONS[connection]
   const linkStatus = CONNECTION_LABELS[connection] + (delayed ? ' · Stale' : '')
@@ -557,11 +557,14 @@ export default function App() {
           tabIndex={-1}
           className="studio-stage stage-panel"
           aria-labelledby="arena-title"
+          aria-describedby="arena-source"
         >
           <header className="studio-stage-top">
             <div className="studio-arena-identity">
-              <h2 id="arena-title">Arena</h2>
-              <p className="studio-arena-source">{sourceLabel}</p>
+              <h2 id="arena-title">Rover Arena</h2>
+              <p className="studio-arena-source" id="arena-source">
+                <span>{sourceLabel}</span> · {sourceHint}
+              </p>
             </div>
             {viewMode === 'live' && <MissionSetup control={control} />}
           </header>
