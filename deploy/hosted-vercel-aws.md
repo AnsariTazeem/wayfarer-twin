@@ -101,6 +101,22 @@ also expires detached and old workspaces. Never use a personal archive in the de
 
 ## Verify and operate the demo
 
+Run the hosted smoke once against the intended deployment with Python 3.12 and the backend
+dependencies installed. It requires normal certificate validation and exact origins. Supply the
+active URLs at execution time; no tokens or URLs need to be written to the repository.
+
+~~~sh
+python deploy/smoke_hosted.py --frontend-origin "$VERCEL_ORIGIN" --backend-origin "https://$PUBLIC_IPV4" --exercise-live
+~~~
+
+Without the flag, it checks only Vercel HTML and backend health. The explicit live option uses
+one disposable guest and two synthetic nominal attempts: complete one, stop the other, check
+live WSS signals, open the guest archive, fetch replay frames and parse the JSON attachment. It
+logs out the synthetic guest on success or failure and does not restart anything. Run only
+against the deployment you operate. This check is not browser-rendering QA, a workspace
+isolation audit, or proof of hosted restart persistence. Durable restart and export are checked
+independently, using the single-app container and its isolated named volume at /data.
+
 1. Record the precise SHA, image ID, Vercel deployment ID, actual origins, credit expiry and
    certificate expiry. From the approved production URL, with no Vercel account signed in,
    confirm Mission Control appears immediately and the first visible page allocates one
