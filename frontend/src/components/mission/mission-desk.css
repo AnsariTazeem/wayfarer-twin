@@ -16,8 +16,7 @@
 .mission-run-status > div:last-child {
   text-align: end;
 }
-.mission-desk .desk-label,
-.mission-desk .mission-control-grid label {
+.mission-desk .desk-label {
   color: var(--text-secondary);
   font: 550 var(--type-caption)/1.35 var(--font-ui);
 }
@@ -30,17 +29,6 @@
 }
 .mission-desk .mission-clock {
   font-weight: 550;
-}
-.mission-desk .mission-control-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-.mission-desk .mission-control-grid label:last-child {
-  grid-template-columns: minmax(0, 1fr) minmax(4.25rem, auto);
-  align-items: center;
-}
-.mission-desk .mission-control-grid select {
-  background: var(--surface-panel);
-  font-size: var(--type-small);
 }
 .mission-desk .mission-library-link {
   justify-content: flex-start;
