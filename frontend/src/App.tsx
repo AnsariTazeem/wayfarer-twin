@@ -736,12 +736,12 @@ export default function App() {
           >
             <div className="panel-heading">
               <div>
-                <p className="eyebrow">Mission setup</p>
+                {!fitted && <p className="eyebrow">Mission setup</p>}
                 <h2 id="inspector-title">Mission Control</h2>
               </div>
             </div>
             <div className="panel-body">
-              <MissionControls control={control} />
+              <MissionControls control={control} compact={fitted} />
               {catalogError ? (
                 <button className="button button-secondary" type="button" onClick={retryCatalog}>
                   Try again
