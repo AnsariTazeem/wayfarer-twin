@@ -191,14 +191,8 @@ async function closeArchive(page) {
   await page.keyboard.press('Escape')
   await archive(page).waitFor(cssState)
   const nav = page.getByRole('navigation', { name: 'Workspace' })
-  assert.equal(
-    await nav.getByRole('link', { name: 'Mission Control' }).getAttribute('aria-current'),
-    'location',
-  )
-  assert.equal(
-    await nav.getByRole('button', { name: 'Run Archive' }).getAttribute('aria-expanded'),
-    'false',
-  )
+  await nav.locator('a[aria-current="location"]').getByText('Mission Control').waitFor()
+  await nav.locator('button[aria-expanded="false"]').getByText('Run Archive').waitFor()
 }
 async function selectArchive(page, id) {
   const dialog = await showArchive(page)
