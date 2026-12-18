@@ -52,6 +52,7 @@ class FakeWebSocket {
 interface MockServer {
   runs: RunListItem[]
   frames: TelemetryFrame[]
+  framesByRun?: Record<string, TelemetryFrame[]>
   events?: MissionEvent[]
 }
 
@@ -133,6 +134,13 @@ describe('App', () => {
       if (saved && method === 'DELETE') {
         server.runs = server.runs.filter((run) => run.id !== saved.id)
         return new Response(null, { status: 204 })
+      }
+      const archivedFrames = server.runs.find((run) => path === `/api/runs/${run.id}/frames`)
+      if (archivedFrames && method === 'GET' && server.framesByRun?.[archivedFrames.id]) {
+        return jsonResponse({
+          runId: archivedFrames.id,
+          frames: server.framesByRun[archivedFrames.id],
+        })
       }
       if (path === `/api/runs/${TEST_RUN_ID}/frames` && method === 'GET') {
         return jsonResponse(makeFramesResponse(server.frames))
@@ -245,8 +253,7 @@ describe('App', () => {
     const archiveButton = screen.getByRole('button', { name: 'Run Archive' })
     const arena = screen.getByTestId('twin-stage')
     expect(screen.getByRole('region', { name: 'Rover instruments' })).toBeVisible()
-    fireEvent.click(within(stage).getByRole('button', { name: 'Replay' }))
-    const archive = within(screen.getByRole('dialog', { name: 'Saved runs' }))
+    const archive = openRunArchive()
     expect(archiveButton).toHaveAttribute('aria-expanded', 'true')
     expect(missionLink).not.toHaveAttribute('aria-current')
     fireEvent.click(await archive.findByRole('button', { name: /Nominal Patrol/ }))
@@ -417,9 +424,7 @@ describe('App', () => {
     renderStudio()
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
 
-    const mode = within(screen.getByRole('group', { name: 'View mode' }))
-    fireEvent.click(mode.getByRole('button', { name: 'Replay' }))
-    const archive = within(screen.getByRole('dialog', { name: 'Saved runs' }))
+    const archive = openRunArchive()
     expect(archive.getByRole('button', { name: 'Close' })).toHaveFocus()
     fireEvent.click(await archive.findByRole('button', { name: /Nominal Patrol/ }))
 
@@ -631,9 +636,91 @@ describe('App', () => {
         name: 'Replay',
       }),
     )
-    expect(screen.getByText('Saved replay')).toBeInTheDocument()
+    expect(await screen.findByText('Saved replay')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Selected event location' })).not.toBeInTheDocument()
     expect(screen.queryByText('Located rover pose')).not.toBeInTheDocument()
+  })
+
+  it('replays the fresh newest archive row rather than the previously selected recording', async () => {
+    const older = makeRunListItem()
+    const newer = makeRunListItem({
+      id: 'dock-newest',
+      scenarioId: 'dock',
+      scenarioName: 'Dock run',
+      startedAt: '2026-12-17T11:00:00Z',
+    })
+    server.runs = [older]
+    renderStudio()
+    const archive = openRunArchive()
+    fireEvent.click(await archive.findByRole('button', { name: /Nominal Patrol/ }))
+    fireEvent.click(await archive.findByRole('button', { name: 'Open replay' }))
+    const displayed = within(screen.getByLabelText('Displayed run'))
+    expect(await displayed.findByText(older.id)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to arena' }))
+
+    server.runs = [newer, older]
+    server.framesByRun = {
+      [newer.id]: [makeFrame(0, { runId: newer.id }), makeFrame(1, { runId: newer.id })],
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
+    expect(screen.getByText('Loading latest replay…')).toHaveAttribute('role', 'status')
+    expect(await displayed.findByText(newer.id)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Saved runs' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Rover Arena' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled()
+  })
+
+  it('does not silently fall back if the newest recording is unplayable', async () => {
+    const newest = makeRunListItem({
+      id: 'no-samples',
+      scenarioName: 'Interrupted run',
+      status: 'aborted',
+    })
+    server.runs = [newest, makeRunListItem()]
+    server.framesByRun = { [newest.id]: [] }
+    renderStudio()
+    fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Latest replay unavailable: No playable telemetry was saved for this run.',
+    )
+    expect(screen.queryByTestId('playback-bar')).not.toBeInTheDocument()
+    expect(fetchCall(RUN_DETAIL + '/frames')).toBeUndefined()
+    expect(screen.getByRole('button', { name: 'Replay' })).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('reports that no recordings exist instead of opening the archive', async () => {
+    renderStudio()
+    fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
+    expect(await screen.findByText('No saved runs to replay yet.')).toHaveAttribute(
+      'role',
+      'status',
+    )
+    expect(screen.queryByRole('dialog', { name: 'Saved runs' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('playback-bar')).not.toBeInTheDocument()
+  })
+
+  it('does not switch into a delayed latest replay after Run Archive opens', async () => {
+    server.runs = [makeRunListItem()]
+    const normalFetch = fetchMock.getMockImplementation()!
+    let resolveFrames: (value: Response) => void = () => {}
+    const pendingFrames = new Promise<Response>((resolve) => {
+      resolveFrames = resolve
+    })
+    fetchMock.mockImplementation((input, init) =>
+      input === RUN_DETAIL + '/frames' ? pendingFrames : normalFetch(input, init),
+    )
+    renderStudio()
+    const replay = screen.getByRole('button', { name: 'Replay' })
+    fireEvent.click(replay)
+    expect(replay).toHaveAttribute('aria-disabled', 'true')
+    await waitFor(() => expect(fetchCall(RUN_DETAIL + '/frames')).toBeTruthy())
+    const archive = openRunArchive()
+    await act(async () => {
+      resolveFrames(jsonResponse(makeFramesResponse(server.frames)))
+      await pendingFrames
+    })
+    expect(archive.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(screen.queryByTestId('playback-bar')).not.toBeInTheDocument()
   })
 
   it('ignores details arriving out of order and does not switch away from the selected row', async () => {

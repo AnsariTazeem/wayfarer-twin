@@ -10,13 +10,20 @@ import './mission-setup.css'
 import '../arena-button.css'
 import './arena-actions.css'
 
+export type CanvasReplayNotice = {
+  status: 'loading' | 'empty' | 'error'
+  message: string
+}
+
 export function MissionActions({
   control,
   replayControls,
+  canvasReplayNotice,
   fitButton,
 }: {
   control: MissionController
   replayControls?: { store: ReplayStore; state: ReplayState }
+  canvasReplayNotice?: CanvasReplayNotice | null
   fitButton?: ReactNode
 }) {
   const {
@@ -65,7 +72,11 @@ export function MissionActions({
         <button
           className="arena-button"
           type="button"
-          onClick={() => onModeChange(replay ? 'live' : 'replay')}
+          title={replay ? undefined : 'Replay the latest saved run'}
+          aria-disabled={canvasReplayNotice?.status === 'loading' || undefined}
+          onClick={() => {
+            if (canvasReplayNotice?.status !== 'loading') onModeChange(replay ? 'live' : 'replay')
+          }}
         >
           {replay ? (
             <ArrowLeft size={15} aria-hidden="true" />
@@ -75,6 +86,15 @@ export function MissionActions({
           {replay ? 'Back to arena' : 'Replay'}
         </button>
       </div>
+      {!replay && canvasReplayNotice && (
+        <p
+          className="arena-replay-notice"
+          data-tone={canvasReplayNotice.status}
+          role={canvasReplayNotice.status === 'error' ? 'alert' : 'status'}
+        >
+          {canvasReplayNotice.message}
+        </p>
+      )}
     </div>
   )
 }

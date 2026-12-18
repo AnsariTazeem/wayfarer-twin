@@ -3,11 +3,33 @@
 }
 
 .arena-run-actions {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.arena-replay-notice {
+  position: absolute;
+  inset-block-start: calc(100% + 0.375rem);
+  inset-inline-end: 0;
+  inline-size: max-content;
+  max-inline-size: min(17rem, 57cqi);
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
+  color: var(--text-main);
+  font-size: var(--type-caption);
+  overflow-wrap: anywhere;
+}
+.arena-replay-notice[data-tone='error'] {
+  border-color: var(--signal-warn);
+}
+.arena-run-actions [aria-disabled='true'] {
+  cursor: wait;
 }
 
 @media (max-width: 40rem) {
