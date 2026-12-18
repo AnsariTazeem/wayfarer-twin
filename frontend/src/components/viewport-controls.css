@@ -14,7 +14,7 @@
 .twin-stage[data-inspection='zoomed'] canvas,
 .twin-stage[data-inspection='dragging'] canvas {
   cursor: grab;
-  touch-action: none;
+  touch-action: pinch-zoom;
 }
 .twin-stage[data-inspection='dragging'] canvas {
   cursor: grabbing;

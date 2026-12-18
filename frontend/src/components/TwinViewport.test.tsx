@@ -242,3 +242,26 @@ it('supports a deliberate double tap without treating a scroll as a tap or toggl
   expect(stage.zoom).toHaveBeenLastCalledWith(false, undefined)
   expect(screen.queryByRole('button', { name: 'Fit' })).not.toBeInTheDocument()
 })
+
+it('ends touch panning when a second finger starts a browser pinch', () => {
+  const { container } = render(<TwinViewport world={makeWorld()} frame={null} speed={1} />)
+  const canvas = container.querySelector<HTMLCanvasElement>('.twin-stage canvas')!
+  const surface = screen.getByRole('group', { name: 'Arena view' })
+  fireEvent.keyDown(surface, { key: 'Enter' })
+  const touch = {
+    pointerType: 'touch',
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
+    clientX: 50,
+    clientY: 60,
+  }
+  fireEvent.pointerDown(canvas, touch)
+  expect(surface).toHaveAttribute('data-inspection', 'dragging')
+  fireEvent.pointerDown(canvas, { ...touch, pointerId: 2, isPrimary: false, clientX: 90 })
+  expect(surface).toHaveAttribute('data-inspection', 'zoomed')
+  fireEvent.pointerMove(canvas, { ...touch, clientX: 10 })
+  fireEvent.pointerUp(canvas, touch)
+  expect(stage.pan).not.toHaveBeenCalled()
+  expect(stage.zoom).toHaveBeenCalledTimes(1)
+})
