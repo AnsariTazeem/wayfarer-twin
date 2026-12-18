@@ -5,9 +5,9 @@ These are local, disposable-backend results, not a full release qualification. C
 (`index-2kyyX1Wy.js` and `index-B1Qc-Kwn.css`) were identical between the UI candidate
 `eefb390`, merged product `b07315b`, and the subsequent release-evidence build `1889eea`.
 
-## Native Chrome, December 18, 2026
+## Native Windows browsers, December 18, 2026
 
-- Desktop idle layout and Run Archive keyboard focus: passed at 1280×800, 1440×900, and 1920×1080.
+- Chrome and Edge desktop idle layout and Run Archive keyboard focus: passed at 1280×800, 1440×900, and 1920×1080.
 - At 1440×900, a real Nominal Patrol ran to completion at 4× from Scenario Library. The arena
   rendered changing frames, observed displacement exceeded 0.5 m, the HUD advanced, and a
   recorded waypoint appeared in Run Archive. Wheel Slip replay advanced, paused, changed rate,
