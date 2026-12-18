@@ -13,7 +13,6 @@ function thirdPartyNotices(): Plugin {
     apply: 'build',
     generateBundle() {
       const licenses = {
-        'inter.txt': resolveModule('@fontsource-variable/inter/LICENSE'),
         'jetbrains-mono.txt': resolveModule('@fontsource-variable/jetbrains-mono/LICENSE'),
         'lucide.txt': join(dirname(resolveModule('lucide-react/package.json')), 'LICENSE'),
       }

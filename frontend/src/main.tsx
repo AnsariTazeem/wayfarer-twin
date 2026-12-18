@@ -2,11 +2,11 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 
 import App from './App'
-import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import { getAppearance } from './theme/appearance'
 import './styles.css'
 import './styles/studio.css'
+import './styles/studio-typography.css'
 
 getAppearance()
 
