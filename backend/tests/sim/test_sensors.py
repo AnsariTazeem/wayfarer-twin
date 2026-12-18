@@ -55,22 +55,34 @@ def test_lidar_known_distance_ray_order_and_rounding() -> None:
     assert scan.frontRangeM == LIDAR_RANGE_MAX_M
     assert scan.minRangeM == min(scan.rangesM)
     assert scan.frontRangeM == scan.rangesM[120]
-    assert scan.minRangeM == pytest.approx(4.35, abs=1e-9)
+    assert scan.rangesM == [LIDAR_RANGE_MAX_M] * LIDAR_RAYS
     for value in scan.rangesM:
         assert type(value) is float
         assert LIDAR_RANGE_MIN_M <= value <= LIDAR_RANGE_MAX_M
         assert round(value, 3) == value
     json.dumps(scan.model_dump())
 
-    # West wall from x = -5: sensor sits 0.10 m forward at x = -5.10.
+    # A real box near the west edge is measured from the forward sensor mount.
+    arena = Arena(boxes=[OrientedBox(-6.5, 0.0, 0.5, 0.5)])
+    lidar = LidarModel(arena, SensorConfig(lidar_noise_sigma_m=0.0))
     west = lidar.scan((-5.0, 0.0, math.pi), np.random.default_rng(2))
-    assert west.frontRangeM == pytest.approx(1.75, abs=1e-9)
-    assert west.rangesM[120] == pytest.approx(1.75, abs=1e-9)
+    assert west.frontRangeM == pytest.approx(1.15, abs=1e-9)
+    assert west.rangesM[120] == pytest.approx(1.15, abs=1e-9)
 
-    # With no forward mount offset the same pose measures 1.85 m.
+    # Without a forward mount offset, the same surface is 0.10 m farther.
     centred = LidarModel(arena, SensorConfig(lidar_noise_sigma_m=0.0, lidar_mount_forward_m=0.0))
     raw = centred.scan((-5.0, 0.0, math.pi), np.random.default_rng(2))
-    assert raw.frontRangeM == pytest.approx(1.85, abs=1e-9)
+    assert raw.frontRangeM == pytest.approx(1.25, abs=1e-9)
+
+
+@pytest.mark.parametrize("heading", [0.0, math.pi / 2, math.pi, -math.pi / 2])
+def test_empty_floor_has_exact_finite_no_returns_even_near_limits_with_noise(
+    heading: float,
+) -> None:
+    lidar = LidarModel(Arena(), SensorConfig(lidar_noise_sigma_m=0.055))
+    scan = lidar.scan((-6.2, -4.0, heading), np.random.default_rng(42))
+    assert scan.rangesM == [LIDAR_RANGE_MAX_M] * LIDAR_RAYS
+    assert lidar.front_clearance_m == LIDAR_RANGE_MAX_M
 
 
 def test_lidar_accepts_temporary_obstacle_boxes() -> None:
@@ -131,7 +143,7 @@ def test_drop_sets_invalid_and_increments_counter() -> None:
 
     # A dropped scan keeps the previous valid clearance for the guard.
     seeded = LidarModel(
-        arena,
+        Arena(boxes=[OrientedBox(-6.5, 0.0, 0.5, 0.5)]),
         SensorConfig(lidar_drop_rate=0.5, lidar_noise_sigma_m=0.0, lidar_mount_forward_m=0.0),
     )
     stub = _FixedRandom([0.9, 0.1])
@@ -139,7 +151,7 @@ def test_drop_sets_invalid_and_increments_counter() -> None:
     assert valid.valid is True
     assert valid.drops == 0
     clearances = seeded.front_clearance_m
-    assert clearances == pytest.approx(1.85, abs=1e-9)
+    assert clearances == pytest.approx(1.25, abs=1e-9)
     dropped = seeded.scan((-5.0, 0.0, math.pi), stub)  # type: ignore[arg-type]
     assert dropped.valid is False
     assert dropped.drops == 1
@@ -169,7 +181,7 @@ def test_lidar_spike_stays_in_range() -> None:
 
     quiet = LidarModel(arena, SensorConfig(lidar_spike_probability=0.0, lidar_noise_sigma_m=0.0))
     clean = quiet.scan((-5.0, 0.0, math.pi), np.random.default_rng(7))
-    assert clean.frontRangeM == pytest.approx(1.75, abs=1e-9)
+    assert clean.frontRangeM == LIDAR_RANGE_MAX_M
 
 
 def test_lidar_fault_rates_and_schema() -> None:
@@ -554,7 +566,7 @@ def test_sensor_streams_deterministic_with_same_seed() -> None:
 
 def test_telemetry_rng_draw_order_matches_blueprint() -> None:
     seed = 2026
-    arena = Arena()
+    arena = Arena(circles=[CircleShape(2.0, 0.0, 0.4)])
     sensor_config = SensorConfig(lidar_noise_sigma_m=0.006)
     lidar = LidarModel(arena, sensor_config)
     imu = ImuModel(SensorConfig())
@@ -619,7 +631,11 @@ def test_telemetry_rng_draw_order_matches_blueprint() -> None:
     forward = sensor_config.lidar_mount_forward_m
     origin_x = state.true_pose.x + forward * math.cos(state.true_pose.theta)
     origin_y = state.true_pose.y + forward * math.sin(state.true_pose.theta)
-    base_ranges = arena.raycast(origin_x, origin_y, state.true_pose.theta)
-    expected_ranges = np.round(np.clip(base_ranges + range_noise, 0.02, 6.5), 3)
+    base_ranges = arena.raycast(origin_x, origin_y, state.true_pose.theta, include_perimeter=False)
+    has_echo = base_ranges < LIDAR_RANGE_MAX_M
+    assert has_echo.any() and not has_echo.all()
+    noisy = np.where(has_echo, base_ranges + range_noise, LIDAR_RANGE_MAX_M)
+    expected_ranges = np.round(np.clip(noisy, LIDAR_RANGE_MIN_M, LIDAR_RANGE_MAX_M), 3)
     assert np.allclose(scan.rangesM, expected_ranges.tolist(), atol=1e-12)
+    assert rng.random() == manual.random()
     assert scan.valid is True

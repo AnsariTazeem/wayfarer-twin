@@ -12,6 +12,7 @@ export class LidarScan {
   private readonly lines: THREE.BufferAttribute
   private readonly cos: Float32Array
   private readonly sin: Float32Array
+  private readonly lineStride: number
   private valid = false
   private enabled = true
   constructor(
@@ -20,6 +21,7 @@ export class LidarScan {
     palette = scenePalette('dark'),
   ) {
     const count = spec.rays
+    this.lineStride = Math.max(1, Math.ceil(count / 60))
     this.cos = new Float32Array(count)
     this.sin = new Float32Array(count)
     this.hits = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(
@@ -83,21 +85,28 @@ export class LidarScan {
       this.rays.geometry.setDrawRange(0, 0)
       return
     }
-    let n = 0
+    let n = 0,
+      beams = 0,
+      previousHit = -2
     for (let i = 0; i < scan.rangesM.length; i++) {
       const r = scan.rangesM[i]
-      if (!Number.isFinite(r) || r < 0) continue
-      const range = Math.min(r, this.spec.maxRangeM),
-        x = this.sensorOffset + range * this.cos[i],
-        z = -range * this.sin[i]
+      // Saturated samples represent open space, not an obstacle at the range limit.
+      if (!Number.isFinite(r) || r <= 0 || r >= this.spec.maxRangeM) continue
+      const x = this.sensorOffset + r * this.cos[i],
+        z = -r * this.sin[i]
       this.hits.setXYZ(n, x, 0.054, z)
-      this.lines.setXYZ(2 * n, this.sensorOffset, 0.045, 0)
-      this.lines.setXYZ(2 * n + 1, x, 0.045, z)
+      // Keep every measured endpoint; a sparse fan avoids filling solid objects with light.
+      if (i % this.lineStride === 0 || previousHit !== i - 1) {
+        this.lines.setXYZ(2 * beams, this.sensorOffset, 0.045, 0)
+        this.lines.setXYZ(2 * beams + 1, x, 0.045, z)
+        beams++
+      }
+      previousHit = i
       n++
     }
     this.hits.needsUpdate = this.lines.needsUpdate = true
     this.points.geometry.setDrawRange(0, n)
-    this.rays.geometry.setDrawRange(0, n * 2)
+    this.rays.geometry.setDrawRange(0, beams * 2)
   }
   pose(p: Pose) {
     this.group.position.set(p.x, 0, -p.y)

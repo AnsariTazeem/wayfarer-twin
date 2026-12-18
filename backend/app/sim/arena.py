@@ -125,27 +125,32 @@ class Arena:
         origin_y: float,
         heading_rad: float,
         extra_boxes: Sequence[OrientedBox] = (),
+        *,
+        include_perimeter: bool = True,
     ) -> np.ndarray:
-        """Cast all LiDAR rays from a pose heading; returns clipped ranges."""
+        """Cast bounded rays against obstacles and, optionally, the arena limits."""
         angles = heading_rad + RAY_OFFSETS_RAD
         dx = np.cos(angles)
         dy = np.sin(angles)
 
-        # Walls: the origin is inside the inner rectangle, so the exit through
-        # the boundary is the smallest positive slab distance.
-        tx = np.where(
-            np.abs(dx) > _EPS,
-            ((np.where(dx > 0.0, self.half_width_m, -self.half_width_m)) - origin_x)
-            / np.where(np.abs(dx) > _EPS, dx, _EPS),
-            np.inf,
-        )
-        ty = np.where(
-            np.abs(dy) > _EPS,
-            ((np.where(dy > 0.0, self.half_depth_m, -self.half_depth_m)) - origin_y)
-            / np.where(np.abs(dy) > _EPS, dy, _EPS),
-            np.inf,
-        )
-        best = np.minimum(tx, ty)
+        if include_perimeter:
+            # Walls: the origin is inside the inner rectangle, so the exit through
+            # the boundary is the smallest positive slab distance.
+            tx = np.where(
+                np.abs(dx) > _EPS,
+                ((np.where(dx > 0.0, self.half_width_m, -self.half_width_m)) - origin_x)
+                / np.where(np.abs(dx) > _EPS, dx, _EPS),
+                np.inf,
+            )
+            ty = np.where(
+                np.abs(dy) > _EPS,
+                ((np.where(dy > 0.0, self.half_depth_m, -self.half_depth_m)) - origin_y)
+                / np.where(np.abs(dy) > _EPS, dy, _EPS),
+                np.inf,
+            )
+            best = np.minimum(tx, ty)
+        else:
+            best = np.full_like(dx, LIDAR_RANGE_MAX_M)
 
         for cx, cy, half_w, half_d, cos_r, sin_r in self._box_frames:
             best = _clip_box(best, dx, dy, origin_x, origin_y, cx, cy, half_w, half_d, cos_r, sin_r)
