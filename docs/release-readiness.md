@@ -88,3 +88,8 @@ each gate. Keep this candidate unreleased until all required checks are verified
   parsing JSON. Over 20 warmed samples per endpoint, the full saved-frame request measured 592.1 ms
   at p95 (nominal patrol, seed 1); health, world and archive list measured 5.5, 7.7 and 16.1 ms
   at p95. The two methods differ, and the full-browser replay-fetch budget remains unverified.
+
+- Lighthouse 13.9.0 reported 100/100 on six accessibility snapshots: Mission Control, the populated
+  Run Archive and a loaded replay, each in light and dark themes. The test used Windows Chrome
+  159.0.8154.112 at 1440×900 with Intel ANGLE Direct3D11 and a disposable local archive. Automated
+  snapshots supplement, but do not replace, manual keyboard and assistive-technology review.
