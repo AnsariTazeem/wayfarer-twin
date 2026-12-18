@@ -85,13 +85,15 @@ it.each(['live', 'paused replay'] as const)(
       const arena = scene.getObjectByName('Arena')!
       const floor = arena.getObjectByName('Arena floor') as THREE.Mesh<
         THREE.PlaneGeometry,
-        THREE.MeshStandardMaterial
+        THREE.ShaderMaterial
       >
       const label = arena.getObjectByName('Waypoint 1') as THREE.Sprite
-      const tile = floor.material.map!,
-        badge = label.material.map!
-      const revisions = [tile.version, badge.version]
-      const floorDispose = vi.spyOn(tile, 'dispose')
+      const ground = floor.material
+      const ink = ground.uniforms.cellInk.value as THREE.Color
+      const badge = label.material.map!
+      const badgeRevision = badge.version
+      const floorDispose = vi.spyOn(ground, 'dispose')
+      const geometryDispose = vi.spyOn(floor.geometry, 'dispose')
       const badgeDispose = vi.spyOn(badge, 'dispose')
       const trails = scene.getObjectByName('Motion trails')!.children as THREE.Mesh<
         THREE.BufferGeometry,
@@ -120,10 +122,13 @@ it.each(['live', 'paused replay'] as const)(
         new THREE.Color(palette.colors.background).getHexString(),
       )
       expect(scene.fog!.color.equals(scene.background as THREE.Color)).toBe(true)
-      expect(floor.material.map).toBe(tile)
+      expect(floor.material).toBe(ground)
+      expect(ground.uniforms.cellInk.value).toBe(ink)
+      expect(ink.equals(new THREE.Color(palette.colors.floor))).toBe(true)
+      expect(ground.uniforms.lineInk.value.equals(new THREE.Color(palette.colors.grid))).toBe(true)
+      expect(ground.uniforms.backgroundInk.value.equals(scene.background as THREE.Color)).toBe(true)
       expect(label.material.map).toBe(badge)
-      expect(tile.version).toBeGreaterThan(revisions[0])
-      expect(badge.version).toBeGreaterThan(revisions[1])
+      expect(badge.version).toBeGreaterThan(badgeRevision)
       expect(trails.map((t) => t.material.uniforms.pattern.value)).toEqual([0, 1, 2])
       expect(trails.map((t) => t.material.uniforms.tint.value.getHexString())).toEqual(
         [palette.colors.observed, palette.colors.reference, palette.colors.odometry].map((c) =>
@@ -141,6 +146,7 @@ it.each(['live', 'paused replay'] as const)(
       expect(led.material.color.equals(new THREE.Color(palette.colors.warning))).toBe(true)
       setAppearancePreference('dark')
       expect(floorDispose).not.toHaveBeenCalled()
+      expect(geometryDispose).not.toHaveBeenCalled()
       expect(badgeDispose).not.toHaveBeenCalled()
       if (mode === 'live') {
         stage.applyFrame(frames[2])
@@ -148,10 +154,11 @@ it.each(['live', 'paused replay'] as const)(
       }
       stage.dispose()
       expect(floorDispose).toHaveBeenCalledOnce()
+      expect(geometryDispose).toHaveBeenCalledOnce()
       expect(badgeDispose).toHaveBeenCalledOnce()
-      const lastRevision = tile.version
+      const lastInk = ink.clone()
       setAppearancePreference('light')
-      expect(tile.version).toBe(lastRevision)
+      expect(ink.equals(lastInk)).toBe(true)
     } finally {
       stage.dispose()
     }

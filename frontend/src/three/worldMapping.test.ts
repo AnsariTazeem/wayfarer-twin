@@ -43,6 +43,47 @@ describe('world mapping and arena features', () => {
     expect(arena.route.visible).toBe(false)
     arena.dispose()
   })
+  it('extends the visible ground beyond the simulation area without enclosing the mission', () => {
+    const world = makeWorld()
+    const { widthM, depthM, wallHeightM } = world.arena
+    const arena = buildArena(world)
+    try {
+      arena.group.updateMatrixWorld(true)
+      const floor = arena.group.getObjectByName('Arena floor')!
+      const outside = new THREE.Raycaster(
+        new THREE.Vector3(widthM, 3, depthM),
+        new THREE.Vector3(0, -1, 0),
+      )
+      expect(outside.intersectObject(floor, false).length).toBeGreaterThan(0)
+
+      // No visible side wall should intercept a ray crossing the mission perimeter.
+      const side = new THREE.Raycaster(
+        new THREE.Vector3(widthM, wallHeightM / 2, 0),
+        new THREE.Vector3(-1, 0, 0),
+        0,
+        widthM / 2 + world.arena.wallThicknessM,
+      )
+      const hitMeshes = side
+        .intersectObject(arena.group)
+        .filter(({ object }) => object instanceof THREE.Mesh)
+      expect(hitMeshes).toHaveLength(0)
+      expect(arena.group.children.some((node) => node instanceof THREE.LineLoop)).toBe(false)
+
+      const dock = arena.group.getObjectByName('Dock')!
+      expect(dock.position.toArray()).toEqual([world.dock.x, 0, -world.dock.y])
+      const route = arena.route.children[0] as THREE.Line
+      const positions = route.geometry.getAttribute('position')
+      expect(positions.count).toBe(world.routeOrder.length)
+      for (const [i, index] of world.routeOrder.entries()) {
+        const waypoint = world.waypoints.find((point) => point.index === index)!
+        expect(positions.getX(i)).toBeCloseTo(waypoint.x)
+        expect(positions.getZ(i)).toBeCloseTo(-waypoint.y)
+      }
+    } finally {
+      arena.dispose()
+    }
+  })
+
   it('gates a scenario obstacle on telemetry and includes the bounded spill when present', () => {
     const w = makeWorld()
     w.features = {

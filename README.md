@@ -7,7 +7,9 @@ slowing down under load. Wayfarer Twin puts the rover’s motion, sensor reading
 on the same simulation timeline so you can see what happened and what changed.
 
 - **Watch the mission.** Start one of six seeded scenarios, change the simulation rate and inspect
-  the arena in overview, overhead or follow views, with pan and zoom.
+  the arena in overview, overhead or follow views. Double-click the scene or use **Zoom in** for
+  a closer look. Drag to pan; double-click again or choose **Reset view** to return to the original framing.
+  The checkerboard fades into the distance; the simulated arena limits are unchanged.
 - **Compare three paths.** See the rover’s estimated position, an ideal-condition reference and
   the track estimated from wheel rotation alone.
 - **Investigate a change.** Pair the position and heading errors with motion, charge, temperature
