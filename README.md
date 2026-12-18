@@ -5,6 +5,8 @@ changing the speed of its two drive wheels. It follows waypoints around an arena
 return to its dock. The simulator shows how that mission changes when traction, obstacles,
 sensors, battery charge, or driving speed change. No physical rover is required.
 
+[Open the live simulator](https://wayfarer-twin.vercel.app/)
+
 ![Dark-mode Wheel Slip replay with the rover's paths, instrument panel, and synchronized telemetry charts](docs/media/wayfarer-replay-dark.png)
 
 _Wet Floor — Wheel Slip, paused 29.60 seconds into the recorded mission._
@@ -52,6 +54,10 @@ export includes the run, its readings, and its events.
 Python runs the simulation in fixed steps. FastAPI handles commands and streams live updates
 over WebSocket. SQLite stores the recording so replay uses saved frames rather than rerunning
 the physics. React renders the dashboard, and Three.js draws the arena.
+
+![Hosted architecture: Vercel serves the dashboard, AWS EC2 runs the simulator, and each visitor has a temporary SQLite archive](docs/media/wayfarer-hosted-architecture.svg)
+
+Hosted workspaces are separate and temporary. Export JSON before leaving to keep a recording.
 
 ## Local use
 
