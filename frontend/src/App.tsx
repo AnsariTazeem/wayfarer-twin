@@ -455,6 +455,11 @@ export default function App() {
   const delayed = stale && connection === 'online' && snapshot.hasLiveSnapshot
   const LinkIcon = delayed ? Clock3 : CONNECTION_ICONS[connection]
   const linkStatus = CONNECTION_LABELS[connection] + (delayed ? ' · Stale' : '')
+  const connectionCaption = delayed
+    ? 'Stale'
+    : connection === 'online'
+      ? 'Live'
+      : CONNECTION_LABELS[connection]
   const finished = viewMode === 'live' ? live.finished : null
   const finishedEvents = finished
     ? finished.summary.eventCounts.info +
@@ -535,10 +540,10 @@ export default function App() {
             <span
               className={'connection-pill connection-' + (delayed ? 'stale' : connection)}
               role="status"
-              aria-label="Live link"
+              aria-label="Simulation connection"
             >
               <LinkIcon aria-hidden="true" size={16} />
-              <span className="connection-state">{linkStatus}</span>
+              <span className="connection-state">{connectionCaption}</span>
             </span>
           </HintTooltip>
         </div>

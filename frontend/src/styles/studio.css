@@ -1,11 +1,13 @@
 /* One instrument desk: the scene sets the scale; the rails describe it. */
 .studio-shell {
+  --top-bar-height: 54px;
   --studio-gutter: clamp(1rem, 1.75vw, 2rem);
   --studio-rule: 1px solid var(--line-subtle);
   background: var(--surface-base);
 }
 
 .studio-header.top-bar {
+  padding-block: var(--space-1);
   padding-inline: var(--studio-gutter);
   background: var(--surface-panel);
 }
