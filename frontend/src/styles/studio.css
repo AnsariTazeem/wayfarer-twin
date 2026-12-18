@@ -377,15 +377,6 @@
   padding-block: var(--studio-gutter) var(--space-2);
 }
 
-.studio-rail-more {
-  padding: var(--studio-gutter);
-}
-
-.studio-rail-more .button {
-  justify-content: space-between;
-  width: 100%;
-}
-
 .studio-rail-count {
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
@@ -489,16 +480,6 @@
 
 [data-fitted] .studio-mission > .studio-section > .panel-body {
   padding-block-end: var(--space-2);
-}
-
-[data-fitted] .studio-rail-more {
-  padding-block: var(--space-2);
-}
-
-@media (pointer: fine) {
-  [data-fitted] .studio-rail-more .button {
-    min-block-size: 2.25rem;
-  }
 }
 
 [data-fitted] .mission-desk--compact {
