@@ -460,9 +460,14 @@ describe('App', () => {
     expect(screen.getByTestId('arena-time')).toHaveTextContent('0.05 s')
     expect(arenaActions.getByRole('button', { name: 'Play' })).toBeEnabled()
     fireEvent.click(theme)
-    fireEvent.change(playback.getByRole('combobox', { name: 'Playback speed' }), {
-      target: { value: '4' },
-    })
+    const rate = playback.getByRole('combobox', { name: 'Playback speed' })
+    fireEvent.click(rate)
+    fireEvent.click(
+      within(playback.getByRole('listbox', { name: 'Playback speed' })).getByRole('option', {
+        name: '4x',
+      }),
+    )
+    expect(rate).toHaveTextContent('4x')
     fireEvent.keyDown(document, { key: 'End' })
     expect(screen.getByTestId('arena-time')).toHaveTextContent('1.00 s')
     fireEvent.keyDown(document, { key: 'Home' })

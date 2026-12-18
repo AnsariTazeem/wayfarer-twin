@@ -37,13 +37,10 @@
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
-.playback-controls,
-.playback-rate {
+.playback-controls {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-.playback-controls {
   flex-wrap: wrap;
 }
 .playback-controls .button[aria-label] {
@@ -62,18 +59,17 @@
   font-weight: 600;
 }
 .playback-rate {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-inline-start: auto;
-  color: var(--text-secondary);
-  font-size: var(--type-small);
 }
-.playback-rate select {
-  min-height: 38px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line-emphasis);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  color: var(--text-main);
-  font: inherit;
+.playback-rate .run-picker-label {
+  margin: 0;
+}
+.playback-rate > button {
+  inline-size: auto;
+  min-inline-size: 3.5rem;
 }
 .playback-timeline {
   display: grid;
@@ -142,6 +138,17 @@
   align-items: center;
   gap: 0 var(--space-2);
 }
+.replay-list-disclosure {
+  position: relative;
+}
+.replay-list-popup {
+  position: absolute;
+  z-index: 4;
+  inset-block-end: 100%;
+  inset-inline-start: 0;
+  inline-size: min(26rem, calc(100vw - 2 * var(--space-4)));
+  padding-block-end: var(--space-1);
+}
 .replay-list-toggle {
   display: inline-flex;
   align-items: center;
@@ -166,12 +173,23 @@
 }
 .replay-event-list {
   display: grid;
-  gap: 0;
-  max-height: 12rem;
+  max-block-size: min(12rem, 45dvh);
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   list-style: none;
-  margin: var(--space-1) 0 0;
+  margin: 0;
   padding: var(--space-1);
+  border: 1px solid var(--line-emphasis);
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-panel);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .replay-event-list {
+    --picker-entry-y: 3px;
+    animation: option-picker-reveal 120ms ease-out;
+  }
 }
 .replay-event-list button {
   display: flex;
@@ -198,7 +216,7 @@
   font-size: var(--type-small);
   text-transform: capitalize;
 }
-.playback-bar :is(input, select):focus-visible {
+.playback-bar input:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -212,7 +230,7 @@
   }
 }
 @media (pointer: coarse) {
-  .playback-controls :is(.button, select),
+  .playback-controls .button,
   .playback-timeline input {
     min-height: 44px;
   }

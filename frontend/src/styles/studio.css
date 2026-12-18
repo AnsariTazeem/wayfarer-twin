@@ -366,21 +366,6 @@
   block-size: 2rem;
 }
 
-[data-fitted] .replay-events {
-  position: relative;
-}
-
-[data-fitted] .replay-event-list {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 100%;
-  z-index: 2;
-  border: 1px solid var(--line-emphasis);
-  border-radius: var(--radius-control);
-  background: var(--surface-panel);
-  box-shadow: var(--shadow-panel);
-}
-
 [data-fitted] .replay-list-toggle {
   min-block-size: 2rem;
 }
