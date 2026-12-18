@@ -14,7 +14,7 @@ body {
   letter-spacing: -0.03em;
 }
 
-.studio-header .navigation a {
+.studio-header .navigation :is(a, button) {
   font-size: var(--type-body);
   font-weight: 600;
   line-height: 1.4;
@@ -27,7 +27,7 @@ body {
 }
 
 .studio-section > .panel-heading h2,
-.studio-archive .run-archive__header h2,
+.studio-dialog .run-archive__header h2,
 .studio-shell .mission-dialog-head h2 {
   font-size: var(--type-title);
   font-weight: 800;

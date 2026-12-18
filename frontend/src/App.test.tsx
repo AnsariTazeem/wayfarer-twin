@@ -73,6 +73,29 @@ function fetchCall(path: string, method = 'GET'): RequestInit | undefined {
   return match?.[1]
 }
 
+function renderStudio() {
+  render(<App />)
+  // Reproduce native dialog focus/close lifecycle in jsdom; browsers handle it directly.
+  const dialog = document.querySelector<HTMLDialogElement>('#saved-runs')!
+  let opener: HTMLElement | null
+  dialog.showModal = () => {
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    dialog.setAttribute('open', '')
+    dialog.querySelector('button')?.focus()
+  }
+  dialog.close = () => {
+    dialog.removeAttribute('open')
+    opener?.focus()
+    dialog.dispatchEvent(new Event('close'))
+  }
+  return dialog
+}
+
+function openRunArchive() {
+  fireEvent.click(screen.getByRole('button', { name: 'Run Archive' }))
+  return within(screen.getByRole('dialog', { name: 'Saved runs' }))
+}
+
 describe('App', () => {
   beforeEach(() => {
     server = {
@@ -139,7 +162,7 @@ describe('App', () => {
   })
 
   it('renders the shell, loads scenarios and connects the live socket', async () => {
-    render(<App />)
+    renderStudio()
 
     expect(screen.getByRole('heading', { name: 'Wayfarer Twin' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Mission Control' })).toBeInTheDocument()
@@ -165,14 +188,14 @@ describe('App', () => {
     const metrics = within(arena.getByLabelText('Arena readings'))
     expect(metrics.getAllByText('—')).toHaveLength(3)
     const navigation = within(screen.getByRole('navigation', { name: 'Workspace' }))
-    expect(navigation.getByRole('link', { name: 'Mission Control' })).toHaveAttribute(
-      'href',
-      '#mission-control',
-    )
-    expect(navigation.getByRole('link', { name: 'Run Archive' })).toHaveAttribute(
-      'href',
-      '#saved-runs',
-    )
+    const missionLink = navigation.getByRole('link', { name: 'Mission Control' })
+    const archiveButton = navigation.getByRole('button', { name: 'Run Archive' })
+    expect(missionLink).toHaveAttribute('href', '#mission-control')
+    expect(missionLink).toHaveAttribute('aria-current', 'location')
+    expect(archiveButton).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(archiveButton).toHaveAttribute('aria-controls', 'saved-runs')
+    expect(archiveButton).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('dialog', { name: 'Saved runs' })).not.toBeInTheDocument()
     const link = screen.getByRole('status', { name: 'Simulation connection' })
     expect(link).toHaveTextContent('Connecting')
     expect(screen.getByRole('region', { name: 'Rover Arena' })).toHaveAccessibleDescription(
@@ -216,21 +239,22 @@ describe('App', () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     }))
-    render(<App />)
-    for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog.studio-dialog')) {
-      dialog.showModal = () => dialog.setAttribute('open', '')
-      dialog.close = () => dialog.removeAttribute('open')
-    }
-
+    renderStudio()
     const stage = screen.getByRole('region', { name: 'Rover Arena' })
+    const missionLink = screen.getByRole('link', { name: 'Mission Control' })
+    const archiveButton = screen.getByRole('button', { name: 'Run Archive' })
     const arena = screen.getByTestId('twin-stage')
     expect(screen.getByRole('region', { name: 'Rover instruments' })).toBeVisible()
     fireEvent.click(within(stage).getByRole('button', { name: 'Replay' }))
     const archive = within(screen.getByRole('dialog', { name: 'Saved runs' }))
+    expect(archiveButton).toHaveAttribute('aria-expanded', 'true')
+    expect(missionLink).not.toHaveAttribute('aria-current')
     fireEvent.click(await archive.findByRole('button', { name: /Nominal Patrol/ }))
     fireEvent.click(await archive.findByRole('button', { name: 'Open replay' }))
     await screen.findByLabelText('Replay timeline')
     expect(screen.queryByRole('dialog', { name: 'Saved runs' })).not.toBeInTheDocument()
+    expect(archiveButton).toHaveAttribute('aria-expanded', 'false')
+    expect(missionLink).toHaveAttribute('aria-current', 'location')
     expect(stage).toHaveFocus()
     expect(screen.getByTestId('twin-stage')).toBe(arena)
 
@@ -250,8 +274,37 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: /^Event feed/ })).not.toBeInTheDocument()
   })
 
+  it('keeps the workspace in place while the archive opens and restores nav on close', async () => {
+    const dialog = renderStudio()
+    const viewport = screen.getByTestId('twin-stage')
+    const missionLink = screen.getByRole('link', { name: 'Mission Control' })
+    const archiveButton = screen.getByRole('button', { name: 'Run Archive' })
+    const url = window.location.href
+    fireEvent.click(archiveButton)
+    expect(archiveButton).toHaveAttribute('aria-expanded', 'true')
+    expect(missionLink).not.toHaveAttribute('aria-current')
+    expect(dialog).toBeVisible()
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(archiveButton).toHaveFocus()
+    expect(archiveButton).toHaveAttribute('aria-expanded', 'false')
+    expect(missionLink).toHaveAttribute('aria-current', 'location')
+    expect(window.location.href).toBe(url)
+    expect(screen.getByTestId('twin-stage')).toBe(viewport)
+    // Model a browser-initiated close (e.g. the default action for Escape).
+    fireEvent.click(archiveButton)
+    act(() => dialog.close())
+    expect(archiveButton).toHaveFocus()
+    expect(missionLink).toHaveAttribute('aria-current', 'location')
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Scenario' })).toHaveTextContent(
+        'Nominal Patrol',
+      ),
+    )
+  })
+
   it('streams a live run over the socket and refreshes the saved runs list', async () => {
-    render(<App />)
+    renderStudio()
     const picker = screen.getByRole('combobox', { name: 'Scenario' })
     await waitFor(() => expect(picker).toHaveTextContent('Nominal Patrol'))
     const socket = FakeWebSocket.instances[0]
@@ -327,7 +380,9 @@ describe('App', () => {
       })
     })
     expect(screen.getByText('Run completed')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: /Nominal Patrol/ })).toBeInTheDocument()
+    expect(
+      await openRunArchive().findByRole('button', { name: /Nominal Patrol/ }),
+    ).toBeInTheDocument()
   })
 
   it('shows unavailable catalog state, supports retry, and preserves accessible landmarks', async () => {
@@ -342,7 +397,7 @@ describe('App', () => {
       }
       return normalFetch(input, init)
     })
-    render(<App />)
+    renderStudio()
     expect(screen.getByRole('link', { name: 'Skip to mission control' })).toHaveAttribute(
       'href',
       '#mission-control',
@@ -359,14 +414,14 @@ describe('App', () => {
 
   it('opens details without frames and starts replay only on an explicit action', async () => {
     server.runs = [makeRunListItem()]
-    render(<App />)
-    const runButton = await screen.findByRole('button', { name: /Nominal Patrol/ })
+    renderStudio()
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
 
     const mode = within(screen.getByRole('group', { name: 'View mode' }))
     fireEvent.click(mode.getByRole('button', { name: 'Replay' }))
-    expect(document.getElementById('saved-runs')).toHaveFocus()
-    fireEvent.click(runButton)
+    const archive = within(screen.getByRole('dialog', { name: 'Saved runs' }))
+    expect(archive.getByRole('button', { name: 'Close' })).toHaveFocus()
+    fireEvent.click(await archive.findByRole('button', { name: /Nominal Patrol/ }))
 
     const open = await screen.findByRole('button', { name: 'Open replay' })
     expect(screen.getByRole('list', { name: 'Recorded events' })).toHaveTextContent(
@@ -415,8 +470,8 @@ describe('App', () => {
       makeFrame(1, { pose: { x: 2, y: -3, theta: 0 } }),
       makeFrame(2, { pose: { x: 8, y: 6, theta: 0 } }),
     ]
-    render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    renderStudio()
+    fireEvent.click(await openRunArchive().findByRole('button', { name: /Nominal Patrol/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
     const timeline = within(await screen.findByRole('group', { name: 'Timeline events' }))
     const mark = timeline.getByRole('button', { name: /Seek to Wheel slip/ })
@@ -451,8 +506,8 @@ describe('App', () => {
   it('does not borrow a later pose for an event before the first recorded frame', async () => {
     server.runs = [makeRunListItem()]
     server.frames = [makeFrame(1)]
-    render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    renderStudio()
+    fireEvent.click(await openRunArchive().findByRole('button', { name: /Nominal Patrol/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
     fireEvent.click(await screen.findByRole('button', { name: /Event list/ }))
     const events = within(screen.getByLabelText('Replay timeline event list'))
@@ -467,8 +522,8 @@ describe('App', () => {
   it('uses one exact archived frame for the charts and canonical replay clock', async () => {
     server.runs = [makeRunListItem()]
     server.frames.push(makeFrame(3))
-    render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    renderStudio()
+    fireEvent.click(await openRunArchive().findByRole('button', { name: /Nominal Patrol/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
     fireEvent.keyDown(document, { key: 'End' })
@@ -519,9 +574,8 @@ describe('App', () => {
 
   it('keeps a saved source selected while a different live run starts, then restores live on switch', async () => {
     server.runs = [makeRunListItem()]
-    render(<App />)
-    const runButton = await screen.findByRole('button', { name: /Nominal Patrol/ })
-    fireEvent.click(runButton)
+    renderStudio()
+    fireEvent.click(await openRunArchive().findByRole('button', { name: /Nominal Patrol/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
     const displayed = screen.getByLabelText('Displayed run')
     expect(await screen.findByText('Saved replay')).toBeInTheDocument()
@@ -593,8 +647,8 @@ describe('App', () => {
     fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) =>
       input === RUN_DETAIL ? oldDetails : normalFetch(input, init),
     )
-    render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    renderStudio()
+    fireEvent.click(await openRunArchive().findByRole('button', { name: /Nominal Patrol/ }))
     fireEvent.click(screen.getByRole('button', { name: /Saved slip run/ }))
     const selected = within(screen.getByRole('region', { name: 'Selected run' }))
     expect(await selected.findByRole('heading', { name: 'Saved slip run' })).toBeInTheDocument()
@@ -619,8 +673,8 @@ describe('App', () => {
     fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) =>
       input === RUN_DETAIL + '/frames' ? oldFrames : normalFetch(input, init),
     )
-    render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    renderStudio()
+    fireEvent.click(await openRunArchive().findByRole('button', { name: /Nominal Patrol/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open replay' }))
     expect(screen.getByRole('button', { name: /Opening replay/ })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: /Saved slip run/ }))
@@ -633,11 +687,39 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Saved slip run' })).toBeInTheDocument()
   })
 
+  it('does not leave Mission Control when a replay arrives after closing the archive', async () => {
+    server.runs = [makeRunListItem()]
+    const normalFetch = fetchMock.getMockImplementation()!
+    let delayed: (value: Response) => void = () => {}
+    const pendingFrames = new Promise<Response>((resolve) => {
+      delayed = resolve
+    })
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) =>
+      input === RUN_DETAIL + '/frames' ? pendingFrames : normalFetch(input, init),
+    )
+    renderStudio()
+    const archive = openRunArchive()
+    fireEvent.click(await archive.findByRole('button', { name: /Nominal Patrol/ }))
+    fireEvent.click(await archive.findByRole('button', { name: 'Open replay' }))
+    expect(archive.getByRole('button', { name: /Opening replay/ })).toBeDisabled()
+    fireEvent.click(archive.getByRole('button', { name: 'Close' }))
+    await act(async () => {
+      delayed(jsonResponse(makeFramesResponse(server.frames)))
+      await pendingFrames
+    })
+    expect(screen.queryByTestId('playback-bar')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mission Control' })).toHaveAttribute(
+      'aria-current',
+      'location',
+    )
+    expect(openRunArchive().getByRole('button', { name: 'Open replay' })).toBeEnabled()
+  })
+
   it('refreshes on export, confirms deletion, and restores the active live run when its replay is removed', async () => {
     server.runs = [makeRunListItem()]
     const reads = () => fetchMock.mock.calls.filter(([path]) => path === '/api/runs').length
-    render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /Nominal Patrol/ }))
+    renderStudio()
+    fireEvent.click(await openRunArchive().findByRole('button', { name: /Nominal Patrol/ }))
     const exportLink = await screen.findByRole('link', { name: 'Export JSON' })
     exportLink.addEventListener('click', (event) => event.preventDefault(), { once: true })
     const before = reads()
@@ -654,7 +736,7 @@ describe('App', () => {
       socket.emit({ type: 'frame', runId: next.id, frame: makeFrame(9, { runId: next.id }) })
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }))
+    fireEvent.click(openRunArchive().getByRole('button', { name: 'Delete run' }))
     expect(fetchCall(RUN_DETAIL, 'DELETE')).toBeUndefined()
     fireEvent.click(screen.getByRole('button', { name: 'Delete recording' }))
     await waitFor(() => expect(fetchCall(RUN_DETAIL, 'DELETE')).toBeTruthy())
