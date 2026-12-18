@@ -39,7 +39,9 @@ it('uses API catalog metadata, validates seed, and restores focus on accepted la
       onLaunch={onLaunch}
     />,
   )
-  const opener = screen.getByTestId('btn-open-library')
+  const opener = screen.getByRole('button', { name: 'Scenario library' })
+  fireEvent.pointerOver(opener, { pointerType: 'mouse' })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   fireEvent.click(opener)
   const modal = screen.getByRole('dialog')
   expect(within(modal).getAllByRole('heading', { level: 3 })).toHaveLength(6)
