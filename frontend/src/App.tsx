@@ -1,5 +1,14 @@
-import { Archive, ArrowDown, Box, Clock3, Radio, RadioTower, Unplug } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Archive, ArrowDown, Box, Clock3, Radio, RadioTower, Unplug, X } from 'lucide-react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 
 import { HintTooltip } from './components/ShellPrimitives'
 import { WayfarerMark } from './components/brand/WayfarerMark'
@@ -10,6 +19,7 @@ import { RunArchive, useRunArchive, type ArchiveReplayRequest } from './componen
 import { MissionCharts } from './components/charts/MissionCharts'
 import { MissionActions, MissionControls } from './components/mission/MissionControls'
 import { TelemetryHud } from './components/mission/TelemetryHud'
+import { formatMetric } from './components/mission/missionModel'
 import { EventFeed, EventLocation } from './components/mission/EventFeed'
 import { useMissionControls } from './components/mission/useMissionControls'
 import { TwinViewport } from './components/TwinViewport'
@@ -45,6 +55,46 @@ const CONNECTION_ICONS = {
 }
 
 type LoadState = 'loading' | 'ready' | 'error'
+const FITTED_QUERY = '(min-width: 68rem) and (min-height: 34rem)'
+const fittedSnapshot = () => window.matchMedia?.(FITTED_QUERY).matches ?? false
+const subscribeFitted = (callback: () => void) => {
+  const query = window.matchMedia?.(FITTED_QUERY)
+  query?.addEventListener('change', callback)
+  return () => query?.removeEventListener('change', callback)
+}
+
+function StudioDialog({
+  dialogRef,
+  id,
+  title,
+  children,
+}: {
+  dialogRef: RefObject<HTMLDialogElement | null>
+  id: string
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <dialog
+      className={'mission-dialog studio-dialog studio-dialog--' + id}
+      ref={dialogRef}
+      id={id}
+      aria-labelledby={id + '-title'}
+    >
+      <header className="mission-dialog-head">
+        <h2 id={id + '-title'}>{title}</h2>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() => dialogRef.current?.close()}
+        >
+          <X aria-hidden="true" size={16} /> Close
+        </button>
+      </header>
+      {children}
+    </dialog>
+  )
+}
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) return error.message
@@ -109,7 +159,8 @@ function ChartPane({
   world,
   replayView,
   onSeek,
-}: PaneProps & { onSeek?: (seconds: number) => void }) {
+  compact,
+}: PaneProps & { onSeek?: (seconds: number) => void; compact?: boolean }) {
   const raw = useSyncExternalStore(store.subscribeRaw, store.getRaw)
   const source = replayView ?? selectLiveDisplay(raw, world)
   return (
@@ -121,11 +172,13 @@ function ChartPane({
       timeS={source.playheadS ?? source.frame?.t ?? null}
       displayFrame={source.frame}
       onSeek={onSeek}
+      compact={compact}
     />
   )
 }
 
 export default function App() {
+  const fitted = useSyncExternalStore(subscribeFitted, fittedSnapshot)
   const [store] = useState(createDashboardStore)
   const snapshot = useSyncExternalStore(store.subscribeHud, store.getHud)
   const { live, liveSpeed, connection, stale, viewMode } = snapshot
@@ -144,6 +197,13 @@ export default function App() {
   const [replayRequest, setReplayRequest] = useState<ArchiveReplayRequest | null>(null)
   const replayLoad = useRef<{ version: number; runId: string | null }>({ version: 0, runId: null })
   const archiveRegion = useRef<HTMLDivElement>(null)
+  const archiveDialog = useRef<HTMLDialogElement>(null)
+  const eventsDialog = useRef<HTMLDialogElement>(null)
+  const instrumentsDialog = useRef<HTMLDialogElement>(null)
+  const showArchive = () => {
+    if (archiveDialog.current && !archiveDialog.current.open) archiveDialog.current.showModal()
+    else if (!archiveDialog.current) archiveRegion.current?.focus()
+  }
   const arenaRegion = useRef<HTMLElement>(null)
   const seenHello = useRef(false)
 
@@ -218,7 +278,7 @@ export default function App() {
       store.setViewMode('replay')
       arenaRegion.current?.focus()
     } else {
-      archiveRegion.current?.focus()
+      showArchive()
     }
   }
   const retryCatalog = () => {
@@ -266,6 +326,7 @@ export default function App() {
       replay.load(saved)
       store.setViewMode('replay')
       setReplayRequest(null)
+      if (archiveDialog.current?.open) archiveDialog.current.close()
       arenaRegion.current?.focus()
     } catch (error) {
       if (current()) {
@@ -341,6 +402,7 @@ export default function App() {
         )
           return
         setSelection({ ...selected, located: true })
+        if (eventsDialog.current?.open) eventsDialog.current.close()
         arenaRegion.current?.focus()
       }}
     />
@@ -366,8 +428,94 @@ export default function App() {
       finished.summary.eventCounts.critical
     : 0
 
+  const eventsSection = (
+    <section
+      className="studio-section studio-events"
+      data-testid="event-feed"
+      aria-labelledby="event-title"
+    >
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">Mission log</p>
+          <h2 id="event-title">Event feed</h2>
+        </div>
+      </div>
+      <div className="panel-body">
+        <EventFeed
+          runId={displayRun?.id ?? null}
+          mode={viewMode}
+          events={source.events}
+          playheadS={source.playheadS}
+          onSelectEvent={replayView?.run ? (event) => selectEvent(event, 'feed') : undefined}
+          selectedEventSeq={selected?.event.eventSeq}
+          durationS={savedReplay?.durationS}
+          detail={selected?.origin === 'feed' ? location : null}
+        />
+      </div>
+    </section>
+  )
+  const instrumentsSection = (
+    <section
+      className="studio-section studio-telemetry"
+      data-testid="sidebar-sensors"
+      aria-labelledby="telemetry-title"
+    >
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">Instruments</p>
+          <h2 id="telemetry-title">Telemetry</h2>
+        </div>
+      </div>
+      <div className="panel-body">
+        {viewMode === 'live' && live.activeRun && !displayFrame ? (
+          <p className="hint" role="status">
+            Waiting for the first telemetry frame.
+          </p>
+        ) : null}
+        {finished ? (
+          <div className="run-state">
+            <p className="result-title">Run {finished.run.status}</p>
+            <dl className="telemetry-grid">
+              <div>
+                <dt>Duration</dt>
+                <dd className="data-value">{finished.summary.durationS.toFixed(2)} s</dd>
+              </div>
+              <div>
+                <dt>Distance</dt>
+                <dd className="data-value">{finished.summary.distanceM.toFixed(2)} m</dd>
+              </div>
+              <div>
+                <dt>Max position error</dt>
+                <dd className="data-value">{finished.summary.maxPositionErrorM.toFixed(3)} m</dd>
+              </div>
+              <div>
+                <dt>Events</dt>
+                <dd className="data-value">{finishedEvents}</dd>
+              </div>
+            </dl>
+          </div>
+        ) : null}
+        <TelemetryHud frame={displayFrame} world={source.world} />
+      </div>
+    </section>
+  )
+  const archiveContent = (
+    <RunArchive
+      list={archive.list}
+      detail={archive.detail}
+      selectedRunId={archive.selectedRunId}
+      activeRunId={live.activeRun?.id ?? null}
+      replayRequest={replayRequest}
+      onRefresh={() => void refreshArchive(true)}
+      onSelectRun={selectArchiveRun}
+      onOpenReplay={(detail) => void openArchiveReplay(detail)}
+      onExport={() => void refreshArchive()}
+      onDeleteRun={deleteArchiveRun}
+    />
+  )
+
   return (
-    <div className="app-shell studio-shell">
+    <div className="app-shell studio-shell" data-fitted={fitted || undefined}>
       <a className="skip-link" href="#mission-control">
         Skip to mission control
       </a>
@@ -383,7 +531,15 @@ export default function App() {
           <a href="#mission-control">
             <Box aria-hidden="true" size={16} /> Mission Control
           </a>
-          <a href="#saved-runs">
+          <a
+            href="#saved-runs"
+            aria-haspopup={fitted ? 'dialog' : undefined}
+            onClick={(event) => {
+              if (!fitted) return
+              event.preventDefault()
+              showArchive()
+            }}
+          >
             <Archive aria-hidden="true" size={16} /> Run Archive
           </a>
         </nav>
@@ -437,6 +593,9 @@ export default function App() {
               replayView={replayView}
               locatedFrame={selected?.located ? selected.frame : null}
             />
+            {fitted && selected?.origin === 'timeline' ? (
+              <div className="studio-timeline-location">{location}</div>
+            ) : null}
           </div>
           <dl className="studio-stage-context run-context" aria-label="Displayed run">
             <div>
@@ -470,9 +629,9 @@ export default function App() {
               onSelectEvent={(event) => selectEvent(event, 'timeline')}
             />
           ) : null}
-          {selected?.origin === 'timeline' ? location : null}
+          {!fitted && selected?.origin === 'timeline' ? location : null}
         </section>
-        <aside className="studio-mission" aria-label="Mission tools" tabIndex={0}>
+        <aside className="studio-mission" aria-label="Mission tools">
           <section
             id="studio-setup"
             tabIndex={-1}
@@ -514,32 +673,22 @@ export default function App() {
               </ul>
             </div>
           </section>
-          <section
-            className="studio-section studio-events"
-            data-testid="event-feed"
-            aria-labelledby="event-title"
-          >
-            <div className="panel-heading">
-              <div>
-                <p className="eyebrow">Mission log</p>
-                <h2 id="event-title">Event feed</h2>
-              </div>
-            </div>
-            <div className="panel-body">
-              <EventFeed
-                runId={displayRun?.id ?? null}
-                mode={viewMode}
-                events={source.events}
-                playheadS={source.playheadS}
-                onSelectEvent={replayView?.run ? (event) => selectEvent(event, 'feed') : undefined}
-                selectedEventSeq={selected?.event.eventSeq}
-                durationS={savedReplay?.durationS}
-                detail={selected?.origin === 'feed' ? location : null}
-              />
-            </div>
-          </section>
+          {fitted ? (
+            <section className="studio-section studio-rail-more">
+              <button
+                className="button button-secondary"
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => eventsDialog.current?.showModal()}
+              >
+                Event feed <span className="studio-rail-count">{source.events.length}</span>
+              </button>
+            </section>
+          ) : (
+            eventsSection
+          )}
         </aside>
-        <aside className="studio-signals" aria-label="Run inspector" tabIndex={0}>
+        <aside className="studio-signals" aria-label="Run inspector">
           <section
             className="studio-section studio-chart-section chart-slot"
             data-testid="mission-charts"
@@ -556,74 +705,76 @@ export default function App() {
               world={world}
               replayView={replayView}
               onSeek={replayView?.run ? replay.seek : undefined}
+              compact={fitted}
             />
           </section>
-          <section
-            className="studio-section studio-telemetry"
-            data-testid="sidebar-sensors"
-            aria-labelledby="telemetry-title"
-          >
-            <div className="panel-heading">
-              <div>
-                <p className="eyebrow">Instruments</p>
-                <h2 id="telemetry-title">Telemetry</h2>
-              </div>
-            </div>
-            <div className="panel-body">
-              {viewMode === 'live' && live.activeRun && !displayFrame ? (
-                <p className="hint" role="status">
-                  Waiting for the first telemetry frame.
-                </p>
-              ) : null}
-              {finished ? (
-                <div className="run-state">
-                  <p className="result-title">Run {finished.run.status}</p>
-                  <dl className="telemetry-grid">
-                    <div>
-                      <dt>Duration</dt>
-                      <dd className="data-value">{finished.summary.durationS.toFixed(2)} s</dd>
-                    </div>
-                    <div>
-                      <dt>Distance</dt>
-                      <dd className="data-value">{finished.summary.distanceM.toFixed(2)} m</dd>
-                    </div>
-                    <div>
-                      <dt>Max position error</dt>
-                      <dd className="data-value">
-                        {finished.summary.maxPositionErrorM.toFixed(3)} m
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Events</dt>
-                      <dd className="data-value">{finishedEvents}</dd>
-                    </div>
-                  </dl>
+          {fitted ? (
+            <section className="studio-section studio-readings" aria-label="Current readings">
+              <h2>Current readings</h2>
+              <dl>
+                <div>
+                  <dt>Speed</dt>
+                  <dd>
+                    {formatMetric(displayFrame?.velocity.v, 2)}
+                    {displayFrame ? ' m/s' : ''}
+                  </dd>
                 </div>
-              ) : null}
-              <TelemetryHud frame={displayFrame} world={source.world} />
-            </div>
-          </section>
+                <div>
+                  <dt>Charge</dt>
+                  <dd>
+                    {formatMetric(displayFrame?.sensors.battery.socPct, 1)}
+                    {displayFrame ? '%' : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Temp.</dt>
+                  <dd>
+                    {formatMetric(displayFrame?.sensors.battery.temperatureC, 1)}
+                    {displayFrame ? ' °C' : ''}
+                  </dd>
+                </div>
+              </dl>
+              <button
+                className="button button-secondary"
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => instrumentsDialog.current?.showModal()}
+              >
+                All instruments
+              </button>
+            </section>
+          ) : (
+            instrumentsSection
+          )}
         </aside>
-        <div
-          id="saved-runs"
-          ref={archiveRegion}
-          className="studio-archive run-archive-slot"
-          tabIndex={-1}
-        >
-          <RunArchive
-            list={archive.list}
-            detail={archive.detail}
-            selectedRunId={archive.selectedRunId}
-            activeRunId={live.activeRun?.id ?? null}
-            replayRequest={replayRequest}
-            onRefresh={() => void refreshArchive(true)}
-            onSelectRun={selectArchiveRun}
-            onOpenReplay={(detail) => void openArchiveReplay(detail)}
-            onExport={() => void refreshArchive()}
-            onDeleteRun={deleteArchiveRun}
-          />
-        </div>
+        {!fitted && (
+          <div
+            id="saved-runs"
+            ref={archiveRegion}
+            className="studio-archive run-archive-slot"
+            tabIndex={-1}
+          >
+            {archiveContent}
+          </div>
+        )}
       </main>
+      {fitted && (
+        <>
+          <StudioDialog dialogRef={archiveDialog} id="saved-runs" title="Saved runs">
+            {archiveContent}
+          </StudioDialog>
+          <StudioDialog dialogRef={eventsDialog} id="studio-event-details" title="Mission log">
+            {eventsSection}
+          </StudioDialog>
+          <StudioDialog
+            dialogRef={instrumentsDialog}
+            id="studio-instrument-details"
+            title="Instruments"
+          >
+            {instrumentsSection}
+          </StudioDialog>
+        </>
+      )}
     </div>
   )
 }

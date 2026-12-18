@@ -275,15 +275,6 @@
     justify-content: end;
     width: auto;
   }
-
-  .studio-header .workspace-appearance > span:first-child {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
-    white-space: nowrap;
-  }
 }
 
 @media (max-width: 23.5rem) {
@@ -296,4 +287,212 @@
   .studio-layout :is(.studio-mission, .studio-signals):focus-visible {
     outline-color: Highlight;
   }
+}
+/* A fitted desk at laptop widths; small/zoomed screens keep the normal document flow. */
+.studio-shell[data-fitted] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  block-size: 100dvh;
+  --studio-gutter: clamp(0.75rem, 1.15vw, 1.5rem);
+}
+
+[data-fitted] .studio-layout {
+  grid-template-columns: clamp(13rem, 18vw, 18rem) minmax(0, 1fr) clamp(15rem, 21vw, 21rem);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'mission stage signals';
+  min-block-size: 0;
+}
+
+[data-fitted] :is(.studio-mission, .studio-signals) {
+  min-block-size: 0;
+  contain: none;
+  overflow: visible;
+}
+
+[data-fitted] .studio-stage {
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-block-size: 0;
+}
+
+[data-fitted] .studio-stage > .studio-stage-heading {
+  min-inline-size: 0;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+[data-fitted] .studio-viewport,
+[data-fitted] .studio-viewport :is(.twin-frame, .viewport-screen) {
+  display: grid;
+  min-block-size: 0;
+}
+
+[data-fitted] .studio-viewport {
+  position: relative;
+}
+
+[data-fitted] .studio-viewport .twin-frame {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+[data-fitted] .studio-viewport .twin-stage {
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+[data-fitted] .studio-stage-context {
+  padding-block: var(--space-2);
+}
+
+[data-fitted] .studio-stage-context dt {
+  margin-block-end: 0;
+}
+
+[data-fitted] .studio-stage .playback-bar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--studio-gutter);
+}
+
+[data-fitted] .playback-bar .playback-heading {
+  grid-column: 1 / -1;
+}
+
+[data-fitted] .playback-controls {
+  grid-column: 1 / -1;
+}
+
+[data-fitted] .playback-timeline {
+  grid-column: 1 / -1;
+}
+
+[data-fitted] .playback-markers {
+  block-size: 2rem;
+}
+
+[data-fitted] .replay-events {
+  position: relative;
+}
+
+[data-fitted] .replay-event-list {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  z-index: 2;
+  border: 1px solid var(--line-emphasis);
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+[data-fitted] .replay-list-toggle {
+  min-block-size: 2rem;
+}
+
+[data-fitted] .studio-timeline-location {
+  position: absolute;
+  inset: auto var(--space-2) 3rem;
+  z-index: 1;
+}
+
+[data-fitted] .studio-timeline-location .event-location {
+  margin: 0;
+  box-shadow: var(--shadow-panel);
+}
+
+[data-fitted] .studio-chart-section > :is(.mission-charts, .signal-standby) {
+  margin: 0 var(--studio-gutter) var(--studio-gutter);
+}
+
+[data-fitted] .studio-chart-section .signal-chart {
+  border: 0;
+  padding: 0;
+}
+
+[data-fitted] .studio-chart-section .signal-chart__plot {
+  block-size: clamp(5rem, 19dvh, 10rem);
+}
+
+.studio-channel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+}
+
+.studio-channel select {
+  width: 100%;
+  min-block-size: 2rem;
+  border: var(--studio-rule);
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
+  color: var(--text-main);
+  padding-inline: var(--space-2);
+}
+
+.studio-rail-more,
+.studio-readings {
+  padding: var(--studio-gutter);
+}
+
+.studio-rail-more .button {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.studio-rail-count {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-readings h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--type-body);
+}
+
+.studio-readings dl {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-end: var(--space-3);
+  font-size: var(--type-small);
+}
+
+.studio-readings dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.studio-readings dt {
+  color: var(--text-secondary);
+}
+
+.studio-readings dd {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-dialog {
+  max-block-size: min(calc(100dvh - 1.5rem), 54rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.studio-dialog .mission-dialog-head {
+  align-items: center;
+}
+
+.studio-dialog :is(.studio-events, .studio-telemetry, .run-archive) {
+  border-radius: 0;
+  border-inline: 0;
+  border-block-end: 0;
+}
+
+.studio-dialog .mission-events {
+  max-block-size: none;
+  overflow: visible;
 }

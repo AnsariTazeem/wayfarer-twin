@@ -479,7 +479,7 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
     fireEvent.click(
       within(screen.getByRole('group', { name: 'View mode' })).getByRole('button', {
-        name: 'Live',
+        name: 'Back to arena',
       }),
     )
     expect(within(displayed).getByText('New live scenario')).toBeInTheDocument()
