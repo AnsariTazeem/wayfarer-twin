@@ -61,8 +61,11 @@ drift compares wheel odometry with the observed pose. Ground truth stays inside 
   attempt has a new ID, and the previous one remains in the archive as aborted. Run Archive
   can open any selected recording without restarting the simulator.
 - **Storage:** SQLite uses WAL and one writer. The archive lists completed and aborted runs.
-  Export reads metadata and frames from one database snapshot. See [operations](operations.md)
-  for backup and restart behavior.
+  Export reads metadata and frames from one database snapshot. Recorded replay can serve exact
+  canonical frame bytes from that snapshot when per-frame validation proofs match. Unsealed
+  historical frames, live frames, and changed bytes use normal schema validation instead.
+  The proofs are derived data, not an additional archive or a guarantee of client-side latency.
+  See [operations](operations.md) for backup and restart behavior.
 
 ## Performance targets
 

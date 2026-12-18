@@ -13,7 +13,8 @@ from time import perf_counter
 import aiosqlite
 import pytest
 from app.database import Database, DeleteRunResult
-from app.schemas import EventType, RunStatus, SummaryStatus
+from app.schemas import EventType, FramesResponse, RunStatus, SummaryStatus
+from pydantic import ValidationError
 
 from tests.helpers import make_event, make_frame, make_run_meta, make_summary
 
@@ -156,6 +157,87 @@ async def test_create_flush_finish_roundtrip(database: Database) -> None:
 
     assert await database.get_run_detail("nominal-patrol-ffffff") is None
     assert await database.get_frames("nominal-patrol-ffffff") is None
+
+
+async def test_wire_frames_reopen_validate_legacy_or_changed_rows_and_cascade_delete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = Database(tmp_path / "wire.db")
+    meta = make_run_meta()
+    frames = [make_frame(meta.id, seq) for seq in range(3)]
+    finish = meta.model_copy(
+        update={
+            "endedAt": meta.startedAt + timedelta(seconds=1),
+            "durationS": 0.1,
+            "status": RunStatus.ABORTED,
+        }
+    )
+    expected = FramesResponse(runId=meta.id, frames=frames).model_dump_json().encode()
+
+    await db.connect()
+    try:
+        await db.create_run(meta)
+        assert (
+            await db.get_frames_wire(meta.id)
+            == FramesResponse(runId=meta.id, frames=[]).model_dump_json().encode()
+        )
+        await db.flush_batch(meta.id, frames[:2], [])
+        await db.finish_run(finish, make_summary(duration_s=0.1), [], frames[2:])
+        assert await db.get_frames_wire(meta.id) == expected
+    finally:
+        await db.close()
+
+    reopened = Database(db.path)
+    await reopened.connect()
+    try:
+        with monkeypatch.context() as patch:
+
+            def unexpected(*_args):
+                raise AssertionError("sealed wire payload must not rehydrate frame models")
+
+            patch.setattr("app.database._validated_frame_bytes", unexpected)
+            assert await reopened.get_frames_wire(meta.id) == expected
+
+        # A legacy/unsealed row still takes the normal validated path.
+        conn = reopened._require_writer()
+        await conn.execute("DELETE FROM frame_wire_seals WHERE run_id = ? AND seq = 0", (meta.id,))
+        await conn.commit()
+        assert await reopened.get_frames_wire(meta.id) == expected
+
+        # Changing stored payload invalidates proof; never serve a prior payload.
+        new_payload = frames[1].model_copy(update={"targetWaypoint": 8}).model_dump_json()
+        await conn.execute(
+            "UPDATE frames SET payload = ? WHERE run_id = ? AND seq = 1",
+            (new_payload, meta.id),
+        )
+        await conn.commit()
+        changed = FramesResponse.model_validate_json(await reopened.get_frames_wire(meta.id))
+        assert changed.frames[1].targetWaypoint == 8
+        assert changed.frames[1].seq == 1
+
+        await conn.execute(
+            "UPDATE frames SET payload = '{}' WHERE run_id = ? AND seq = 2", (meta.id,)
+        )
+        await conn.commit()
+        with pytest.raises(ValidationError):
+            await reopened.get_frames_wire(meta.id)
+        assert await reopened.delete_run(meta.id) is DeleteRunResult.DELETED
+        assert await reopened.get_frames_wire(meta.id) is None
+        assert await conn.execute_fetchall("SELECT * FROM frame_wire_seals") == []
+    finally:
+        await reopened.close()
+
+
+async def test_wire_rejects_mismatched_frame_identity(database: Database) -> None:
+    meta = make_run_meta()
+    await database.create_run(meta)
+    wrong = make_frame("nominal-patrol-ffddee", 0)
+    # A nonconforming internal row retains the existing validation failure on read;
+    # accepting it into the derived table would bypass the identity guard.
+    await database.flush_batch(meta.id, [wrong], [])
+    assert await database._require_writer().execute_fetchall("SELECT * FROM frame_wire_seals") == []
+    with pytest.raises(ValueError, match="does not match"):
+        await database.get_frames_wire(meta.id)
 
 
 async def test_list_runs_excludes_running_and_orders_newest_first(database: Database) -> None:
