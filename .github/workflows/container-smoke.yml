@@ -1,0 +1,96 @@
+name: Container smoke
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - Caddyfile
+      - docker-compose*.yml
+      - deploy/**
+      - backend/app/**
+      - backend/requirements.txt
+      - frontend/**
+      - .github/workflows/container-smoke.yml
+  push:
+    branches: [main, arena-studio]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - Caddyfile
+      - docker-compose*.yml
+      - deploy/**
+      - backend/app/**
+      - backend/requirements.txt
+      - frontend/**
+      - .github/workflows/container-smoke.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  container-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    env:
+      WAYFARER_PORT: '8020'
+      WAYFARER_TLS_PORT: '8443'
+      WAYFARER_GRAFANA_PORT: '8300'
+      COMPOSE_PROJECT_NAME: wayfarer-container-smoke
+      COMPOSE_FILE: docker-compose.yml:docker-compose.staging.yml:docker-compose.observability.yml
+      COMPOSE_PROFILES: observability
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the checked product snapshot
+        run: |
+          python deploy/build_image.py
+          size="$(docker image inspect wayfarer-twin:local --format '{{.Size}}')"
+          printf 'Uncompressed runtime image: %s bytes\n' "$size"
+          test "$size" -le 250000000
+      - name: Bring up the private stack
+        run: |
+          docker compose config --quiet
+          docker compose up -d --wait --wait-timeout 120
+          docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+          docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/wayfarer-ca.crt"
+      - name: Verify HTTPS, secure WebSocket, and durable archive
+        run: |
+          python -m pip install 'websockets==15.0.1'
+          ca="$RUNNER_TEMP/wayfarer-ca.crt"
+          python deploy/smoke.py --port 8020
+          python deploy/smoke.py --port 8443 --tls-ca "$ca" --exercise-live | tee "$RUNNER_TEMP/smoke.log"
+          completed="$(awk '/with --verify-archive / { print $NF }' "$RUNNER_TEMP/smoke.log")"
+          test -n "$completed"
+          docker compose restart app
+          docker compose up -d --wait --wait-timeout 120
+          python deploy/smoke.py --port 8443 --tls-ca "$ca" --verify-archive "$completed"
+      - name: Verify the optional collector and dashboard
+        run: |
+          test "$(curl -sS --cacert "$RUNNER_TEMP/wayfarer-ca.crt" -o /dev/null -w '%{http_code}' https://localhost:8443/metrics)" = 404
+          curl -fsS --retry 8 --retry-all-errors --retry-delay 2 http://127.0.0.1:8300/api/dashboards/uid/wayfarer-runtime |
+            jq -e '.dashboard.uid == "wayfarer-runtime" and (.dashboard.panels | length == 6)'
+          for attempt in $(seq 1 12); do
+            if curl -fsSG 'http://127.0.0.1:8300/api/datasources/proxy/uid/wayfarer-prometheus/api/v1/query' \
+              --data-urlencode 'query=up{job="wayfarer"}' |
+              jq -e '.data.result | any(.value[1] == "1")'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Show failed stack diagnostics
+        if: failure()
+        run: docker compose logs --no-color --tail 60
+      - name: Remove only this runner's isolated stack
+        if: always()
+        run: docker compose down --volumes --remove-orphans

@@ -1,0 +1,9 @@
+{$WAYFARER_DOMAIN} {
+	tls internal
+	encode zstd gzip
+
+	@metrics path /metrics /metrics/*
+	respond @metrics 404
+
+	reverse_proxy app:8000
+}

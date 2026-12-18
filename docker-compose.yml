@@ -1,0 +1,20 @@
+services:
+  app:
+    image: "${WAYFARER_IMAGE:-wayfarer-twin:local}"
+    pull_policy: never
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:${WAYFARER_PORT:-8000}:8000"
+    environment:
+      METRICS_ENABLED: "${METRICS_ENABLED:-true}"
+      DATABASE_PATH: /data/wayfarer.db
+      STATIC_DIR: /app/static
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-}"
+      SIM_SPEED_DEFAULT: "${SIM_SPEED_DEFAULT:-1.0}"
+    volumes:
+      - wayfarer-data:/data
+
+volumes:
+  wayfarer-data:

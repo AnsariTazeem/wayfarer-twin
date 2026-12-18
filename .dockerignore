@@ -1,0 +1,21 @@
+# The only build inputs are application source and locked dependency manifests.
+**
+!frontend/
+frontend/**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/
+!backend/
+backend/**
+!backend/requirements.txt
+!backend/app/
+**/node_modules
+**/__pycache__
+**/.*
+**/*.log
+**/*.md
+**/*.pdf
+**/*.db*
