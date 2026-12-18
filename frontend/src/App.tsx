@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, Box, Clock3, Radio, RadioTower, Unplug, X } from 'lucide-react'
+import { Archive, Box, Clock3, Crosshair, Gauge, Radio, RadioTower, Unplug, X } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -17,8 +17,10 @@ import './components/workspace-controls.css'
 import { PlaybackBar } from './components/PlaybackBar'
 import { RunArchive, useRunArchive, type ArchiveReplayRequest } from './components/archive'
 import { MissionCharts } from './components/charts/MissionCharts'
-import { MissionActions, MissionControls } from './components/mission/MissionControls'
+import { MissionActions, MissionControls, MissionSetup } from './components/mission/MissionControls'
 import { TelemetryHud } from './components/mission/TelemetryHud'
+import { formatMetric } from './components/mission/missionModel'
+import { CompassDial } from './components/sensors'
 import { EventFeed, EventLocation } from './components/mission/EventFeed'
 import { useMissionControls } from './components/mission/useMissionControls'
 import { TwinViewport } from './components/TwinViewport'
@@ -132,13 +134,104 @@ function isCurrentEvent(
   )
 }
 
+function reading(value: number | null | undefined, precision: number, unit: string) {
+  return value != null && Number.isFinite(value) ? formatMetric(value, precision) + unit : '—'
+}
+
+function ArenaReadings({ source }: { source: DisplaySource }) {
+  const frame = source.frame
+  return (
+    <dl
+      className="studio-viewport-readings"
+      aria-label="Arena readings"
+      data-frame-seq={frame?.seq}
+    >
+      <div>
+        <dt>
+          <Clock3 aria-hidden="true" size={12} /> Time
+        </dt>
+        <dd data-testid="arena-time">{reading(source.playheadS ?? frame?.t, 2, ' s')}</dd>
+      </div>
+      <div>
+        <dt>
+          <Gauge aria-hidden="true" size={12} /> Speed
+        </dt>
+        <dd>{reading(frame?.velocity.v, 2, ' m/s')}</dd>
+      </div>
+      <div>
+        <dt title="Position error">
+          <Crosshair aria-hidden="true" size={12} /> Pos. error
+        </dt>
+        <dd>{reading(frame?.error.positionM, 3, ' m')}</dd>
+      </div>
+    </dl>
+  )
+}
+
+function RoverInstruments({
+  frame,
+  world,
+  onOpen,
+}: {
+  frame: TelemetryFrame | null
+  world: WorldSnapshot | null
+  onOpen?: () => void
+}) {
+  const target = world?.waypoints.find(({ index }) => index === frame?.targetWaypoint)
+  return (
+    <section
+      className="studio-section studio-instruments"
+      aria-labelledby="rover-instruments-title"
+    >
+      <div className="panel-heading">
+        <h2 id="rover-instruments-title">Rover instruments</h2>
+      </div>
+      <div className="panel-body" data-frame-seq={frame?.seq}>
+        <CompassDial
+          pose={frame?.pose ?? null}
+          expectedPose={frame?.expectedPose ?? null}
+          odomPose={frame?.odomPose ?? null}
+          target={target}
+        />
+        <dl className="studio-instrument-metrics" aria-label="Current rover readings">
+          <div>
+            <dt>Heading error</dt>
+            <dd>{reading(frame ? (frame.error.headingRad * 180) / Math.PI : null, 1, '°')}</dd>
+          </div>
+          <div>
+            <dt>Motor temp.</dt>
+            <dd>{reading(frame?.sensors.battery.temperatureC, 1, ' °C')}</dd>
+          </div>
+          <div>
+            <dt>Battery</dt>
+            <dd>{reading(frame?.sensors.battery.socPct, 1, '%')}</dd>
+          </div>
+        </dl>
+        {onOpen && (
+          <button
+            className="button button-secondary"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={onOpen}
+          >
+            All instruments
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
 function Viewport({
   store,
   world,
   replayView,
   locatedFrame,
   overlayActions,
-}: PaneProps & { locatedFrame: FrameIdentity | null; overlayActions?: ReactNode }) {
+}: PaneProps & {
+  locatedFrame: FrameIdentity | null
+  overlayActions?: ReactNode | ((fitButton: ReactNode) => ReactNode)
+}) {
   const raw = useSyncExternalStore(store.subscribeRaw, store.getRaw)
   const source = replayView ?? selectLiveDisplay(raw, world)
   return (
@@ -151,6 +244,7 @@ function Viewport({
       replay={source.replay}
       locatedFrame={locatedFrame}
       overlayActions={overlayActions}
+      overlayReadings={<ArenaReadings source={source} />}
     />
   )
 }
@@ -418,8 +512,6 @@ export default function App() {
           ? 'Live simulation'
           : 'Last live data'
         : 'Arena preview'
-  const shownTime = source.playheadS ?? displayFrame?.t
-  const time = shownTime === undefined ? null : shownTime.toFixed(2) + ' s'
   const delayed = stale && connection === 'online' && snapshot.hasLiveSnapshot
   const LinkIcon = delayed ? Clock3 : CONNECTION_ICONS[connection]
   const linkStatus = CONNECTION_LABELS[connection] + (delayed ? ' · Stale' : '')
@@ -574,27 +666,32 @@ export default function App() {
           className="studio-stage stage-panel"
           aria-labelledby="arena-title"
         >
-          <header className="studio-stage-heading panel-heading">
-            <div>
-              <p className="eyebrow">{sourceLabel}</p>
-              <h2 id="arena-title">Rover arena</h2>
-            </div>
-            <a className="studio-setup-link" href="#studio-setup">
-              Run controls <ArrowDown aria-hidden="true" size={14} />
-            </a>
-          </header>
+          <div className="studio-stage-top">
+            <header className="studio-stage-heading panel-heading">
+              <div>
+                <p className="eyebrow">{sourceLabel}</p>
+                <h2 id="arena-title">Rover arena</h2>
+              </div>
+            </header>
+            {viewMode === 'live' && (
+              <div className="studio-scenario-tools">
+                <MissionSetup control={control} />
+              </div>
+            )}
+          </div>
           <div className="studio-viewport">
             <Viewport
               store={store}
               world={world}
               replayView={replayView}
               locatedFrame={selected?.located ? selected.frame : null}
-              overlayActions={
+              overlayActions={(fitButton) => (
                 <MissionActions
                   control={control}
                   replayControls={{ store: replay, state: replayState }}
+                  fitButton={fitButton}
                 />
-              }
+              )}
             />
             {fitted && selected?.origin === 'timeline' ? (
               <div className="studio-timeline-location">{location}</div>
@@ -604,12 +701,6 @@ export default function App() {
             <div>
               <dt>Scenario</dt>
               <dd>{displayRun?.scenarioName ?? 'No run selected'}</dd>
-            </div>
-            <div>
-              <dt>Run time</dt>
-              <dd className={time ? 'context-reading' : undefined}>
-                {time ? 't = ' + time : 'No frame yet'}
-              </dd>
             </div>
             {displayRun && speed !== null ? (
               <div>
@@ -664,6 +755,11 @@ export default function App() {
               ) : null}
             </div>
           </section>
+          <RoverInstruments
+            frame={displayFrame}
+            world={source.world}
+            onOpen={fitted ? () => instrumentsDialog.current?.showModal() : undefined}
+          />
           <section className="studio-section studio-path-key" aria-labelledby="path-key-title">
             <div className="panel-heading">
               <h2 id="path-key-title">Path key</h2>
@@ -711,20 +807,7 @@ export default function App() {
               compact={fitted}
             />
           </section>
-          {fitted ? (
-            <section className="studio-section studio-readings" aria-label="Detailed telemetry">
-              <button
-                className="button button-secondary"
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => instrumentsDialog.current?.showModal()}
-              >
-                All instruments
-              </button>
-            </section>
-          ) : (
-            instrumentsSection
-          )}
+          {!fitted && instrumentsSection}
         </aside>
         {!fitted && (
           <div
