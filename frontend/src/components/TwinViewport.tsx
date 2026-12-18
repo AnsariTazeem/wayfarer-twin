@@ -1,11 +1,12 @@
 import { LocateFixed } from 'lucide-react'
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useId, useReducer, useRef, useState } from 'react'
 
 import { TwinStage } from '../three/TwinStage'
 import type { ReplayPoses } from '../replay/replaySource'
 import type { TelemetryFrame, WorldSnapshot } from '../types/generated'
 import { DEFAULT_LAYERS, toggleLayer } from '../three/layers'
 import type { CameraPreset } from '../three/cameraPresets'
+import { useArenaInspection } from './useArenaInspection'
 import { ViewportControls } from './ViewportControls'
 
 interface TwinViewportProps {
@@ -30,8 +31,11 @@ export function TwinViewport({
   const [failure, setFailure] = useState<string | null>(null)
   const [camera, setCamera] = useState<CameraPreset>('overview')
   const [layers, toggle] = useReducer(toggleLayer, DEFAULT_LAYERS)
+  const stageId = useId()
+  const hintId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<TwinStage | null>(null)
+  const inspection = useArenaInspection(stageRef)
   const located =
     !!frame &&
     !!locatedFrame &&
@@ -108,13 +112,30 @@ export function TwinViewport({
   return (
     <div className="twin-frame">
       <div className="viewport-screen">
-        <div className="twin-stage" ref={containerRef} data-testid="twin-stage">
+        <div
+          className="twin-stage"
+          id={stageId}
+          ref={containerRef}
+          data-testid="twin-stage"
+          role={failure === null ? 'group' : undefined}
+          aria-label={failure === null ? 'Arena view' : undefined}
+          aria-describedby={failure === null ? hintId : undefined}
+          tabIndex={failure === null ? 0 : undefined}
+          {...(failure === null ? inspection.surfaceProps : {})}
+        >
           {failure && (
             <p className="stage-fallback" role="status">
               {failure}
             </p>
           )}
         </div>
+        {failure === null && (
+          <span id={hintId} className="viewport-visually-hidden">
+            {inspection.zoomed
+              ? 'Drag or use the arrow keys to pan. Double-click or press Escape to reset the view.'
+              : 'Double-click or press Enter to zoom in.'}
+          </span>
+        )}
         {located && (
           <p className="viewport-located">
             <strong>
@@ -130,12 +151,16 @@ export function TwinViewport({
         <ViewportControls
           camera={camera}
           layers={layers}
-          onCameraChange={(mode) =>
+          zoomed={inspection.zoomed}
+          stageId={stageId}
+          onToggleZoom={() => inspection.setZoom(!inspection.zoomed)}
+          onCameraChange={(mode) => {
+            if (inspection.zoomed) inspection.setZoom(false)
             stageRef.current?.setCamera(
               mode,
               window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
             )
-          }
+          }}
           onLayerToggle={toggle}
         />
       )}

@@ -218,6 +218,12 @@ export class TwinStage {
   setCamera(mode: CameraPreset, snap = false) {
     this.rig.setPreset(mode, { snap })
   }
+  setInspectionZoom(zoomed: boolean, anchor?: { x: number; y: number }) {
+    this.rig.setInspectionZoom(zoomed, anchor)
+  }
+  panInspection(dx: number, dy: number) {
+    this.rig.panInspection(dx, dy)
+  }
   setDisplayState(frame: TelemetryFrame | null) {
     if (this.disposed) return
     if (frame) {
