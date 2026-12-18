@@ -154,11 +154,12 @@ describe('App', () => {
     const actions = arena.getByRole('group', { name: 'Arena run controls' })
     expect(within(actions).getByRole('button', { name: 'Start run' })).toBeDisabled()
     expect(within(actions).getByRole('button', { name: 'Replay' })).toBeInTheDocument()
-    const controlsLink = arena.getByRole('link', { name: 'Run controls' })
-    expect(controlsLink).toHaveAttribute(
-      'href',
-      '#' + tools.getByRole('region', { name: 'Mission Control' }).id,
-    )
+    expect(arena.getByRole('combobox', { name: 'Scenario' })).toBeInTheDocument()
+    expect(arena.getByRole('combobox', { name: 'Next run speed' })).toBeInTheDocument()
+    expect(tools.queryByRole('combobox', { name: 'Scenario' })).not.toBeInTheDocument()
+    expect(tools.getByRole('region', { name: 'Rover instruments' })).toBeInTheDocument()
+    const metrics = within(arena.getByLabelText('Arena readings'))
+    expect(metrics.getAllByText('—')).toHaveLength(3)
     const navigation = within(screen.getByRole('navigation', { name: 'Workspace' }))
     expect(navigation.getByRole('link', { name: 'Mission Control' })).toHaveAttribute(
       'href',
@@ -203,7 +204,7 @@ describe('App', () => {
 
     const stage = screen.getByRole('region', { name: 'Rover arena' })
     const arena = screen.getByTestId('twin-stage')
-    expect(screen.getByRole('region', { name: 'Detailed telemetry' })).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Rover instruments' })).toBeVisible()
     fireEvent.click(within(stage).getByRole('button', { name: 'Replay' }))
     const archive = within(screen.getByRole('dialog', { name: 'Saved runs' }))
     fireEvent.click(await archive.findByRole('button', { name: /Nominal Patrol/ }))
@@ -218,7 +219,9 @@ describe('App', () => {
       expect(inspector.getByRole('figure', { name: title })).toBeVisible()
     }
     expect(inspector.queryByRole('combobox', { name: 'Signal' })).not.toBeInTheDocument()
-    fireEvent.click(inspector.getByRole('button', { name: 'All instruments' }))
+    const metrics = within(stage).getByLabelText('Arena readings')
+    expect(metrics).toHaveAttribute('data-frame-seq', '0')
+    fireEvent.click(screen.getByRole('button', { name: 'All instruments' }))
     expect(screen.getByRole('dialog', { name: 'Instruments' })).toBeVisible()
   })
 
@@ -277,7 +280,7 @@ describe('App', () => {
       })
       socket.emit({ type: 'frame', runId: TEST_RUN_ID, frame })
     })
-    expect(screen.getByText('t = 0.25 s')).toBeInTheDocument()
+    expect(screen.getByTestId('arena-time')).toHaveTextContent('0.25 s')
     expect(screen.getByText('Observed X')).toBeInTheDocument()
     expect(screen.getByText(/Mission complete in 0\.25 s/)).toBeInTheDocument()
 
@@ -354,21 +357,21 @@ describe('App', () => {
     expect(playback.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
     const events = within(screen.getByTestId('event-feed'))
     fireEvent.click(events.getByRole('button', { name: /Run started/u }))
-    expect(screen.getByText('t = 0.00 s')).toBeInTheDocument()
+    expect(screen.getByTestId('arena-time')).toHaveTextContent('0.00 s')
     expect(arenaActions.getByRole('button', { name: 'Play' })).toBeEnabled()
     fireEvent.click(playback.getByRole('button', { name: 'Next frame' }))
-    expect(screen.getByText('t = 0.05 s')).toBeInTheDocument()
+    expect(screen.getByTestId('arena-time')).toHaveTextContent('0.05 s')
     const theme = screen.getByRole('combobox', { name: 'Theme' })
     fireEvent.change(theme, { target: { value: 'light' } })
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
-    expect(screen.getByText('t = 0.05 s')).toBeInTheDocument()
+    expect(screen.getByTestId('arena-time')).toHaveTextContent('0.05 s')
     expect(arenaActions.getByRole('button', { name: 'Play' })).toBeEnabled()
     fireEvent.change(theme, { target: { value: 'system' } })
     fireEvent.change(playback.getByRole('combobox', { name: 'Playback speed' }), {
       target: { value: '4' },
     })
     fireEvent.keyDown(document, { key: 'End' })
-    expect(screen.getByText('t = 1.00 s')).toBeInTheDocument()
+    expect(screen.getByTestId('arena-time')).toHaveTextContent('1.00 s')
     fireEvent.keyDown(document, { key: 'Home' })
     expect(playback.getByTestId('playhead-time')).toHaveTextContent('0.00 s / 1.00 s')
   })
@@ -456,7 +459,7 @@ describe('App', () => {
     const x = 43 + (300 - 86) * 0.53
     fireEvent.pointerDown(plot, { pointerId: 1, clientX: x, button: 0 })
     fireEvent.pointerUp(plot, { pointerId: 1, clientX: x, button: 0 })
-    expect(screen.getByText('t = 0.08 s')).toBeInTheDocument()
+    expect(screen.getByTestId('arena-time')).toHaveTextContent('0.08 s')
     expect(scopeReadings().map((item) => item.getAttribute('data-frame-seq'))).toEqual([
       '1',
       '1',
@@ -504,7 +507,7 @@ describe('App', () => {
     expect(screen.getByText('Saved replay')).toBeInTheDocument()
     expect(screen.getByText('Located rover pose')).toBeInTheDocument()
     expect(screen.queryByText('Live-only event')).not.toBeInTheDocument()
-    expect(screen.queryByText('t = 7.00 s')).not.toBeInTheDocument()
+    expect(screen.getByTestId('arena-time')).not.toHaveTextContent('7.00 s')
     const chartScope = within(screen.getByTestId('mission-charts'))
     const chartRunIds = () =>
       chartScope
@@ -521,7 +524,7 @@ describe('App', () => {
     expect(screen.queryByText('Located rover pose')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
     expect(screen.getByText('Live-only event')).toBeInTheDocument()
-    expect(screen.getByText('t = 7.00 s')).toBeInTheDocument()
+    expect(screen.getByTestId('arena-time')).toHaveTextContent('7.00 s')
     expect(chartRunIds()).toEqual([next.id, next.id, next.id])
     expect(screen.getByLabelText('Live speed')).toHaveValue('2')
     fireEvent.change(screen.getByLabelText('Live speed'), { target: { value: '4' } })
@@ -618,6 +621,6 @@ describe('App', () => {
       within(screen.getByLabelText('Displayed run')).getByText('Another live run'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Nominal Patrol/ })).not.toBeInTheDocument()
-    expect(screen.getByText('t = 0.45 s')).toBeInTheDocument()
+    expect(screen.getByTestId('arena-time')).toHaveTextContent('0.45 s')
   })
 })

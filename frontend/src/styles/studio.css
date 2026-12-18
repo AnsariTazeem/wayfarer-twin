@@ -46,7 +46,7 @@
   box-shadow: none;
 }
 
-.studio-stage > .studio-stage-heading {
+.studio-stage-top > .studio-stage-heading {
   align-items: center;
   padding: clamp(0.875rem, 2vw, 1.5rem) var(--studio-gutter);
   background: var(--surface-panel);
@@ -69,23 +69,6 @@
 .studio-stage-heading h2 {
   font: 620 clamp(1.45rem, 2.4vw, 2.5rem) / 1.05 var(--font-ui);
   letter-spacing: -0.045em;
-}
-
-.studio-setup-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-block-size: 44px;
-  padding-inline: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--type-small);
-  font-weight: 550;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.studio-setup-link:hover {
-  color: var(--text-main);
 }
 
 .studio-stage-context.run-context {
@@ -241,10 +224,6 @@
     border-inline-end: var(--studio-rule);
   }
 
-  .studio-setup-link {
-    display: none;
-  }
-
   .studio-mission .track-legend {
     display: grid;
   }
@@ -316,7 +295,7 @@
   min-block-size: 0;
 }
 
-[data-fitted] .studio-stage > .studio-stage-heading {
+[data-fitted] .studio-stage-top > .studio-stage-heading {
   min-inline-size: 0;
   gap: var(--space-2);
   padding-block: var(--space-2);
@@ -410,8 +389,7 @@
   padding-block: var(--studio-gutter) var(--space-2);
 }
 
-.studio-rail-more,
-.studio-readings {
+.studio-rail-more {
   padding: var(--studio-gutter);
 }
 
@@ -423,10 +401,6 @@
 .studio-rail-count {
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
-}
-
-[data-fitted] .studio-readings {
-  padding-block: var(--space-2);
 }
 
 .studio-dialog {
@@ -448,4 +422,96 @@
 .studio-dialog .mission-events {
   max-block-size: none;
   overflow: visible;
+}
+
+.studio-stage-top,
+.studio-scenario-tools {
+  min-inline-size: 0;
+}
+
+.studio-scenario-tools {
+  padding: 0 var(--studio-gutter) var(--space-2);
+}
+
+.studio-viewport-readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.studio-viewport-readings > div {
+  display: grid;
+  min-inline-size: 4.4rem;
+  padding: 0.25rem 0.35rem;
+  border: var(--studio-rule);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--surface-panel) 92%, transparent);
+}
+
+.studio-viewport-readings dt {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--text-secondary);
+  font: 650 0.625rem / 1.25 var(--font-data);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.studio-viewport-readings dd {
+  color: var(--text-main);
+  font: 750 var(--type-small) / 1.4 var(--font-data);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.studio-instruments .compass-dial {
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+}
+
+.studio-instruments .compass-dial__body {
+  display: grid;
+  grid-template-columns: minmax(2.5rem, 4.75rem) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.studio-instruments .compass-dial__readings {
+  gap: 0;
+}
+
+.studio-instrument-metrics {
+  display: grid;
+  gap: var(--space-1);
+  margin-block: var(--space-2);
+  font-size: var(--type-small);
+}
+
+.studio-instrument-metrics > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.studio-instrument-metrics dt {
+  color: var(--text-secondary);
+}
+
+.studio-instrument-metrics dd {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-fitted] .studio-mission > .studio-section > .panel-heading {
+  padding-block: var(--space-2);
+}
+
+[data-fitted] .studio-mission > .studio-section > .panel-body {
+  padding-block-end: var(--space-2);
+}
+
+[data-fitted] .studio-rail-more {
+  padding-block: var(--space-2);
 }
