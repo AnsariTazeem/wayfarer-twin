@@ -47,6 +47,7 @@ export function DeviationPanel({ frame, compact = false }: DeviationPanelProps) 
               <th
                 scope="col"
                 key={key}
+                data-series={compact ? key : undefined}
                 aria-label={compact ? label : undefined}
                 title={compact ? label : undefined}
               >

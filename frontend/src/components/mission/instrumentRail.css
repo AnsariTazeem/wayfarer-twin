@@ -121,6 +121,16 @@
   color: var(--text-main);
   font-weight: 650;
 }
+/* Match the canvas paths and velocity chart; keep all numeric readings neutral. */
+.instrument-rail th[data-series='observed'] {
+  color: var(--track-observed);
+}
+.instrument-rail th[data-series='expected'] {
+  color: var(--track-reference);
+}
+.instrument-rail th[data-series='odometry'] {
+  color: var(--track-odometry);
+}
 .instrument-rail table td,
 .rail-readings dd {
   font-family: var(--font-data);

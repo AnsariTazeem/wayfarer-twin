@@ -2,6 +2,7 @@ import { ArrowUpRight, BookOpen, Library, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import type { ScenarioInfo, StartRunRequest } from '../../types/generated'
 import { launchRequest, type CatalogState } from './missionModel'
+import type { MissionController } from './useMissionControls'
 import './mission.css'
 
 interface ScenarioLibraryProps {
@@ -14,6 +15,24 @@ interface ScenarioLibraryProps {
   error: string | null
   onLaunch(input: StartRunRequest): Promise<boolean>
   onRetryCatalog?(): void
+}
+
+export function ScenarioLibraryFooter({ control }: { control: MissionController }) {
+  return (
+    <footer className="studio-library-footer">
+      <ScenarioLibrary
+        scenarios={control.scenarios}
+        catalogState={control.catalogState}
+        activeScenarioId={control.activeRun?.scenarioId ?? null}
+        blockedReason={control.blockLaunch}
+        pending={control.busy}
+        nextSpeed={control.nextSpeed}
+        onLaunch={control.launch}
+        onRetryCatalog={control.onRetryCatalog}
+        error={control.errorText}
+      />
+    </footer>
+  )
 }
 
 export function ScenarioLibrary({
@@ -29,7 +48,8 @@ export function ScenarioLibrary({
 }: ScenarioLibraryProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const title = useId(),
+  const dialogId = useId(),
+    title = useId(),
     seedId = useId(),
     seedErrorId = useId()
   const [seed, setSeed] = useState('')
@@ -51,6 +71,8 @@ export function ScenarioLibrary({
       <button
         className="button mission-library-link"
         data-testid="btn-open-library"
+        aria-haspopup="dialog"
+        aria-controls={dialogId}
         type="button"
         ref={opener}
         onClick={() => dialog.current?.showModal()}
@@ -60,6 +82,7 @@ export function ScenarioLibrary({
         <ArrowUpRight size={14} aria-hidden="true" />
       </button>
       <dialog
+        id={dialogId}
         ref={dialog}
         className="mission-dialog mission-catalog-dialog"
         aria-labelledby={title}
