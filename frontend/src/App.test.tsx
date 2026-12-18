@@ -173,7 +173,7 @@ describe('App', () => {
       'href',
       '#saved-runs',
     )
-    const link = screen.getByRole('status', { name: 'Live link' })
+    const link = screen.getByRole('status', { name: 'Simulation connection' })
     expect(link).toHaveTextContent('Connecting')
     expect(screen.getByRole('region', { name: 'Rover Arena' })).toHaveAccessibleDescription(
       'Arena preview · Choose a scenario to begin.',
@@ -190,9 +190,15 @@ describe('App', () => {
     const socket = FakeWebSocket.instances[0]
     expect(socket.url).toMatch(/\/ws\/live$/)
     act(() => socket.open())
-    expect(link).toHaveTextContent('Online')
+    expect(link).toHaveTextContent(/^Live$/)
     expect(screen.getByLabelText('Simulator status')).toHaveTextContent('Awaiting simulator')
     expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled()
+    act(() => socket.close())
+    expect(link).toHaveTextContent('Reconnecting')
+    act(() => {
+      window.dispatchEvent(new Event('offline'))
+    })
+    expect(link).toHaveTextContent('Offline')
   })
 
   it('keeps one arena while fitted details open and replay returns focus to it', async () => {
