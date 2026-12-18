@@ -63,10 +63,11 @@ describe('world mapping and arena features', () => {
         0,
         widthM / 2 + world.arena.wallThicknessM,
       )
-      const hitMeshes = side
-        .intersectObject(arena.group)
-        .filter(({ object }) => object instanceof THREE.Mesh)
-      expect(hitMeshes).toHaveLength(0)
+      const meshes: THREE.Mesh[] = []
+      arena.group.traverse((object) => {
+        if (object instanceof THREE.Mesh) meshes.push(object)
+      })
+      expect(side.intersectObjects(meshes, false)).toHaveLength(0)
       expect(arena.group.children.some((node) => node instanceof THREE.LineLoop)).toBe(false)
 
       const dock = arena.group.getObjectByName('Dock')!
