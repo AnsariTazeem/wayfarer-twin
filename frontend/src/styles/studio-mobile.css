@@ -1,0 +1,169 @@
+/* Small-screen controls must fit independently of the desktop console. */
+@media (max-width: 47.999rem) {
+  .studio-shell {
+    --studio-gutter: clamp(0.75rem, 4vw, 1rem);
+    --type-helper: 0.6875rem;
+    --type-caption: 0.75rem;
+  }
+
+  .studio-header.top-bar {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas: 'brand actions' 'navigation link';
+    column-gap: var(--space-2);
+  }
+
+  .studio-header .brand {
+    min-inline-size: 0;
+  }
+
+  .studio-header .navigation {
+    display: flex;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    gap: 0 2px;
+  }
+
+  .studio-header .navigation :is(a, button) {
+    padding-inline: var(--space-1);
+  }
+
+  .studio-header .top-status,
+  .studio-header .connection-pill {
+    max-inline-size: clamp(4.4rem, 24vw, 8rem);
+  }
+
+  .studio-header .connection-pill > svg {
+    flex: none;
+  }
+
+  .studio-header .connection-state {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .studio-header .top-actions {
+    gap: var(--space-1);
+  }
+
+  .studio-layout {
+    --studio-scene-height: clamp(18rem, 47svh, 26rem);
+  }
+
+  .studio-stage-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    align-items: start;
+  }
+
+  .studio-stage-top > .mission-setup {
+    grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 0.52fr);
+    align-items: end;
+  }
+
+  /* Let the control rows reserve their own space when a button wraps. */
+  .studio-viewport .viewport-screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-items: start;
+    block-size: var(--studio-scene-height);
+    padding: var(--viewport-inset);
+    row-gap: var(--space-1);
+  }
+
+  .studio-viewport .twin-stage {
+    position: absolute;
+    inset: 0;
+    block-size: 100%;
+  }
+
+  .studio-viewport .viewport-screen .viewport-overlay-actions,
+  .studio-viewport .viewport-screen .viewport-overlay-readings {
+    position: relative;
+    inset: auto;
+    max-inline-size: 100%;
+  }
+
+  .studio-viewport .viewport-overlay-actions {
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .studio-viewport .viewport-overlay-readings {
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .studio-viewport-readings dt,
+  .viewport-path-key {
+    font-size: 0.6875rem;
+  }
+
+  .studio-viewport-readings dd {
+    font-size: 0.8125rem;
+  }
+
+  .studio-viewport
+    .viewport-camera
+    input:not(:checked)
+    + .viewport-camera-face
+    .viewport-camera-label {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 29rem) {
+  .studio-header .navigation :is(a, button) svg {
+    display: none;
+  }
+
+  .studio-shell .studio-dialog {
+    inline-size: calc(100% - 1.5rem);
+    max-block-size: calc(100dvh - 1.5rem);
+    padding: var(--space-3);
+  }
+}
+
+@media (max-width: 47.999rem) and (pointer: coarse) {
+  /* The replay timeline can be scrolled anywhere, so its touch list needs a safe viewport edge. */
+  .replay-list-popup {
+    position: fixed;
+    inset: auto var(--studio-gutter) max(var(--space-3), env(safe-area-inset-bottom));
+    inline-size: auto;
+    padding-block-end: 0;
+  }
+}
+
+@media (min-width: 36rem) and (max-width: 47.999rem) and (orientation: landscape) and (max-height: 32rem) {
+  .studio-layout {
+    --studio-scene-height: clamp(14rem, 65svh, 18rem);
+  }
+
+  .studio-stage-top {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, auto);
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .studio-viewport .viewport-screen {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+
+  .studio-viewport .viewport-overlay-actions {
+    grid-column: 2;
+  }
+
+  .studio-viewport .viewport-overlay-readings {
+    grid-row: 1;
+    grid-column: 1;
+  }
+}
