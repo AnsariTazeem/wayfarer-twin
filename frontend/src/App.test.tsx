@@ -541,7 +541,7 @@ describe('App', () => {
     expect(within(displayed).getByText('New live scenario')).toBeInTheDocument()
     expect(screen.queryByText('Located rover pose')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
-    expect(screen.getByText('Live-only event')).toBeInTheDocument()
+    expect(within(displayed).getByText(next.id)).toBeInTheDocument()
     expect(screen.getByTestId('arena-time')).toHaveTextContent('7.00 s')
     expect(chartRunIds()).toEqual([next.id, next.id, next.id])
     expect(screen.getByRole('combobox', { name: 'Scenario' })).toBeDisabled()
