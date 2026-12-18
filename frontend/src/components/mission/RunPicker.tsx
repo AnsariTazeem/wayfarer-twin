@@ -1,7 +1,16 @@
 import { Check, ChevronDown } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react'
 
 type Choice = { value: string; label: string }
+const pickerOpenEvent = 'wayfarer:picker-open'
 
 export function RunPicker({
   label,
@@ -20,7 +29,9 @@ export function RunPicker({
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  const lastWheel = useRef(-Infinity)
+  const leaveTimer = useRef<number>()
+  const source = useRef<'hover' | 'explicit' | null>(null)
+  const pointerType = useRef<string>()
   const search = useRef({ at: 0, text: '' })
   // Browsing is a preview; only choosing an option sends a command.
   const [cursor, setCursor] = useState<number | null>(null)
@@ -29,25 +40,35 @@ export function RunPicker({
   const open = cursor !== null && !disabled && options.length > 0
   if (disabled && cursor !== null) setCursor(null)
 
+  const dismiss = useCallback(() => {
+    window.clearTimeout(leaveTimer.current)
+    source.current = null
+    search.current = { at: 0, text: '' }
+    setCursor(null)
+  }, [])
+
+  useEffect(() => () => window.clearTimeout(leaveTimer.current), [])
+
   useEffect(() => {
     if (!open) return
     const dismissOutside = (event: Event) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setCursor(null)
+      if (event.target instanceof Node && !root.current?.contains(event.target)) dismiss()
     }
     const escape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') setCursor(null)
+      if (event.key === 'Escape') dismiss()
     }
+    const group = root.current?.parentElement
+    group?.addEventListener(pickerOpenEvent, dismissOutside)
     document.addEventListener('pointerdown', dismissOutside, true)
     document.addEventListener('focusin', dismissOutside, true)
-    document.addEventListener('wheel', dismissOutside, { capture: true, passive: true })
     document.addEventListener('keydown', escape)
     return () => {
+      group?.removeEventListener(pickerOpenEvent, dismissOutside)
       document.removeEventListener('pointerdown', dismissOutside, true)
       document.removeEventListener('focusin', dismissOutside, true)
-      document.removeEventListener('wheel', dismissOutside, true)
       document.removeEventListener('keydown', escape)
     }
-  }, [open])
+  }, [dismiss, open])
 
   useLayoutEffect(() => {
     const menu = list.current
@@ -60,29 +81,37 @@ export function RunPicker({
       menu.scrollTop = bottom - menu.clientHeight
   }, [open, active])
 
+  const preview = (index: number, via: 'hover' | 'explicit') => {
+    if (disabled || options.length === 0) return
+    window.clearTimeout(leaveTimer.current)
+    source.current = via
+    if (!open) root.current?.dispatchEvent(new Event(pickerOpenEvent, { bubbles: true }))
+    setCursor(index)
+  }
   const step = (change: number) => Math.max(0, Math.min(options.length - 1, active + change))
   const choose = (index: number) => {
     const choice = options[index]
     if (disabled || !choice) return
-    setCursor(null)
+    dismiss()
     button.current?.focus({ preventScroll: true })
     if (choice.value !== value) onChange(choice.value)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'Tab' || event.key === 'Escape') {
-      setCursor(null)
+      dismiss()
       return
     }
     if (event.ctrlKey || event.metaKey) return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       if (open) choose(active)
-      else setCursor(Math.max(0, selected))
+      else preview(Math.max(0, selected), 'explicit')
     } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
       event.preventDefault()
-      if (event.key === 'Home') setCursor(0)
-      else if (event.key === 'End') setCursor(options.length - 1)
-      else setCursor(open ? step(event.key === 'ArrowDown' ? 1 : -1) : Math.max(0, selected))
+      if (event.key === 'Home') preview(0, 'explicit')
+      else if (event.key === 'End') preview(options.length - 1, 'explicit')
+      else
+        preview(open ? step(event.key === 'ArrowDown' ? 1 : -1) : Math.max(0, selected), 'explicit')
     } else if (event.key.length === 1 && !event.altKey) {
       const now = performance.now()
       search.current = {
@@ -92,12 +121,29 @@ export function RunPicker({
       const match = options.findIndex((choice) =>
         choice.label.toLowerCase().startsWith(search.current.text),
       )
-      if (match >= 0) setCursor(match)
+      if (match >= 0) preview(match, 'explicit')
     }
   }
 
   return (
-    <div className="run-picker" ref={root}>
+    <div
+      className="run-picker"
+      ref={root}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'mouse') return
+        window.clearTimeout(leaveTimer.current)
+        if (!open) preview(Math.max(0, selected), 'hover')
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== 'mouse' || source.current !== 'hover') return
+        window.clearTimeout(leaveTimer.current)
+        if (event.relatedTarget instanceof Element && event.relatedTarget.closest('.run-picker')) {
+          dismiss()
+        } else {
+          leaveTimer.current = window.setTimeout(dismiss, 100)
+        }
+      }}
+    >
       <label htmlFor={id} className="run-picker-label">
         {label}
       </label>
@@ -113,48 +159,46 @@ export function RunPicker({
         aria-controls={open ? id + '-list' : undefined}
         aria-activedescendant={open ? id + '-' + active : undefined}
         title={options[selected]?.label}
-        onClick={() => setCursor(open ? null : Math.max(0, selected))}
-        onKeyDown={onKeyDown}
-        onWheel={(event) => {
-          if (
-            disabled ||
-            event.ctrlKey ||
-            Math.abs(event.deltaY) < 1 ||
-            Math.abs(event.deltaX) > Math.abs(event.deltaY)
-          )
-            return
-          const now = performance.now()
-          if (open && now - lastWheel.current < 130) return
-          lastWheel.current = now
-          setCursor(open ? step(Math.sign(event.deltaY)) : Math.max(0, selected))
+        onPointerDown={(event) => {
+          pointerType.current = event.pointerType
         }}
+        onClick={(event) => {
+          const kind =
+            'pointerType' in event.nativeEvent ? event.nativeEvent.pointerType : pointerType.current
+          if (event.detail > 0 && kind === 'mouse') return
+          if (open) dismiss()
+          else preview(Math.max(0, selected), 'explicit')
+        }}
+        onKeyDown={onKeyDown}
       >
         <span>{options[selected]?.label ?? value}</span>
         <ChevronDown aria-hidden="true" size={12} />
       </button>
       {open && (
-        <ul
-          id={id + '-list'}
-          ref={list}
-          role="listbox"
-          aria-label={label}
-          className="run-picker-menu"
-        >
-          {options.map((option, index) => (
-            <li
-              key={option.value}
-              id={id + '-' + index}
-              role="option"
-              aria-selected={option.value === value}
-              data-active={active === index ? '' : undefined}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => choose(index)}
-            >
-              <span>{option.label}</span>
-              {option.value === value && <Check aria-hidden="true" size={13} />}
-            </li>
-          ))}
-        </ul>
+        <div className="run-picker-popup">
+          <ul
+            id={id + '-list'}
+            ref={list}
+            role="listbox"
+            aria-label={label}
+            className="run-picker-menu"
+          >
+            {options.map((option, index) => (
+              <li
+                key={option.value}
+                id={id + '-' + index}
+                role="option"
+                aria-selected={option.value === value}
+                data-active={active === index ? '' : undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose(index)}
+              >
+                <span>{option.label}</span>
+                {option.value === value && <Check aria-hidden="true" size={13} />}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )

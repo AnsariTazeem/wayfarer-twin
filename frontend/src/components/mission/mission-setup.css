@@ -31,6 +31,7 @@
   font: 550 var(--type-caption) / 1.2 var(--font-ui);
   text-align: start;
   cursor: pointer;
+  transition: border-color 150ms ease;
 }
 .run-picker > button > span {
   overflow: hidden;
@@ -40,6 +41,7 @@
 .run-picker > button > svg {
   flex: none;
   color: var(--text-secondary);
+  transition: transform 150ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 .run-picker > button:is(:hover, [aria-expanded='true']):enabled {
   border-color: var(--line-emphasis);
@@ -51,14 +53,22 @@
   color: var(--text-secondary);
   cursor: not-allowed;
 }
-.run-picker-menu {
+/* An unanimated hit area bridges the small gap below the trigger. */
+.run-picker-popup {
   position: absolute;
   z-index: 5;
-  inset-block-start: calc(100% + 4px);
+  inset-block-start: 100%;
   inset-inline-start: 0;
   inline-size: max-content;
   min-inline-size: 100%;
   max-inline-size: min(17rem, 80vw);
+  padding-block-start: 4px;
+}
+.run-picker:last-child .run-picker-popup {
+  inset-inline: auto 0;
+}
+.run-picker-menu {
+  position: relative;
   max-block-size: min(8.75rem, 45dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -70,9 +80,26 @@
   border-radius: var(--radius-control);
   background: var(--surface-panel);
   box-shadow: var(--shadow-panel);
+  animation: run-picker-reveal 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.run-picker:last-child .run-picker-menu {
-  inset-inline: auto 0;
+@keyframes run-picker-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-picker > button,
+  .run-picker > button > svg {
+    transition: none;
+  }
+  .run-picker-menu {
+    animation: none;
+  }
 }
 .run-picker-menu > li {
   display: flex;
