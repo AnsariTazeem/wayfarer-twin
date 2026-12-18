@@ -155,7 +155,7 @@ npm run build
 ```
 
 The [schema regeneration steps](docs/telemetry-schema.md#telemetry-contract-v10) also run in CI.
-Use the [browser QA guide](e2e/README.md) for the end-to-end arena and archive checks.
+Extended browser coverage is tracked in [the browser QA issue](https://github.com/AnsariTazeem/wayfarer-twin/issues/21).
 
 ## Hosting and license
 

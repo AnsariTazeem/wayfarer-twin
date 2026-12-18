@@ -83,3 +83,8 @@ each gate. Keep this candidate unreleased until all required checks are verified
   frames, and both recordings survived stopping and starting the test server. This is local
   candidate evidence, not a network, load, or production guarantee. Repeat on the exact release
   build.
+
+- A separate Windows Chrome qualification sample included browser fetch, reading the entire body and
+  parsing JSON. Over 20 warmed samples per endpoint, the full saved-frame request measured 592.1 ms
+  at p95 (nominal patrol, seed 1); health, world and archive list measured 5.5, 7.7 and 16.1 ms
+  at p95. The two methods differ, and the full-browser replay-fetch budget remains unverified.
