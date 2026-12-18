@@ -27,11 +27,11 @@
     transform 120ms ease-out;
 }
 :root[data-theme='light'] .arena-button {
-  --arena-button-base: #fbf7f1;
-  --arena-button-hover: #fff;
-  --arena-button-stroke: #34302b;
-  --arena-button-shadow: #34302b40;
-  --arena-button-selected: #cfe3b2;
+  --arena-button-base: var(--surface-panel);
+  --arena-button-hover: var(--control-hover-surface);
+  --arena-button-stroke: var(--line-emphasis);
+  --arena-button-shadow: #20394b26;
+  --arena-button-selected: var(--control-selected-surface);
   --arena-button-accent: var(--accent);
 }
 .arena-button > svg {

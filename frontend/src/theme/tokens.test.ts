@@ -55,17 +55,39 @@ it.each([
     check('line-emphasis', surface, 3)
   }
   check('on-accent', 'accent', 4.5)
+  for (const surface of ['scene-background', 'scene-floor']) {
+    check('text-main', surface, 4.5)
+    check('text-secondary', surface, 4.5)
+    check('focus-ring', surface, 3)
+  }
   for (const role of ['track-observed', 'track-reference', 'track-odometry']) {
     check(role, 'scene-floor', 3)
     check(role, 'surface-panel', 4.5)
   }
 })
 
-it('matches the dark canvas fallback to the studio surface before CSS roles resolve', () => {
-  const dark = tokens.slice(0, tokens.indexOf('}'))
-  const { colors } = scenePalette('dark')
-  expect(colors.floor).toBe(colors.background)
-  for (const role of ['background', 'floor', 'grid'] as const) {
-    expect(dark).toContain(`--scene-${role}: ${colors[role]};`)
+it.each([
+  ['dark', ':root {'],
+  ['light', ":root[data-theme='light'] {"],
+] as const)('matches the %s canvas fallback to the CSS palette', (mode, selector) => {
+  const start = tokens.indexOf(selector)
+  const block = tokens.slice(start, tokens.indexOf('}', start))
+  const { colors } = scenePalette(mode)
+  if (mode === 'dark') expect(colors.floor).toBe(colors.background)
+  const roles = {
+    background: 'scene-background',
+    floor: 'scene-floor',
+    grid: 'scene-grid',
+    gridMajor: 'scene-grid-major',
+    observed: 'track-observed',
+    reference: 'track-reference',
+    odometry: 'track-odometry',
+    good: 'signal-good',
+    warning: 'signal-warn',
+    fault: 'signal-fault',
+    labelInk: 'text-main',
+  } as const
+  for (const role of Object.keys(roles) as (keyof typeof roles)[]) {
+    expect(block).toContain(`--${roles[role]}: ${colors[role]};`)
   }
 })
