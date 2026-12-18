@@ -84,7 +84,10 @@
   font-weight: 500;
 }
 .instrument-rail .deviation-panel thead th {
-  font-size: 0.64rem;
+  font-size: 0.68rem;
+}
+.instrument-rail .deviation-panel thead th:not(:first-child) {
+  padding-inline-start: 0.24rem;
 }
 .instrument-rail .deviation-panel thead {
   border: 0;

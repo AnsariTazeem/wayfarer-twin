@@ -669,9 +669,10 @@ export default function App() {
                   className="button button-secondary rail-event-trigger"
                   type="button"
                   aria-haspopup="dialog"
+                  aria-label={`Event feed ${source.events.length}`}
                   onClick={() => eventsDialog.current?.showModal()}
                 >
-                  Event feed <span className="studio-rail-count">{source.events.length}</span>
+                  Events <span className="studio-rail-count">{source.events.length}</span>
                 </button>
               )}
             </div>
