@@ -189,6 +189,41 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled()
   })
 
+  it('keeps one arena while fitted details open and replay returns focus to it', async () => {
+    server.runs = [makeRunListItem()]
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width: 68rem'),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    render(<App />)
+    for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog.studio-dialog')) {
+      dialog.showModal = () => dialog.setAttribute('open', '')
+      dialog.close = () => dialog.removeAttribute('open')
+    }
+
+    const stage = screen.getByRole('region', { name: 'Rover arena' })
+    const arena = screen.getByTestId('twin-stage')
+    expect(screen.getByRole('region', { name: 'Current readings' })).toBeVisible()
+    fireEvent.click(within(stage).getByRole('button', { name: 'Replay' }))
+    const archive = within(screen.getByRole('dialog', { name: 'Saved runs' }))
+    fireEvent.click(await archive.findByRole('button', { name: /Nominal Patrol/ }))
+    fireEvent.click(await archive.findByRole('button', { name: 'Open replay' }))
+    await screen.findByLabelText('Replay timeline')
+    expect(screen.queryByRole('dialog', { name: 'Saved runs' })).not.toBeInTheDocument()
+    expect(stage).toHaveFocus()
+    expect(screen.getByTestId('twin-stage')).toBe(arena)
+
+    const inspector = within(screen.getByRole('complementary', { name: 'Run inspector' }))
+    const signal = inspector.getByRole('combobox', { name: 'Signal' })
+    expect(signal).toHaveValue('Tracking Error')
+    fireEvent.change(signal, { target: { value: 'Power & Thermal' } })
+    expect(signal).toHaveValue('Power & Thermal')
+    expect(inspector.getByText('Battery charge')).toBeVisible()
+    fireEvent.click(inspector.getByRole('button', { name: 'All instruments' }))
+    expect(screen.getByRole('dialog', { name: 'Instruments' })).toBeVisible()
+  })
+
   it('streams a live run over the socket and refreshes the saved runs list', async () => {
     render(<App />)
     await screen.findByRole('option', { name: 'Nominal Patrol' })
