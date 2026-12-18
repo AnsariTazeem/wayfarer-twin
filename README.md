@@ -15,5 +15,3 @@ Wayfarer Twin runs on your computer. No physical rover required.
    open an older run or export its data. During a live run, **Replay** starts that scenario over instead.
 
 [Three-minute walkthrough](docs/demo.md) · [How it works](docs/architecture.md) · [API reference](docs/api.md) · [MIT license](LICENSE)
-
-The [container guide](deploy/README.md) also covers optional HTTPS.

@@ -59,5 +59,5 @@ curl --fail --silent --show-error http://127.0.0.1:8000/metrics
   retains its committed frames. A restarted server does not resume simulation from the old run.
 
 See the [API reference](api.md#export-bundle) for attachment and snapshot details.
-The [container guide](../deploy/README.md) covers persistent volumes, private HTTPS staging
-and the optional local runtime dashboard.
+The [container guide](../deploy/README.md) covers persistent volumes, local monitoring, and
+requirements for any future hosted deployment.
