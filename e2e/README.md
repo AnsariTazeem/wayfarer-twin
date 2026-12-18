@@ -39,7 +39,7 @@ Chromium; it is functional, **not** a hardware performance result.
 ## Browser compatibility matrix
 
 Install the Playwright-managed Firefox with `npx playwright install firefox` and have Chrome and Edge
-available locally. The separate coverage run is intentionally opt-in because it starts and archives
+available locally. The Chrome and Edge entries use the installed release channels; the Firefox entry uses Playwright's Firefox build, not a separate consumer Firefox install. The separate coverage run is intentionally opt-in because it starts and archives
 real simulations. It has 144 cases per browser: six scenarios × live/replay × 0.5×/1×/2×/4× ×
 1280×800/1440×900/1920×1080.
 
@@ -70,4 +70,4 @@ a three-minute 4× replay repeat with post-GC JavaScript heap and DOM node count
 sample, not a published benchmark. Report the actual renderer and repeat with DevTools Performance
 before using the FPS metric as a release gate. The memory sampler is Chromium-only; OS process and
 GPU memory need separate DevTools review. Do not turn software-rendered results into claims of
-native performance. See [the release checklist](../docs/release.md) for remaining gates.
+native performance. See [the release checklist](../docs/release-readiness.md) for remaining gates.
