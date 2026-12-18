@@ -27,7 +27,7 @@ guarantee fresh frames.
 
 The application writes one JSON object per event to stdout. Use the `event` field to find startup,
 run, WebSocket and database activity. Run events can include a `runId` and `scenarioId`. Application
-logs do not include request bodies or environment values. The [local launch command](../README.md#run-locally)
+logs do not include request bodies or environment values. The [local launch command](local-setup.md#run-locally)
 disables Uvicorn’s raw access logs. If a run cannot be saved, the engine retries; inspect the
 database path, directory permissions and free disk space before repeatedly issuing new commands.
 
