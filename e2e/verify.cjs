@@ -489,6 +489,8 @@ async function verifyResilience(b, server, settings, retained) {
   const { page } = b
   const { origin } = server
   const evidence = (settings.report.mainFlows ??= [])
+  // Keep the run active while exercising a disconnected client on slower hosts.
+  await chooseRate(page, 'Next run speed', 0.5)
   const interrupted = await launchLibrary(page, 'nominal-patrol')
   const secondTab = await b.context.newPage()
   await secondTab.goto(origin)
@@ -534,6 +536,7 @@ async function verifyResilience(b, server, settings, retained) {
 
   evidence.push('abort-export-delete')
   // Drop only the child process over its disposable DB. Never target a preexisting server.
+  await chooseRate(page, 'Next run speed', 1)
   const recovery = await launchLibrary(page, 'nominal-patrol')
   await matching(page, '[data-testid="status-pill"]', /^Running$/).waitFor()
   await waitForValue(async () => (await seconds(page)) >= 2, 'Recovery run did not publish frames')
