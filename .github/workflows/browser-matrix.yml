@@ -45,7 +45,7 @@ jobs:
   qualify:
     name: ${{ matrix.browser }} / ${{ matrix.viewport }} / ${{ matrix.scenario }}
     needs: prepare
-    runs-on: ${{ inputs.scope == 'firefox-linux' && 'ubuntu-24.04' || 'windows-2025' }}
+    runs-on: ${{ matrix.browser == 'firefox' && 'ubuntu-24.04' || 'windows-2025' }}
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -74,7 +74,7 @@ jobs:
         timeout-minutes: 9
         run: node e2e/browser-matrix.cjs --browser "$env:MATRIX_BROWSER" --viewport "$env:MATRIX_VIEWPORT" --scenario "$env:MATRIX_SCENARIO" --report matrix-result.json
       - name: Test stock Mozilla Firefox with an Ubuntu X11 display
-        if: inputs.scope == 'firefox-linux' && runner.os == 'Linux'
+        if: matrix.browser == 'firefox' && runner.os == 'Linux'
         timeout-minutes: 9
         env:
           LIBGL_ALWAYS_SOFTWARE: "true"
@@ -82,7 +82,7 @@ jobs:
         run: |
           firefox --version
           "$GECKOWEBDRIVER/geckodriver" --version
-          xvfb-run -a -s "-screen 0 1920x1200x24 +extension GLX -noreset" \
+          xvfb-run -a -s "-screen 0 2160x1280x24 +extension GLX -noreset" \
             node e2e/browser-matrix.cjs --browser "$MATRIX_BROWSER" --viewport "$MATRIX_VIEWPORT" \
               --scenario "$MATRIX_SCENARIO" --binary "$(command -v firefox)" \
               --headed --report matrix-result.json
