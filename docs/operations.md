@@ -51,6 +51,9 @@ curl --fail --silent --show-error http://127.0.0.1:8000/metrics
 - **Restore:** stop the application, retain the old database as a separate backup, and point
   `DATABASE_PATH` at the restored copy. Start one application process and check `/api/health`
   and the archive. Do not overwrite the live database in place.
+- **Restart a live attempt:** the arena's **Replay** action restarts the same seeded scenario
+  at its current speed and saves the old attempt as aborted. This is different from restarting
+  the application process.
 - **Recover from interruption:** an abrupt process stop can discard the uncommitted batch. On
   startup, an unfinished run is recorded as aborted with reason `server_restart`. The archive
   retains its committed frames. A restarted server does not resume simulation from the old run.

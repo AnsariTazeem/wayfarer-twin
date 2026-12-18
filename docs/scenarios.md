@@ -13,8 +13,8 @@ simulation.
 - **Wheel odometry** integrates wheel rotation. During a slip, rotation can imply more travel
   than the rover actually makes. The gap between odometry and observed is a separate drift metric.
 - **Events** explain when something changed. In **Run Archive**, select the mission and choose
-  **Open replay**. Select an event in the replay feed to compare the path, readings and charts
-  at the same point in simulation time.
+  **Open replay**. Choose a timeline marker or an item in **Event list** to compare paths,
+  readings and charts at the same point in simulation time.
 
 A missing LiDAR scan is an unavailable observation, not a zero-distance obstacle. The drop counter
 counts scans; because telemetry is twice as frequent as LiDAR, one dropped scan may appear in
