@@ -6,7 +6,7 @@ depend on waiting for a mission to finish.
 
 ## Prepare a separate local arena
 
-Build the frontend and install the backend requirements using the [local quickstart](../README.md#run-locally).
+Build the frontend and install the backend requirements using the [local quickstart](local-setup.md#run-locally).
 Run the following commands from the repository root instead of reusing your usual server or database.
 
 **macOS/Linux**
