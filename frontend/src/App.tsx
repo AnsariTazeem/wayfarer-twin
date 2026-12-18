@@ -421,6 +421,7 @@ export default function App() {
   const time = shownTime === undefined ? null : shownTime.toFixed(2) + ' s'
   const delayed = stale && connection === 'online' && snapshot.hasLiveSnapshot
   const LinkIcon = delayed ? Clock3 : CONNECTION_ICONS[connection]
+  const linkStatus = CONNECTION_LABELS[connection] + (delayed ? ' · Stale' : '')
   const finished = viewMode === 'live' ? live.finished : null
   const finishedEvents = finished
     ? finished.summary.eventCounts.info +
@@ -544,18 +545,14 @@ export default function App() {
           </a>
         </nav>
         <div className="top-status">
-          <HintTooltip text="Connection to the live simulation stream.">
+          <HintTooltip text={'Simulation connection: ' + linkStatus}>
             <span
               className={'connection-pill connection-' + (delayed ? 'stale' : connection)}
               role="status"
               aria-label="Live link"
             >
               <LinkIcon aria-hidden="true" size={16} />
-              <span className="link-label">Live link</span>
-              <span className="link-state">
-                <span>{CONNECTION_LABELS[connection]}</span>
-                {delayed ? ' · Stale' : null}
-              </span>
+              <span className="connection-state">{linkStatus}</span>
             </span>
           </HintTooltip>
         </div>
