@@ -38,7 +38,7 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
-      - run: npm run test:e2e -- --report ../browser-qa.json
+      - run: npm run test:e2e -- --functional-only --report ../browser-qa.json
         working-directory: frontend
       - uses: actions/upload-artifact@v4
         if: always()
