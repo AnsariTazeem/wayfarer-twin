@@ -428,6 +428,7 @@ export default function App() {
             <a className="studio-setup-link" href="#studio-setup">
               Run controls <ArrowDown aria-hidden="true" size={14} />
             </a>
+            <MissionActions control={control} />
           </header>
           <div className="studio-viewport">
             <Viewport
@@ -487,7 +488,6 @@ export default function App() {
             </div>
             <div className="panel-body">
               <MissionControls control={control} />
-              <MissionActions control={control} />
               {catalogError ? (
                 <button className="button button-secondary" type="button" onClick={retryCatalog}>
                   Try again
