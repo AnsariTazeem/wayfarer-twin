@@ -1,14 +1,17 @@
 import { LocateFixed } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { TwinStage } from '../three/TwinStage'
 import type { ReplayPoses } from '../replay/replaySource'
 import type { TelemetryFrame, WorldSnapshot } from '../types/generated'
 import type { CameraPreset } from '../three/cameraPresets'
+import { LidarPolar } from './sensors/LidarPolar'
 import { useArenaInspection } from './useArenaInspection'
 import { ViewportControls } from './ViewportControls'
+import './viewport-overlay.css'
 
 interface TwinViewportProps {
+  overlayActions?: ReactNode
   frame: TelemetryFrame | null
   world: WorldSnapshot | null
   speed: number
@@ -26,6 +29,7 @@ export function TwinViewport({
   revealCount,
   replay,
   locatedFrame,
+  overlayActions,
 }: TwinViewportProps) {
   const [failure, setFailure] = useState<string | null>(null)
   const [camera, setCamera] = useState<CameraPreset>('overview')
@@ -107,6 +111,7 @@ export function TwinViewport({
   return (
     <div className="twin-frame">
       <div className="viewport-screen">
+        {overlayActions && <div className="viewport-overlay-actions">{overlayActions}</div>}
         <div
           className="twin-stage"
           id={stageId}
@@ -130,6 +135,15 @@ export function TwinViewport({
               ? 'Drag or use the arrow keys to pan. Double-click or press Escape to reset the view.'
               : 'Double-click or press Enter to zoom in.'}
           </span>
+        )}
+        {failure === null && (
+          <div className="viewport-lidar">
+            <LidarPolar
+              compact
+              scan={frame?.sensors.lidar ?? null}
+              lidarSpec={world?.lidarSpec ?? null}
+            />
+          </div>
         )}
         {located && (
           <p className="viewport-located">
