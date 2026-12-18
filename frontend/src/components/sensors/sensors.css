@@ -164,6 +164,65 @@
   stroke-dasharray: 1 3;
 }
 
+/* The compact route dial compares actual heading and the waypoint, not the pose series. */
+.compass-dial--compact text {
+  font-size: 14px;
+  font-weight: 650;
+}
+.compass-dial--compact text[data-north] {
+  fill: var(--text-main);
+  font-weight: 800;
+}
+.compass-dial--compact .compass-dial__ring,
+.compass-dial--compact .compass-dial__tick:not([data-cardinal]) {
+  opacity: 0.65;
+}
+.compass-dial--compact .compass-dial__tick[data-cardinal] {
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+}
+.compass-dial__heading-arrow,
+.compass-dial--compact .compass-dial__center {
+  fill: var(--track-observed);
+}
+.compass-dial__target-marker {
+  fill: var(--surface-base);
+  stroke: var(--track-reference);
+  stroke-width: 2;
+}
+.compass-key {
+  display: inline-block;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-inline-end: 0.28rem;
+  vertical-align: baseline;
+}
+.compass-key--heading {
+  background: var(--track-observed);
+  clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+}
+.compass-key--bearing {
+  inline-size: 0.37rem;
+  block-size: 0.37rem;
+  margin-inline: 0.065rem 0.345rem;
+  border: 1px solid var(--track-reference);
+  transform: rotate(45deg);
+}
+@media (forced-colors: active) {
+  .compass-dial__heading-arrow,
+  .compass-dial--compact .compass-dial__center {
+    fill: CanvasText;
+  }
+  .compass-dial__target-marker {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .compass-key--heading {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
 .sensor-widget [data-series='observed'] {
   --sensor-series: var(--track-observed);
 }
