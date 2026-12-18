@@ -181,7 +181,8 @@ describe('App', () => {
     expect(screen.getByLabelText('Simulator status')).toHaveTextContent('Awaiting simulator')
     expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument()
 
-    expect(await screen.findByRole('option', { name: 'Nominal Patrol' })).toBeInTheDocument()
+    const picker = screen.getByRole('combobox', { name: 'Scenario' })
+    await waitFor(() => expect(picker).toHaveTextContent('Nominal Patrol'))
     expect(screen.getByRole('option', { name: 'Wet Floor — Wheel Slip' })).toBeInTheDocument()
     const viewportFallback = await screen.findByText(/3D preview unavailable/)
     expect(viewportFallback.closest('.viewport-screen')).toContainElement(actions)
@@ -244,7 +245,8 @@ describe('App', () => {
 
   it('streams a live run over the socket and refreshes the saved runs list', async () => {
     render(<App />)
-    await screen.findByRole('option', { name: 'Nominal Patrol' })
+    const picker = screen.getByRole('combobox', { name: 'Scenario' })
+    await waitFor(() => expect(picker).toHaveTextContent('Nominal Patrol'))
     const socket = FakeWebSocket.instances[0]
 
     act(() => {
@@ -344,7 +346,8 @@ describe('App', () => {
       'Scenarios unavailable: Try again later',
     )
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('option', { name: 'Nominal Patrol' })).toBeInTheDocument()
+    const picker = screen.getByRole('combobox', { name: 'Scenario' })
+    await waitFor(() => expect(picker).toHaveTextContent('Nominal Patrol'))
   })
 
   it('opens details without frames and starts replay only on an explicit action', async () => {
