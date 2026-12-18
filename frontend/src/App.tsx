@@ -20,7 +20,7 @@ import { MissionCharts } from './components/charts/MissionCharts'
 import { MissionActions, MissionControls, MissionSetup } from './components/mission/MissionControls'
 import { TelemetryHud } from './components/mission/TelemetryHud'
 import { formatMetric } from './components/mission/missionModel'
-import { EventFeed, EventLocation } from './components/mission/EventFeed'
+import { EventLocation } from './components/mission/EventFeed'
 import { useMissionControls } from './components/mission/useMissionControls'
 import { TwinViewport } from './components/TwinViewport'
 import { useLiveSocket } from './hooks/useLiveSocket'
@@ -108,12 +108,10 @@ interface PaneProps {
   replayView: DisplaySource | null
 }
 type FrameIdentity = Pick<TelemetryFrame, 'runId' | 'seq'>
-type EventOrigin = 'timeline' | 'feed'
 interface EventSelection {
   source: ReplaySource
   event: MissionEvent
   seekVersion: number
-  origin: EventOrigin
   frame: TelemetryFrame | null
   located: boolean
 }
@@ -238,7 +236,6 @@ export default function App() {
   const replayLoad = useRef<{ version: number; runId: string | null }>({ version: 0, runId: null })
   const archiveRegion = useRef<HTMLDivElement>(null)
   const archiveDialog = useRef<HTMLDialogElement>(null)
-  const eventsDialog = useRef<HTMLDialogElement>(null)
   const showArchive = () => {
     if (archiveDialog.current && !archiveDialog.current.open) archiveDialog.current.showModal()
     else if (!archiveDialog.current) archiveRegion.current?.focus()
@@ -406,7 +403,7 @@ export default function App() {
     [replayState, viewMode, world],
   )
   const source = replayView ?? selectLiveDisplay(snapshot, world)
-  const selectEvent = (candidate: MissionEvent, origin: EventOrigin) => {
+  const selectEvent = (candidate: MissionEvent) => {
     const active = replay.getSnapshot().source
     if (store.getRaw().viewMode !== 'replay' || !active || candidate.runId !== active.runId) return
     const event = active.detail.events.find((item) => item.eventSeq === candidate.eventSeq)
@@ -418,7 +415,6 @@ export default function App() {
       source: active,
       event,
       seekVersion: replay.getSnapshot().seekVersion,
-      origin,
       frame:
         frame?.runId === active.runId &&
         Number.isFinite(frame.pose?.x) &&
@@ -433,7 +429,7 @@ export default function App() {
       event={selected.event}
       frame={selected.frame}
       located={selected.located}
-      showMessage={selected.origin === 'timeline'}
+      showMessage
       onLocate={() => {
         if (
           !selected.frame ||
@@ -441,7 +437,6 @@ export default function App() {
         )
           return
         setSelection({ ...selected, located: true })
-        if (eventsDialog.current?.open) eventsDialog.current.close()
         arenaRegion.current?.focus()
       }}
     />
@@ -490,32 +485,6 @@ export default function App() {
     </section>
   )
 
-  const eventsSection = (
-    <section
-      className="studio-section studio-events"
-      data-testid="event-feed"
-      aria-labelledby="event-title"
-    >
-      <div className="panel-heading">
-        <div>
-          <p className="eyebrow">Mission log</p>
-          <h2 id="event-title">Event feed</h2>
-        </div>
-      </div>
-      <div className="panel-body">
-        <EventFeed
-          runId={displayRun?.id ?? null}
-          mode={viewMode}
-          events={source.events}
-          playheadS={source.playheadS}
-          onSelectEvent={replayView?.run ? (event) => selectEvent(event, 'feed') : undefined}
-          selectedEventSeq={selected?.event.eventSeq}
-          durationS={savedReplay?.durationS}
-          detail={selected?.origin === 'feed' ? location : null}
-        />
-      </div>
-    </section>
-  )
   const archiveContent = (
     <RunArchive
       list={archive.list}
@@ -610,9 +579,7 @@ export default function App() {
                 />
               )}
             />
-            {fitted && selected?.origin === 'timeline' ? (
-              <div className="studio-timeline-location">{location}</div>
-            ) : null}
+            {fitted && selected ? <div className="studio-timeline-location">{location}</div> : null}
           </div>
           <div className="studio-stage-footer">
             <dl className="studio-stage-context run-context" aria-label="Displayed run">
@@ -640,10 +607,10 @@ export default function App() {
               replay={replay}
               state={replayState}
               selectedEventSeq={selected?.event.eventSeq}
-              onSelectEvent={(event) => selectEvent(event, 'timeline')}
+              onSelectEvent={selectEvent}
             />
           ) : null}
-          {!fitted && selected?.origin === 'timeline' ? location : null}
+          {!fitted && selected ? location : null}
         </section>
         <aside className="studio-mission" aria-label="Mission tools">
           <section
@@ -658,17 +625,6 @@ export default function App() {
                 {!fitted && <p className="eyebrow">Mission setup</p>}
                 <h2 id="inspector-title">Mission Control</h2>
               </div>
-              {fitted && (
-                <button
-                  className="button button-secondary rail-event-trigger"
-                  type="button"
-                  aria-haspopup="dialog"
-                  aria-label={`Event feed ${source.events.length}`}
-                  onClick={() => eventsDialog.current?.showModal()}
-                >
-                  Events <span className="studio-rail-count">{source.events.length}</span>
-                </button>
-              )}
             </div>
             <div className="panel-body">
               <MissionControls control={control} compact={fitted} />
@@ -704,7 +660,6 @@ export default function App() {
               {!fitted && finishedSummary}
             </div>
           </section>
-          {!fitted && eventsSection}
         </aside>
         <aside className="studio-signals" aria-label="Run inspector">
           <section
@@ -739,14 +694,9 @@ export default function App() {
         )}
       </main>
       {fitted && (
-        <>
-          <StudioDialog dialogRef={archiveDialog} id="saved-runs" title="Saved runs">
-            {archiveContent}
-          </StudioDialog>
-          <StudioDialog dialogRef={eventsDialog} id="studio-event-details" title="Mission log">
-            {eventsSection}
-          </StudioDialog>
-        </>
+        <StudioDialog dialogRef={archiveDialog} id="saved-runs" title="Saved runs">
+          {archiveContent}
+        </StudioDialog>
       )}
     </div>
   )

@@ -38,11 +38,11 @@ export function DeviationPanel({ frame, compact = false }: DeviationPanelProps) 
   ] as const
   return (
     <section className="sensor-widget deviation-panel" aria-label="Pose deviation">
-      <h3 className="sensor-widget__title">Pose deviation</h3>
+      {!compact && <h3 className="sensor-widget__title">Pose deviation</h3>}
       <table aria-label="Pose comparison">
         <thead>
           <tr>
-            <th scope="col">{compact ? 'Pose' : 'Reading'}</th>
+            <th scope="col">{compact ? 'Tracking' : 'Reading'}</th>
             {poses.map(({ label, shortLabel, key }) => (
               <th
                 scope="col"

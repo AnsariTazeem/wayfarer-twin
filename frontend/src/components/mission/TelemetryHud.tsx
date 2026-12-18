@@ -44,7 +44,7 @@ export function TelemetryHud({
   const battery = frame?.sensors.battery
   return (
     <div className="instrument-rail" aria-label="Rover telemetry" data-frame-seq={frame?.seq}>
-      <div className="rail-navigation">
+      <section className="rail-navigation" aria-label="Heading and route">
         <CompassDial
           compact
           pose={frame?.pose ?? null}
@@ -52,17 +52,25 @@ export function TelemetryHud({
           odomPose={frame?.odomPose ?? null}
           target={target}
         />
-        <div>
-          <span className="rail-kicker">Target waypoint</span>
-          <strong>
-            {target?.name ?? (frame ? 'Waypoint ' + frame.targetWaypoint : 'No target')}
-          </strong>
-          <span className="rail-bearing">Bearing {formatHeading(bearing ?? undefined)}</span>
-          <span className="rail-state" data-state={frame?.status}>
-            {frame?.status ?? 'Awaiting telemetry'}
-          </span>
-        </div>
-      </div>
+        <dl className="rail-route">
+          <div className="rail-heading">
+            <dt>Heading</dt>
+            <dd>{formatHeading(frame?.pose.theta)}</dd>
+          </div>
+          <div className="rail-target">
+            <dt>Target waypoint</dt>
+            <dd>{target?.name ?? (frame ? 'Waypoint ' + frame.targetWaypoint : 'No target')}</dd>
+          </div>
+          <div className="rail-bearing">
+            <dt>Bearing</dt>
+            <dd>{formatHeading(bearing ?? undefined)}</dd>
+          </div>
+          <div className="rail-state" data-state={frame?.status}>
+            <dt>Rover status</dt>
+            <dd>{frame?.status ?? 'Awaiting telemetry'}</dd>
+          </div>
+        </dl>
+      </section>
       <DeviationPanel frame={frame} compact />
       <table className="rail-motion" aria-label="Position and motion">
         <thead>
@@ -94,9 +102,9 @@ export function TelemetryHud({
         <dl className="rail-readings">
           <Meter label="Charge" value={battery?.socPct} unit="%" precision={1} />
           <Meter label="Voltage" value={battery?.voltageV} unit="V" />
+          <Meter label="Temp." value={battery?.temperatureC} unit="°C" precision={1} />
           <Meter label="Current" value={battery?.currentA} unit="A" />
           <Meter label="Power" value={battery?.powerW} unit="W" precision={1} />
-          <Meter label="Temp." value={battery?.temperatureC} unit="°C" precision={1} />
         </dl>
       </section>
       <section className="rail-instrument" aria-label="LiDAR readings">
