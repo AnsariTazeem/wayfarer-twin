@@ -44,7 +44,7 @@ it('shows the three headings and the target arc without retaining a stale target
   expect(screen.getAllByText('—')).toHaveLength(4)
 })
 
-it('gives rover heading and waypoint bearing separate shapes on the compact route dial', () => {
+it('keeps the compass rose fixed and displays a two-ended heading needle separately from the waypoint', () => {
   const east = makePose({ x: 0, y: 0, theta: 0 })
   const target = { x: 0, y: 2, name: 'Dock' }
   const view = render(
@@ -54,11 +54,16 @@ it('gives rover heading and waypoint bearing separate shapes on the compact rout
   for (const cardinal of ['N', 'E', 'S', 'W']) {
     expect(within(dial).getByText(cardinal)).toBeInTheDocument()
   }
+  const bezel = dial.querySelector('.compass-dial__bezel')
+  const rose = dial.querySelector('.compass-dial__rose')
+  expect(bezel).toHaveAttribute('r', '57')
+  expect(rose).not.toHaveAttribute('transform')
+  expect(dial.querySelectorAll('.compass-dial__tick')).toHaveLength(24)
   expect(dial.querySelectorAll('.compass-dial__tick[data-cardinal]')).toHaveLength(4)
-  expect(dial.querySelector('.compass-dial__heading-arrow')).toHaveAttribute(
-    'transform',
-    'rotate(90 60 60)',
-  )
+  const needle = dial.querySelector('.compass-dial__heading-needle')
+  expect(needle).toHaveAttribute('transform', 'rotate(90 60 60)')
+  expect(needle?.querySelector('.compass-dial__needle-tip')).toBeInTheDocument()
+  expect(needle?.querySelector('.compass-dial__needle-tail')).toBeInTheDocument()
   expect(dial.querySelector('.compass-dial__target-marker')).toHaveAttribute(
     'transform',
     'translate(60 19)',
@@ -74,17 +79,16 @@ it('gives rover heading and waypoint bearing separate shapes on the compact rout
       target={target}
     />,
   )
-  expect(dial.querySelector('.compass-dial__heading-arrow')).toHaveAttribute(
-    'transform',
-    'rotate(0 60 60)',
-  )
+  expect(needle).toHaveAttribute('transform', 'rotate(0 60 60)')
   expect(dial.querySelector('.compass-dial__target-marker')).toBeInTheDocument()
 
   view.rerender(
     <CompassDial compact pose={null} expectedPose={null} odomPose={null} target={target} />,
   )
-  expect(dial.querySelector('.compass-dial__heading-arrow')).toBeNull()
+  expect(dial.querySelector('.compass-dial__heading-needle')).toBeNull()
   expect(dial.querySelector('.compass-dial__target-marker')).toBeNull()
+  expect(bezel).toBeInTheDocument()
+  expect(rose).toBeInTheDocument()
   expect(within(dial).getByText('N')).toBeInTheDocument()
 })
 

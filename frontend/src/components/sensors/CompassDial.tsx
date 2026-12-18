@@ -73,6 +73,15 @@ export function CompassDial({
       {!compact && <figcaption className="sensor-widget__title">Heading compass</figcaption>}
       <div className="compass-dial__body">
         <svg viewBox="0 0 120 120" role="img" aria-label="Heading compass, north is zero degrees">
+          {compact && (
+            <>
+              <circle className="compass-dial__bezel" cx={CENTER} cy={CENTER} r={57} />
+              <path
+                className="compass-dial__rose"
+                d="M60 27 64 56 93 60 64 64 60 93 56 64 27 60 56 56Z"
+              />
+            </>
+          )}
           <circle className="compass-dial__ring" cx={CENTER} cy={CENTER} r={DIAL_RADIUS} />
           {(compact ? ROUTE_TICKS : DETAIL_TICKS).map(({ id, cardinal, near, edge }) => (
             <line
@@ -100,16 +109,18 @@ export function CompassDial({
             />
           )}
           {compact && heading !== null && (
-            <path
-              className="compass-dial__heading-arrow"
-              d="M60 27l6 14-4-2v21h-4V39l-4 2Z"
+            <g
+              className="compass-dial__heading-needle"
               transform={`rotate(${heading} ${CENTER} ${CENTER})`}
-            />
+            >
+              <path className="compass-dial__needle-tip" d="M60 25 68 60H52Z" />
+              <path className="compass-dial__needle-tail" d="M52 60H68L60 95Z" />
+            </g>
           )}
           {compact && targetPoint && (
             <path
               className="compass-dial__target-marker"
-              d="M0 -4.5 4.5 0 0 4.5 -4.5 0Z"
+              d="M0 -3.75 3.75 0 0 3.75 -3.75 0Z"
               transform={`translate(${targetPoint.x} ${targetPoint.y})`}
             />
           )}
@@ -130,9 +141,7 @@ export function CompassDial({
                 />
               )
             })}
-          {(!compact || heading !== null) && (
-            <circle className="compass-dial__center" cx={CENTER} cy={CENTER} r={3} />
-          )}
+          <circle className="compass-dial__center" cx={CENTER} cy={CENTER} r={compact ? 3.5 : 3} />
         </svg>
         {!compact && (
           <dl className="compass-dial__readings">

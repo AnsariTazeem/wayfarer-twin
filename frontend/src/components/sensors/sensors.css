@@ -164,7 +164,24 @@
   stroke-dasharray: 1 3;
 }
 
-/* The compact route dial compares actual heading and the waypoint, not the pose series. */
+/* Instrument face: fixed rose and graduated ring, warm heading tip and cool tail. */
+.compass-dial--compact,
+.compass-key--heading {
+  --compass-heading: #f29b80;
+}
+:root[data-theme='light'] :is(.compass-dial--compact, .compass-key--heading) {
+  --compass-heading: #9b3f2e;
+}
+.compass-dial__bezel {
+  fill: var(--surface-panel);
+  stroke: var(--line-emphasis);
+  stroke-width: 1.6;
+}
+.compass-dial__rose {
+  fill: var(--surface-raised);
+  stroke: var(--line-subtle);
+  stroke-width: 0.8;
+}
 .compass-dial--compact text {
   font-size: 14px;
   font-weight: 650;
@@ -181,14 +198,21 @@
   stroke: var(--text-secondary);
   stroke-width: 1.5;
 }
-.compass-dial__heading-arrow,
+.compass-dial__needle-tip {
+  fill: var(--compass-heading);
+}
+.compass-dial__needle-tail {
+  fill: var(--text-secondary);
+}
 .compass-dial--compact .compass-dial__center {
-  fill: var(--track-observed);
+  fill: var(--surface-panel);
+  stroke: var(--text-main);
+  stroke-width: 1.2;
 }
 .compass-dial__target-marker {
-  fill: var(--surface-base);
+  fill: var(--surface-panel);
   stroke: var(--track-reference);
-  stroke-width: 2;
+  stroke-width: 1.8;
 }
 .compass-key {
   display: inline-block;
@@ -198,8 +222,8 @@
   vertical-align: baseline;
 }
 .compass-key--heading {
-  background: var(--track-observed);
-  clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+  background: linear-gradient(var(--compass-heading) 50%, var(--text-secondary) 50%);
+  clip-path: polygon(50% 0, 93% 50%, 50% 100%, 7% 50%);
 }
 .compass-key--bearing {
   inline-size: 0.37rem;
@@ -209,17 +233,33 @@
   transform: rotate(45deg);
 }
 @media (forced-colors: active) {
-  .compass-dial__heading-arrow,
-  .compass-dial--compact .compass-dial__center {
+  .compass-dial--compact svg {
+    forced-color-adjust: none;
+  }
+  .compass-dial--compact :is(text, text[data-north], .compass-dial__needle-tip) {
     fill: CanvasText;
   }
-  .compass-dial__target-marker {
+  .compass-dial--compact
+    :is(.compass-dial__ring, .compass-dial__tick, .compass-dial__tick[data-cardinal]) {
+    stroke: CanvasText;
+  }
+  .compass-dial--compact
+    :is(
+      .compass-dial__bezel,
+      .compass-dial__center,
+      .compass-dial__needle-tail,
+      .compass-dial__target-marker
+    ) {
     fill: Canvas;
     stroke: CanvasText;
   }
+  .compass-dial__rose {
+    fill: none;
+    stroke: GrayText;
+  }
   .compass-key--heading {
     forced-color-adjust: none;
-    background: CanvasText;
+    background: linear-gradient(CanvasText 50%, GrayText 50%);
   }
 }
 
