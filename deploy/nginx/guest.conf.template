@@ -1,0 +1,116 @@
+# Render with render_guest.py. Keep acme.conf enabled as a separate listener.
+# The Docker app must share host networking but explicitly bind 127.0.0.1:8000.
+map "$uri:$http_upgrade" $wayfarer_upgrade {
+    default "";
+    "~*^/ws/live:websocket$" websocket;
+}
+map $wayfarer_upgrade $wayfarer_connection_header {
+    default close;
+    websocket upgrade;
+}
+
+map "$request_method:$uri" $wayfarer_bootstrap_ip {
+    default "";
+    "POST:/api/access/session" $binary_remote_addr;
+}
+map "$request_method:$uri" $wayfarer_bootstrap_total {
+    default "";
+    "POST:/api/access/session" bootstrap;
+}
+map $uri $wayfarer_archive_ip {
+    default "";
+    "~^/api/runs/[^/]+/(frames|export)$" $binary_remote_addr;
+}
+map $uri $wayfarer_archive_total {
+    default "";
+    "~^/api/runs/[^/]+/(frames|export)$" archive;
+}
+map $http_origin $wayfarer_rejection_origin {
+    default "";
+    "__WAYFARER_FRONTEND_ORIGIN__" $http_origin;
+}
+
+limit_req_zone $binary_remote_addr zone=wayfarer_api_ip:2m rate=5r/s;
+limit_req_zone $server_name zone=wayfarer_api_total:1m rate=12r/s;
+limit_req_zone $wayfarer_bootstrap_ip zone=wayfarer_bootstrap_ip:2m rate=6r/m;
+limit_req_zone $wayfarer_bootstrap_total zone=wayfarer_bootstrap_total:1m rate=18r/m;
+limit_req_zone $wayfarer_archive_ip zone=wayfarer_archive_ip:2m rate=6r/m;
+limit_req_zone $wayfarer_archive_total zone=wayfarer_archive_total:1m rate=12r/m;
+limit_conn_zone $binary_remote_addr zone=wayfarer_connections_ip:2m;
+limit_conn_zone $server_name zone=wayfarer_connections_total:1m;
+
+server {
+    listen 443 ssl default_server;
+    server_name __WAYFARER_PUBLIC_IPV4__;
+    server_tokens off;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_certificate /etc/letsencrypt/live/wayfarer-public/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/wayfarer-public/privkey.pem;
+
+    # Avoid identifiers, tokens, referring URLs and subprotocols in request logs.
+    access_log off;
+    error_log /var/log/nginx/wayfarer-error.log crit;
+
+    client_max_body_size 16k;
+    client_header_timeout 10s;
+    client_body_timeout 10s;
+    keepalive_timeout 20s;
+
+    if ($host != __WAYFARER_PUBLIC_IPV4__) { return 404; }
+
+    limit_req zone=wayfarer_api_ip burst=15 nodelay;
+    limit_req zone=wayfarer_api_total burst=32 nodelay;
+    limit_req zone=wayfarer_bootstrap_ip burst=3 nodelay;
+    limit_req zone=wayfarer_bootstrap_total burst=6 nodelay;
+    limit_req zone=wayfarer_archive_ip burst=3 nodelay;
+    limit_req zone=wayfarer_archive_total burst=6 nodelay;
+    limit_req_status 429;
+    limit_conn wayfarer_connections_ip 12;
+    limit_conn wayfarer_connections_total 32;
+    limit_conn_status 429;
+    error_page 429 = @wayfarer_slow_down;
+
+    proxy_cache off;
+    proxy_hide_header Cache-Control;
+    add_header Cache-Control "no-store" always;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Forwarded "";
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Port 443;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header Origin $http_origin;
+    proxy_set_header Authorization $http_authorization;
+    proxy_set_header Sec-WebSocket-Protocol $http_sec_websocket_protocol;
+    proxy_set_header Upgrade $wayfarer_upgrade;
+    proxy_set_header Connection $wayfarer_connection_header;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+    }
+
+    location = /ws/live {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_buffering off;
+        proxy_read_timeout 75s;
+    }
+
+    # Only nginx-generated limit responses need these CORS headers; FastAPI owns all others.
+    location @wayfarer_slow_down {
+        default_type application/json;
+        add_header Access-Control-Allow-Origin $wayfarer_rejection_origin always;
+        add_header Access-Control-Expose-Headers Retry-After always;
+        add_header Vary Origin always;
+        add_header Cache-Control "no-store" always;
+        add_header Retry-After 10 always;
+        return 429 '{"error":{"code":"rate_limited","message":"Too many requests. Try again shortly."}}';
+    }
+
+    # The frontend runs on Vercel. Do not expose local HTML, metrics, or API docs here.
+    location / {
+        return 404;
+    }
+}
