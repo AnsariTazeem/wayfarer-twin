@@ -69,11 +69,13 @@ function StudioDialog({
   id,
   title,
   children,
+  onClose,
 }: {
   dialogRef: RefObject<HTMLDialogElement>
   id: string
   title: string
   children: ReactNode
+  onClose: () => void
 }) {
   return (
     <dialog
@@ -81,6 +83,7 @@ function StudioDialog({
       ref={dialogRef}
       id={id}
       aria-labelledby={id + '-title'}
+      onClose={onClose}
     >
       <header className="mission-dialog-head">
         <h2 id={id + '-title'}>{title}</h2>
@@ -235,11 +238,13 @@ export default function App() {
   const refreshArchive = archive.refresh
   const [replayRequest, setReplayRequest] = useState<ArchiveReplayRequest | null>(null)
   const replayLoad = useRef<{ version: number; runId: string | null }>({ version: 0, runId: null })
-  const archiveRegion = useRef<HTMLDivElement>(null)
   const archiveDialog = useRef<HTMLDialogElement>(null)
+  const [archiveOpen, setArchiveOpen] = useState(false)
   const showArchive = () => {
-    if (archiveDialog.current && !archiveDialog.current.open) archiveDialog.current.showModal()
-    else if (!archiveDialog.current) archiveRegion.current?.focus()
+    const dialog = archiveDialog.current
+    if (!dialog || dialog.open) return
+    dialog.showModal()
+    setArchiveOpen(true)
   }
   const arenaRegion = useRef<HTMLElement>(null)
   const seenHello = useRef(false)
@@ -354,7 +359,10 @@ export default function App() {
     const version = replayLoad.current.version + 1
     replayLoad.current = { version, runId: detail.id }
     setReplayRequest({ status: 'loading', runId: detail.id })
-    const current = () => replayLoad.current.version === version && archive.isSelected(detail.id)
+    const current = () =>
+      Boolean(archiveDialog.current?.open) &&
+      replayLoad.current.version === version &&
+      archive.isSelected(detail.id)
     try {
       const frames = await api.getFrames(detail.id)
       if (!current()) return
@@ -520,20 +528,21 @@ export default function App() {
           </div>
         </div>
         <nav className="navigation" aria-label="Workspace">
-          <a href="#mission-control">
+          <a href="#mission-control" aria-current={archiveOpen ? undefined : 'location'}>
             <Box aria-hidden="true" size={16} /> Mission Control
           </a>
-          <a
-            href="#saved-runs"
-            aria-haspopup={fitted ? 'dialog' : undefined}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-controls="saved-runs"
+            aria-expanded={archiveOpen}
             onClick={(event) => {
-              if (!fitted) return
-              event.preventDefault()
+              event.currentTarget.focus({ preventScroll: true })
               showArchive()
             }}
           >
             <Archive aria-hidden="true" size={16} /> Run Archive
-          </a>
+          </button>
         </nav>
         <div className="top-status">
           <HintTooltip text={'Simulation connection: ' + linkStatus}>
@@ -692,22 +701,19 @@ export default function App() {
             />
           </section>
         </aside>
-        {!fitted && (
-          <div
-            id="saved-runs"
-            ref={archiveRegion}
-            className="studio-archive run-archive-slot"
-            tabIndex={-1}
-          >
-            {archiveContent}
-          </div>
-        )}
       </main>
-      {fitted && (
-        <StudioDialog dialogRef={archiveDialog} id="saved-runs" title="Saved runs">
-          {archiveContent}
-        </StudioDialog>
-      )}
+      <StudioDialog
+        dialogRef={archiveDialog}
+        id="saved-runs"
+        title="Saved runs"
+        onClose={() => {
+          if (archiveDialog.current?.open) return
+          setArchiveOpen(false)
+          cancelReplayLoad()
+        }}
+      >
+        {archiveContent}
+      </StudioDialog>
     </div>
   )
 }

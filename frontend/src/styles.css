@@ -118,7 +118,7 @@ p {
   border: 1px solid var(--line-subtle);
   border-radius: var(--radius-control);
 }
-.navigation a {
+.navigation :is(a, button) {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -130,7 +130,7 @@ p {
   font-weight: 600;
   white-space: nowrap;
 }
-.navigation a:hover {
+.navigation :is(a, button):hover {
   color: var(--text-main);
   background: var(--surface-raised);
 }
@@ -506,7 +506,7 @@ dt {
   }
   .header-data,
   .brand-subtitle,
-  .navigation a svg {
+  .navigation :is(a, button) svg {
     display: none;
   }
   .twin-stage {

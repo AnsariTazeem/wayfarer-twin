@@ -22,7 +22,7 @@
   --studio-scene-height: clamp(17rem, 42svh, 27rem);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'stage' 'mission' 'signals' 'archive';
+  grid-template-areas: 'stage' 'mission' 'signals';
   width: min(100%, 140rem);
   margin-inline: auto;
   border-block-end: var(--studio-rule);
@@ -32,7 +32,6 @@
 .studio-stage,
 .studio-mission,
 .studio-signals,
-.studio-archive,
 .studio-viewport,
 .studio-section {
   min-inline-size: 0;
@@ -150,21 +149,7 @@
   margin: 0 var(--studio-gutter) var(--studio-gutter);
 }
 
-.studio-archive {
-  grid-area: archive;
-  border-block-start: var(--studio-rule);
-}
-
-.studio-archive .run-archive {
-  border: 0;
-  border-radius: 0;
-}
-
-.studio-archive .run-archive__header {
-  padding-inline: var(--studio-gutter);
-}
-
-.studio-layout :is(.studio-stage, .studio-mission, .studio-signals, .studio-archive):focus-visible {
+.studio-layout :is(.studio-stage, .studio-mission, .studio-signals):focus-visible {
   outline-offset: -3px;
 }
 
@@ -188,8 +173,7 @@
     grid-template-columns: minmax(0, 1fr) clamp(16rem, 28vw, 20rem);
     grid-template-areas:
       'stage signals'
-      'mission mission'
-      'archive archive';
+      'mission mission';
   }
 
   .studio-signals {
@@ -230,9 +214,7 @@
 @media (min-width: 68rem) {
   .studio-layout {
     grid-template-columns: clamp(14.25rem, 18vw, 19rem) minmax(0, 1fr) clamp(16rem, 22vw, 22rem);
-    grid-template-areas:
-      'mission stage signals'
-      'archive archive archive';
+    grid-template-areas: 'mission stage signals';
   }
 
   .studio-mission {
@@ -270,7 +252,7 @@
     border: 0;
   }
 
-  .studio-header .navigation a {
+  .studio-header .navigation :is(a, button) {
     flex: none;
     padding-inline: var(--space-1);
   }
@@ -282,7 +264,7 @@
 }
 
 @media (max-width: 23.5rem) {
-  .studio-header .navigation a svg {
+  .studio-header .navigation :is(a, button) svg {
     display: none;
   }
 }
