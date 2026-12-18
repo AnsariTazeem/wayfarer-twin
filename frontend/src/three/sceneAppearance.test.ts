@@ -66,8 +66,13 @@ it.each(['live', 'paused replay'] as const)(
     const stage = new TwinStage(host, renderer as unknown as THREE.WebGLRenderer)
     try {
       const world = makeWorld()
-      const frames = [makeFrame(0), makeFrame(1, { status: 'blocked' }), makeFrame(2)]
-      const frame = frames[1]
+      const frame = makeFrame(1, { status: 'blocked' })
+      const frontRay = Math.floor(world.lidarSpec.rays / 2)
+      const echoes = [1.32, 1.3, 1.32]
+      const rangesM = frame.sensors.lidar.rangesM.slice()
+      rangesM.splice(frontRay - 1, echoes.length, ...echoes)
+      frame.sensors.lidar = { ...frame.sensors.lidar, rangesM, minRangeM: 1.3, frontRangeM: 1.3 }
+      const frames = [makeFrame(0), frame, makeFrame(2)]
       stage.setWorld(world)
       stage.setCamera('top', true)
       let expectedX = frame.pose.x
@@ -103,6 +108,8 @@ it.each(['live', 'paused replay'] as const)(
       const scan = scene.getObjectByName('LiDAR scan')!
       const hits = scan.children[1] as THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>
       const sensorPositions = hits.geometry.getAttribute('position')
+      expect(hits.geometry.drawRange.count).toBe(echoes.length)
+      const endpoints = sensorPositions.array.slice(0, echoes.length * 3)
       const rover = scene.getObjectByName('Wayfarer Mk II')!
       const led = rover.getObjectByName('status_strip') as THREE.Mesh<
         THREE.BufferGeometry,
@@ -141,7 +148,8 @@ it.each(['live', 'paused replay'] as const)(
       })
       expect(scan.visible).toBe(true)
       expect(hits.geometry.getAttribute('position')).toBe(sensorPositions)
-      expect(hits.geometry.drawRange.count).toBe(world.lidarSpec.rays)
+      expect(hits.geometry.drawRange.count).toBe(echoes.length)
+      expect(sensorPositions.array.slice(0, echoes.length * 3)).toEqual(endpoints)
       expect(hits.material.color.equals(new THREE.Color(palette.colors.scan))).toBe(true)
       expect(led.material.color.equals(new THREE.Color(palette.colors.warning))).toBe(true)
       setAppearancePreference('dark')
