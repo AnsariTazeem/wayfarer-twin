@@ -170,6 +170,20 @@
   outline-offset: -3px;
 }
 
+/* Separate the dark working surfaces without changing the daylight treatment. */
+:root[data-theme='dark'] .studio-header {
+  background: linear-gradient(#ffffff03, transparent), var(--surface-base);
+}
+
+:root[data-theme='dark']
+  :is(.studio-layout, .studio-stage, .studio-stage-heading, .studio-stage-context) {
+  background: var(--surface-base);
+}
+
+:root[data-theme='dark'] .studio-signals > .studio-section {
+  background: var(--surface-panel);
+}
+
 @media (min-width: 48rem) {
   .studio-layout {
     --studio-scene-height: clamp(22rem, calc(100svh - 16rem), 50rem);

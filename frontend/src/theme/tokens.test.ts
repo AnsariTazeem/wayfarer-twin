@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 
+import { scenePalette } from '../three/scenePalette'
 import tokens from './tokens.css?raw'
 
 function contrast(a: string, b: string) {
@@ -57,5 +58,14 @@ it.each([
   for (const role of ['track-observed', 'track-reference', 'track-odometry']) {
     check(role, 'scene-floor', 3)
     check(role, 'surface-panel', 4.5)
+  }
+})
+
+it('matches the dark canvas fallback to the studio surface before CSS roles resolve', () => {
+  const dark = tokens.slice(0, tokens.indexOf('}'))
+  const { colors } = scenePalette('dark')
+  expect(colors.floor).toBe(colors.background)
+  for (const role of ['background', 'floor', 'grid'] as const) {
+    expect(dark).toContain(`--scene-${role}: ${colors[role]};`)
   }
 })
