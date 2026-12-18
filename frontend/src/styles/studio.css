@@ -153,6 +153,16 @@
   outline-offset: -3px;
 }
 
+/* Daylight gives the signal rail and dialogs a clean reading surface. */
+:root[data-theme='light'] .studio-signals {
+  background: var(--surface-panel);
+}
+
+:root[data-theme='light'] .viewport-path-key {
+  color: var(--text-main);
+  text-shadow: 0 1px var(--surface-panel);
+}
+
 /* Separate the dark working surfaces without changing the daylight treatment. */
 :root[data-theme='dark'] .studio-header {
   background: linear-gradient(#ffffff03, transparent), var(--surface-base);
