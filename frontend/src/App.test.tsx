@@ -183,7 +183,14 @@ describe('App', () => {
 
     const picker = screen.getByRole('combobox', { name: 'Scenario' })
     await waitFor(() => expect(picker).toHaveTextContent('Nominal Patrol'))
-    expect(screen.getByRole('option', { name: 'Wet Floor — Wheel Slip' })).toBeInTheDocument()
+    fireEvent.click(picker)
+    const choices = within(screen.getByRole('listbox', { name: 'Scenario' }))
+    expect(choices.getByRole('option', { name: 'Nominal Patrol' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(choices.getByRole('option', { name: 'Wet Floor — Wheel Slip' })).toBeInTheDocument()
+    fireEvent.keyDown(picker, { key: 'Escape' })
     const viewportFallback = await screen.findByText(/3D preview unavailable/)
     expect(viewportFallback.closest('.viewport-screen')).toContainElement(actions)
     expect(screen.getAllByRole('group', { name: 'Arena run controls' })).toHaveLength(1)
