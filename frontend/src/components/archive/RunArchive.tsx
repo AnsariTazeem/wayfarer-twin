@@ -40,6 +40,7 @@ interface RunArchiveProps {
   onSelectRun(runId: string): void
   onOpenReplay(run: RunDetail): void
   onExport?(runId: string): void
+  onDownload?(runId: string, filename: string): Promise<void>
   onDeleteRun(runId: string): Promise<void> | void
 }
 
@@ -69,12 +70,18 @@ export function RunArchive({
   onSelectRun,
   onOpenReplay,
   onExport,
+  onDownload,
   onDeleteRun,
 }: RunArchiveProps) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ArchiveFilter>('all')
   const [requestedPage, setPage] = useState(1)
   const [removal, setRemoval] = useState<Removal | null>(null)
+  const [exportRequest, setExportRequest] = useState<
+    | { runId: string; status: 'loading' }
+    | { runId: string; status: 'error'; message: string }
+    | null
+  >(null)
   const keepButton = useRef<HTMLButtonElement>(null)
   const deleteButton = useRef<HTMLButtonElement>(null)
   const runs = list.runs
@@ -113,6 +120,21 @@ export function RunArchive({
   useEffect(() => {
     if (needsFocus) keepButton.current?.focus()
   }, [needsFocus])
+
+  async function download(runId: string) {
+    if (!onDownload || exportRequest?.status === 'loading') return
+    setExportRequest({ runId, status: 'loading' })
+    try {
+      await onDownload(runId, archiveExport(runId).filename)
+      setExportRequest(null)
+    } catch {
+      setExportRequest({
+        runId,
+        status: 'error',
+        message: 'Could not download this recording. Try again.',
+      })
+    }
+  }
 
   function cancelRemoval() {
     setRemoval(null)
@@ -303,17 +325,28 @@ export function RunArchive({
                   <Play size={16} aria-hidden="true" />
                   {openingShownRun ? 'Opening replay.' : 'Open replay'}
                 </button>
-                <a
-                  href={deletingShownRun ? undefined : archiveExport(shown.id).href}
-                  download={archiveExport(shown.id).filename}
-                  aria-disabled={deletingShownRun || undefined}
-                  onClick={() => {
-                    if (!deletingShownRun) onExport?.(shown.id)
-                  }}
-                >
-                  <Download size={16} aria-hidden="true" />
-                  Export JSON
-                </a>
+                {onDownload ? (
+                  <button
+                    type="button"
+                    disabled={deletingShownRun || exportRequest?.status === 'loading'}
+                    onClick={() => void download(shown.id)}
+                  >
+                    <Download size={16} aria-hidden="true" />
+                    {exportRequest?.status === 'loading' ? 'Exporting.' : 'Export JSON'}
+                  </button>
+                ) : (
+                  <a
+                    href={deletingShownRun ? undefined : archiveExport(shown.id).href}
+                    download={archiveExport(shown.id).filename}
+                    aria-disabled={deletingShownRun || undefined}
+                    onClick={() => {
+                      if (!deletingShownRun) onExport?.(shown.id)
+                    }}
+                  >
+                    <Download size={16} aria-hidden="true" />
+                    Export JSON
+                  </a>
+                )}
                 <button
                   type="button"
                   ref={deleteButton}
@@ -325,6 +358,9 @@ export function RunArchive({
                   Delete run
                 </button>
               </div>
+              {exportRequest?.status === 'error' && exportRequest.runId === shown.id && (
+                <p role="alert">{exportRequest.message}</p>
+              )}
               {shownReplayRequest?.status === 'error' && (
                 <p role="alert">{shownReplayRequest.message}</p>
               )}

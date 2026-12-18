@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { api } from '../../lib/api'
+import { api as localApi, type SimulatorApi } from '../../lib/api'
 import type { ArchiveDetailState, ArchiveListState } from './RunArchive'
 
 interface Selection {
@@ -14,7 +14,7 @@ function messageFor(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
 
-export function useRunArchive() {
+export function useRunArchive(api: SimulatorApi = localApi, enabled = true) {
   const [list, setList] = useState<ArchiveListState>({ status: 'loading' })
   const [selection, setSelection] = useState<Selection>(NO_SELECTION)
   const selectedId = useRef<string | null>(null)
@@ -50,10 +50,11 @@ export function useRunArchive() {
         }
       }
     },
-    [clearSelection],
+    [api, clearSelection],
   )
 
   useEffect(() => {
+    if (!enabled) return
     alive.current = true
     let cancelled = false
     queueMicrotask(() => {
@@ -65,7 +66,7 @@ export function useRunArchive() {
       listVersion.current += 1
       detailVersion.current += 1
     }
-  }, [refresh])
+  }, [enabled, refresh])
 
   async function select(runId: string) {
     const version = ++detailVersion.current
