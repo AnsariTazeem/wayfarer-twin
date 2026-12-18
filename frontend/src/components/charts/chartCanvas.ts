@@ -8,6 +8,7 @@ export type PlotColor =
 export interface ChartSeries {
   id: string
   label: string
+  shortLabel?: string
   unit: string
   color: PlotColor
   axis?: Axis
@@ -180,6 +181,7 @@ export function drawPlot(
   height: number,
   palette: Palette,
   markLiveSample = false,
+  compact = false,
 ): void {
   context.clearRect(0, 0, width, height)
   if (width < 95 || height < 50 || plot.empty) return
@@ -192,6 +194,15 @@ export function drawPlot(
     const { ticks } = axis === 'right' && plot.right ? plot.right : plot.left
     return bottom - ((value - ticks[0]) / (ticks[ticks.length - 1] - ticks[0])) * gridHeight
   }
+  // In a shorter rail, thin the labelled ticks rather than shrinking their text.
+  const axisTicks = (ticks: number[]) => {
+    if (!compact || ticks.length <= 2) return ticks
+    const count = Math.min(ticks.length, Math.max(2, Math.floor(gridHeight / 14) + 1))
+    return Array.from(
+      { length: count },
+      (_, index) => ticks[Math.round((index * (ticks.length - 1)) / (count - 1))],
+    )
+  }
   context.font = '11px ' + palette.font
   context.textBaseline = 'middle'
   context.fillStyle = palette.text
@@ -201,7 +212,7 @@ export function drawPlot(
   context.textAlign = 'right'
   context.fillText(plot.left.unit, left - 5, 6)
   context.beginPath()
-  for (const tick of plot.left.ticks) {
+  for (const tick of axisTicks(plot.left.ticks)) {
     const yy = y(tick, 'left')
     context.moveTo(left, yy)
     context.lineTo(right, yy)
@@ -211,7 +222,7 @@ export function drawPlot(
   if (plot.right) {
     context.textAlign = 'left'
     context.fillText(plot.right.unit, right + 5, 6)
-    for (const tick of plot.right.ticks)
+    for (const tick of axisTicks(plot.right.ticks))
       context.fillText(niceLabel(tick), right + 5, y(tick, 'right'))
   }
   context.textAlign = 'left'
@@ -233,6 +244,7 @@ export function drawPlot(
       marks[at] === 3 ? palette.fault : marks[at] === 2 ? palette.warn : palette.text
     context.fillRect(at, PLOT_TOP, 2, marks[at] + 4)
   }
+  const thresholdLabels: Record<Axis, number[]> = { left: [], right: [] }
   for (const line of plot.thresholds) {
     const yy = y(line.value, line.axis)
     context.strokeStyle = palette[line.color]
@@ -243,11 +255,11 @@ export function drawPlot(
     context.lineTo(right, yy)
     context.stroke()
     context.textAlign = line.axis === 'left' ? 'left' : 'right'
-    context.fillText(
-      line.label,
-      line.axis === 'left' ? left + 4 : right - 4,
-      Math.max(PLOT_TOP + 7, yy - 6),
-    )
+    const labelY = Math.max(PLOT_TOP + 7, yy - 6)
+    if (!compact || thresholdLabels[line.axis].every((value) => Math.abs(value - labelY) >= 12)) {
+      context.fillText(line.label, line.axis === 'left' ? left + 4 : right - 4, labelY)
+      thresholdLabels[line.axis].push(labelY)
+    }
   }
   context.lineWidth = 1.6
   context.lineJoin = 'round'

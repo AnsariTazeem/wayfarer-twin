@@ -260,3 +260,51 @@
   font-family: var(--font-data);
   color: var(--text-quiet);
 }
+
+/* Three readable plots on the fitted rail, sharing the normal inspection and seek model. */
+.mission-charts--compact {
+  gap: var(--space-1);
+}
+
+.mission-charts--compact .signal-chart {
+  gap: 2px;
+  padding-block-start: var(--space-1);
+}
+
+.mission-charts--compact .signal-chart:first-child {
+  padding-block-start: 0;
+}
+
+.mission-charts--compact .signal-chart__plot,
+.mission-charts--compact .signal-chart__empty {
+  block-size: clamp(3.75rem, calc(19dvh - 2.1875rem), 8.25rem);
+}
+
+.mission-charts--compact .signal-chart__summary {
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  column-gap: var(--space-1);
+}
+
+.mission-charts--compact .signal-chart__reading {
+  display: grid;
+  justify-content: start;
+  align-content: start;
+}
+
+.mission-charts--compact .signal-chart__reading dt {
+  gap: var(--space-1);
+}
+
+.mission-charts--compact .signal-chart__reading dd {
+  margin: 0;
+  text-align: start;
+}
+
+.mission-charts--compact .signal-chart__sample {
+  width: 0.65rem;
+}
+
+.mission-charts--compact .signal-chart__tooltip {
+  z-index: 4;
+}

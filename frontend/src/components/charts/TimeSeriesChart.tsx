@@ -41,6 +41,7 @@ export interface SeriesChartData {
 }
 
 interface TimeSeriesChartProps extends SeriesChartData {
+  compact?: boolean
   inspection?: ChartInspection
   tooltipSeries?: readonly ChartSeries[]
   title: string
@@ -62,6 +63,7 @@ function reading(value: number | null | undefined, unit: string) {
 /** Render the plot only on data, appearance or size changes; the shared playhead is a cheap DOM overlay. */
 export function TimeSeriesChart({
   title,
+  compact = false,
   icon: Icon,
   series,
   inspection,
@@ -161,7 +163,7 @@ export function TimeSeriesChart({
       if (surface.height !== py) surface.height = py
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
       const current = cursorInput.current
-      if (current) drawPlot(context, current.plot, width, height, palette, !current.replay)
+      if (current) drawPlot(context, current.plot, width, height, palette, !current.replay, compact)
       syncCursor()
     }
     drawRef.current = draw
@@ -174,7 +176,7 @@ export function TimeSeriesChart({
       observer?.disconnect()
       if (!observer) window.removeEventListener('resize', draw)
     }
-  }, [plot.empty, resolved])
+  }, [plot.empty, resolved, compact])
 
   const pointerTime = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -286,7 +288,10 @@ export function TimeSeriesChart({
           const value = chosen ? line.read(chosen) : undefined
           return (
             <div key={line.id} className="signal-chart__reading">
-              <dt>
+              <dt
+                aria-label={compact && line.shortLabel ? line.label : undefined}
+                title={compact ? line.label : undefined}
+              >
                 <span
                   className={'signal-chart__sample signal-chart__' + line.color}
                   style={{
@@ -294,7 +299,7 @@ export function TimeSeriesChart({
                   }}
                   aria-hidden="true"
                 />
-                {line.label}
+                {compact ? (line.shortLabel ?? line.label) : line.label}
               </dt>
               <dd data-missing={!validReading(value)}>{reading(value, line.unit)}</dd>
             </div>

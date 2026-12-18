@@ -177,9 +177,8 @@ describe('App', () => {
     expect(await screen.findByRole('option', { name: 'Nominal Patrol' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Wet Floor — Wheel Slip' })).toBeInTheDocument()
     const viewportFallback = await screen.findByText(/3D preview unavailable/)
-    expect(
-      actions.compareDocumentPosition(viewportFallback) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    expect(viewportFallback.closest('.viewport-screen')).toContainElement(actions)
+    expect(screen.getAllByRole('group', { name: 'Arena run controls' })).toHaveLength(1)
 
     const socket = FakeWebSocket.instances[0]
     expect(socket.url).toMatch(/\/ws\/live$/)
@@ -204,7 +203,7 @@ describe('App', () => {
 
     const stage = screen.getByRole('region', { name: 'Rover arena' })
     const arena = screen.getByTestId('twin-stage')
-    expect(screen.getByRole('region', { name: 'Current readings' })).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Detailed telemetry' })).toBeVisible()
     fireEvent.click(within(stage).getByRole('button', { name: 'Replay' }))
     const archive = within(screen.getByRole('dialog', { name: 'Saved runs' }))
     fireEvent.click(await archive.findByRole('button', { name: /Nominal Patrol/ }))
@@ -215,11 +214,10 @@ describe('App', () => {
     expect(screen.getByTestId('twin-stage')).toBe(arena)
 
     const inspector = within(screen.getByRole('complementary', { name: 'Run inspector' }))
-    const signal = inspector.getByRole('combobox', { name: 'Signal' })
-    expect(signal).toHaveValue('Tracking Error')
-    fireEvent.change(signal, { target: { value: 'Power & Thermal' } })
-    expect(signal).toHaveValue('Power & Thermal')
-    expect(inspector.getByText('Battery charge')).toBeVisible()
+    for (const title of ['Tracking Error', 'Velocity', 'Power & Thermal']) {
+      expect(inspector.getByRole('figure', { name: title })).toBeVisible()
+    }
+    expect(inspector.queryByRole('combobox', { name: 'Signal' })).not.toBeInTheDocument()
     fireEvent.click(inspector.getByRole('button', { name: 'All instruments' }))
     expect(screen.getByRole('dialog', { name: 'Instruments' })).toBeVisible()
   })
@@ -355,14 +353,14 @@ describe('App', () => {
     const events = within(screen.getByTestId('event-feed'))
     fireEvent.click(events.getByRole('button', { name: /Run started/u }))
     expect(screen.getByText('t = 0.00 s')).toBeInTheDocument()
-    expect(playback.getByRole('button', { name: 'Play' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled()
     fireEvent.click(playback.getByRole('button', { name: 'Next frame' }))
     expect(screen.getByText('t = 0.05 s')).toBeInTheDocument()
     const theme = screen.getByRole('combobox', { name: 'Theme' })
     fireEvent.change(theme, { target: { value: 'light' } })
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
     expect(screen.getByText('t = 0.05 s')).toBeInTheDocument()
-    expect(playback.getByRole('button', { name: 'Play' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled()
     fireEvent.change(theme, { target: { value: 'system' } })
     fireEvent.change(playback.getByRole('combobox', { name: 'Playback speed' }), {
       target: { value: '4' },

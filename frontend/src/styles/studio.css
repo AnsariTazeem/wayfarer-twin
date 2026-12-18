@@ -406,32 +406,8 @@
   margin: 0 var(--studio-gutter) var(--studio-gutter);
 }
 
-[data-fitted] .studio-chart-section .signal-chart {
-  border: 0;
-  padding: 0;
-}
-
-[data-fitted] .studio-chart-section .signal-chart__plot {
-  block-size: clamp(5rem, 19dvh, 10rem);
-}
-
-.studio-channel {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--type-caption);
-}
-
-.studio-channel select {
-  width: 100%;
-  min-block-size: 2rem;
-  border: var(--studio-rule);
-  border-radius: var(--radius-control);
-  background: var(--surface-panel);
-  color: var(--text-main);
-  padding-inline: var(--space-2);
+[data-fitted] .studio-chart-section > .panel-heading {
+  padding-block: var(--studio-gutter) var(--space-2);
 }
 
 .studio-rail-more,
@@ -449,31 +425,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.studio-readings h2 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--type-body);
-}
-
-.studio-readings dl {
-  display: grid;
-  gap: var(--space-1);
-  margin-block-end: var(--space-3);
-  font-size: var(--type-small);
-}
-
-.studio-readings dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.studio-readings dt {
-  color: var(--text-secondary);
-}
-
-.studio-readings dd {
-  font-family: var(--font-data);
-  font-variant-numeric: tabular-nums;
+[data-fitted] .studio-readings {
+  padding-block: var(--space-2);
 }
 
 .studio-dialog {

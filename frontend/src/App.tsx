@@ -19,7 +19,6 @@ import { RunArchive, useRunArchive, type ArchiveReplayRequest } from './componen
 import { MissionCharts } from './components/charts/MissionCharts'
 import { MissionActions, MissionControls } from './components/mission/MissionControls'
 import { TelemetryHud } from './components/mission/TelemetryHud'
-import { formatMetric } from './components/mission/missionModel'
 import { EventFeed, EventLocation } from './components/mission/EventFeed'
 import { useMissionControls } from './components/mission/useMissionControls'
 import { TwinViewport } from './components/TwinViewport'
@@ -138,7 +137,8 @@ function Viewport({
   world,
   replayView,
   locatedFrame,
-}: PaneProps & { locatedFrame: FrameIdentity | null }) {
+  overlayActions,
+}: PaneProps & { locatedFrame: FrameIdentity | null; overlayActions?: ReactNode }) {
   const raw = useSyncExternalStore(store.subscribeRaw, store.getRaw)
   const source = replayView ?? selectLiveDisplay(raw, world)
   return (
@@ -150,6 +150,7 @@ function Viewport({
       revealCount={source.visibleCount}
       replay={source.replay}
       locatedFrame={locatedFrame}
+      overlayActions={overlayActions}
     />
   )
 }
@@ -581,7 +582,6 @@ export default function App() {
             <a className="studio-setup-link" href="#studio-setup">
               Run controls <ArrowDown aria-hidden="true" size={14} />
             </a>
-            <MissionActions control={control} />
           </header>
           <div className="studio-viewport">
             <Viewport
@@ -589,6 +589,12 @@ export default function App() {
               world={world}
               replayView={replayView}
               locatedFrame={selected?.located ? selected.frame : null}
+              overlayActions={
+                <MissionActions
+                  control={control}
+                  replayControls={{ store: replay, state: replayState }}
+                />
+              }
             />
             {fitted && selected?.origin === 'timeline' ? (
               <div className="studio-timeline-location">{location}</div>
@@ -706,31 +712,7 @@ export default function App() {
             />
           </section>
           {fitted ? (
-            <section className="studio-section studio-readings" aria-label="Current readings">
-              <h2>Current readings</h2>
-              <dl>
-                <div>
-                  <dt>Speed</dt>
-                  <dd>
-                    {formatMetric(displayFrame?.velocity.v, 2)}
-                    {displayFrame ? ' m/s' : ''}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Charge</dt>
-                  <dd>
-                    {formatMetric(displayFrame?.sensors.battery.socPct, 1)}
-                    {displayFrame ? '%' : ''}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Temp.</dt>
-                  <dd>
-                    {formatMetric(displayFrame?.sensors.battery.temperatureC, 1)}
-                    {displayFrame ? ' °C' : ''}
-                  </dd>
-                </div>
-              </dl>
+            <section className="studio-section studio-readings" aria-label="Detailed telemetry">
               <button
                 className="button button-secondary"
                 type="button"
