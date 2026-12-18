@@ -17,7 +17,12 @@ import './components/workspace-controls.css'
 import { PlaybackBar } from './components/PlaybackBar'
 import { RunArchive, useRunArchive, type ArchiveReplayRequest } from './components/archive'
 import { MissionCharts } from './components/charts/MissionCharts'
-import { MissionActions, MissionControls, MissionSetup } from './components/mission/MissionControls'
+import {
+  MissionActions,
+  MissionControls,
+  MissionSetup,
+  type CanvasReplayNotice,
+} from './components/mission/MissionControls'
 import { ScenarioLibraryFooter } from './components/mission/ScenarioLibrary'
 import { TelemetryHud } from './components/mission/TelemetryHud'
 import { formatMetric } from './components/mission/missionModel'
@@ -237,12 +242,18 @@ export default function App() {
   const archive = useRunArchive()
   const refreshArchive = archive.refresh
   const [replayRequest, setReplayRequest] = useState<ArchiveReplayRequest | null>(null)
-  const replayLoad = useRef<{ version: number; runId: string | null }>({ version: 0, runId: null })
+  const [canvasReplayNotice, setCanvasReplayNotice] = useState<CanvasReplayNotice | null>(null)
+  const replayLoad = useRef<{
+    version: number
+    runId: string | null
+    intent: 'archive' | 'latest' | null
+  }>({ version: 0, runId: null, intent: null })
   const archiveDialog = useRef<HTMLDialogElement>(null)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const showArchive = () => {
     const dialog = archiveDialog.current
     if (!dialog || dialog.open) return
+    cancelReplayLoad()
     dialog.showModal()
     setArchiveOpen(true)
   }
@@ -292,9 +303,11 @@ export default function App() {
   }, [loadCatalog])
 
   const handleStart = async (input: StartRunRequest) => {
+    cancelReplayLoad()
     await api.startRun(input)
   }
   const handleStop = async () => {
+    cancelReplayLoad()
     await api.stopRun()
   }
   const handleSpeed = async (speed: number) => {
@@ -304,8 +317,47 @@ export default function App() {
     store.confirmLiveSpeed(id, result.speed)
   }
   const cancelReplayLoad = () => {
-    replayLoad.current = { version: replayLoad.current.version + 1, runId: null }
+    replayLoad.current = { version: replayLoad.current.version + 1, runId: null, intent: null }
     setReplayRequest(null)
+    setCanvasReplayNotice(null)
+  }
+  const openLatestReplay = async () => {
+    if (replayLoad.current.intent === 'latest' || archiveDialog.current?.open) return
+    const version = replayLoad.current.version + 1
+    replayLoad.current = { version, runId: null, intent: 'latest' }
+    setCanvasReplayNotice({ status: 'loading', message: 'Loading latest replay…' })
+    const current = () => replayLoad.current.version === version
+    try {
+      // The archive endpoint orders completed recordings newest-first and hides the active run.
+      const latest = (await api.listRuns()).find((run) => run.status !== 'running')
+      if (!current()) return
+      if (!latest) {
+        setCanvasReplayNotice({ status: 'empty', message: 'No saved runs to replay yet.' })
+        return
+      }
+      replayLoad.current.runId = latest.id
+      const [detail, frames] = await Promise.all([api.getRun(latest.id), api.getFrames(latest.id)])
+      if (!current()) return
+      if (detail.id !== latest.id) throw new Error('The saved details do not match the latest run.')
+      const saved = makeReplaySource(detail, frames)
+      if (saved.frames.length === 0 || saved.durationS <= 0) {
+        throw new Error('No playable telemetry was saved for this run.')
+      }
+      setSelection(null)
+      replay.load(saved)
+      store.setViewMode('replay')
+      setCanvasReplayNotice(null)
+      arenaRegion.current?.focus({ preventScroll: true })
+    } catch (error) {
+      if (current()) {
+        setCanvasReplayNotice({
+          status: 'error',
+          message: 'Latest replay unavailable: ' + describeError(error),
+        })
+      }
+    } finally {
+      if (current()) replayLoad.current = { version, runId: null, intent: null }
+    }
   }
   const handleMode = (mode: ViewMode) => {
     if (mode === 'live') {
@@ -313,14 +365,8 @@ export default function App() {
       cancelReplayLoad()
       replay.pause()
       store.setViewMode('live')
-      return
-    }
-    if (store.getRaw().viewMode === 'replay') return
-    if (replay.getSnapshot().source) {
-      store.setViewMode('replay')
-      arenaRegion.current?.focus()
-    } else {
-      showArchive()
+    } else if (store.getRaw().viewMode !== 'replay') {
+      void openLatestReplay()
     }
   }
   const retryCatalog = () => {
@@ -357,7 +403,7 @@ export default function App() {
   const openArchiveReplay = async (detail: RunDetail) => {
     if (!archive.isSelected(detail.id)) return
     const version = replayLoad.current.version + 1
-    replayLoad.current = { version, runId: detail.id }
+    replayLoad.current = { version, runId: detail.id, intent: 'archive' }
     setReplayRequest({ status: 'loading', runId: detail.id })
     const current = () =>
       Boolean(archiveDialog.current?.open) &&
@@ -382,7 +428,9 @@ export default function App() {
         })
       }
     } finally {
-      if (replayLoad.current.version === version) replayLoad.current.runId = null
+      if (replayLoad.current.version === version) {
+        replayLoad.current = { version, runId: null, intent: null }
+      }
     }
   }
 
@@ -593,6 +641,7 @@ export default function App() {
                 <MissionActions
                   control={control}
                   replayControls={{ store: replay, state: replayState }}
+                  canvasReplayNotice={canvasReplayNotice}
                   fitButton={fitButton}
                 />
               )}
