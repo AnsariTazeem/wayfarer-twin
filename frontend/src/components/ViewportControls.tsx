@@ -1,4 +1,4 @@
-import { Box, ChevronDown, Focus, Layers, Move, Scan } from 'lucide-react'
+import { Box, ChevronDown, Focus, Layers, Scan, ZoomIn, ZoomOut } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 
 import type { CameraPreset } from '../three/cameraPresets'
@@ -9,7 +9,6 @@ const CAMERAS = [
   ['overview', 'Overview', 'Look across the whole arena', Box],
   ['top', 'Top-down', 'Look down on the arena', Scan],
   ['chase', 'Chase', 'Follow the displayed rover', Focus],
-  ['free', 'Pan & zoom', 'Pan or zoom while keeping the current angle', Move],
 ] as const
 
 const LAYER_HINTS: Record<Layer, string> = {
@@ -23,6 +22,9 @@ const LAYER_HINTS: Record<Layer, string> = {
 interface ViewportControlsProps {
   camera: CameraPreset
   layers: LayerState
+  zoomed: boolean
+  stageId: string
+  onToggleZoom(): void
   onCameraChange(camera: CameraPreset): void
   onLayerToggle(layer: Layer): void
 }
@@ -30,6 +32,9 @@ interface ViewportControlsProps {
 export function ViewportControls({
   camera,
   layers,
+  zoomed,
+  stageId,
+  onToggleZoom,
   onCameraChange,
   onLayerToggle,
 }: ViewportControlsProps) {
@@ -70,6 +75,20 @@ export function ViewportControls({
             ))}
           </div>
         </fieldset>
+        <button
+          className="viewport-zoom"
+          type="button"
+          aria-controls={stageId}
+          onClick={onToggleZoom}
+          title={zoomed ? 'Restore the original framing' : 'Zoom in to pan the arena'}
+        >
+          {zoomed ? (
+            <ZoomOut size={16} aria-hidden="true" />
+          ) : (
+            <ZoomIn size={16} aria-hidden="true" />
+          )}
+          {zoomed ? 'Reset view' : 'Zoom in'}
+        </button>
         <button
           className="viewport-layers-trigger"
           type="button"

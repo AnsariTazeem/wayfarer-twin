@@ -8,6 +8,21 @@
 .studio-viewport .twin-stage {
   height: var(--studio-scene-height, clamp(320px, 55svh, 720px));
 }
+.twin-stage[data-inspection] canvas {
+  touch-action: manipulation;
+}
+.twin-stage[data-inspection='zoomed'] canvas,
+.twin-stage[data-inspection='dragging'] canvas {
+  cursor: grab;
+  touch-action: none;
+}
+.twin-stage[data-inspection='dragging'] canvas {
+  cursor: grabbing;
+}
+.twin-stage:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
 .viewport-located {
   position: absolute;
   inset-block-start: var(--space-3);
@@ -85,6 +100,7 @@
 }
 .viewport-camera-face,
 .viewport-layer,
+.viewport-zoom,
 .viewport-layers-trigger {
   display: inline-flex;
   align-items: center;
@@ -106,10 +122,13 @@
 .viewport-camera input:checked + .viewport-camera-face svg {
   color: var(--accent);
 }
+.viewport-zoom,
 .viewport-layers-trigger {
-  margin-inline-start: auto;
   cursor: pointer;
   background: transparent;
+}
+.viewport-zoom {
+  margin-inline-end: auto;
 }
 .viewport-layers-trigger[aria-expanded='true'] {
   color: var(--text-main);
@@ -124,6 +143,7 @@
 }
 .viewport-camera:hover .viewport-camera-face,
 .viewport-layer:hover,
+.viewport-zoom:hover,
 .viewport-layers-trigger:hover {
   background: var(--control-hover-surface);
   color: var(--text-main);
@@ -169,6 +189,7 @@
 @media (pointer: coarse) {
   .viewport-camera-face,
   .viewport-layer,
+  .viewport-zoom,
   .viewport-layers-trigger {
     min-block-size: 44px;
     min-inline-size: 44px;

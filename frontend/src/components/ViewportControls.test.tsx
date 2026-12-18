@@ -8,10 +8,14 @@ import { ViewportControls } from './ViewportControls'
 
 function Harness() {
   const [camera, setCamera] = useState<CameraPreset>('overview')
+  const [zoomed, setZoomed] = useState(false)
   const [layers, toggle] = useReducer(toggleLayer, DEFAULT_LAYERS)
   return (
     <ViewportControls
       camera={camera}
+      stageId="test-stage"
+      zoomed={zoomed}
+      onToggleZoom={() => setZoomed(!zoomed)}
       layers={layers}
       onCameraChange={setCamera}
       onLayerToggle={toggle}

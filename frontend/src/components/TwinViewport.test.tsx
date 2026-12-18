@@ -11,6 +11,8 @@ const stage = vi.hoisted(() => ({
   frame: vi.fn(),
   locate: vi.fn(),
   camera: vi.fn(),
+  zoom: vi.fn(),
+  pan: vi.fn(),
 }))
 vi.mock('../three/TwinStage', () => ({
   TwinStage: class {
@@ -35,6 +37,8 @@ vi.mock('../three/TwinStage', () => ({
     applyFrame = stage.frame
     applyReplay = stage.frame
     setCamera = stage.camera
+    setInspectionZoom = stage.zoom
+    panInspection = stage.pan
     setLocatedPose = stage.locate
     prepareReplayTrails() {}
     revealTrails() {}
@@ -91,4 +95,47 @@ it('highlights only the located sample in the existing 3D viewport', async () =>
   expect(await screen.findByRole('status')).toHaveTextContent('the WebGL context was lost')
   expect(container.querySelector('canvas')).toBeNull()
   expect(stage.dispose).toHaveBeenCalledTimes(1)
+})
+
+it('inspects about the double-click, pans only while zoomed and resets with either input', () => {
+  const { container } = render(<TwinViewport world={makeWorld()} frame={null} speed={1} />)
+  const surface = screen.getByRole('group', { name: 'Arena view' })
+  const canvas = container.querySelector('canvas')!
+  vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 10, 200, 100))
+  const down = () =>
+    fireEvent.pointerDown(canvas, {
+      pointerId: 2,
+      isPrimary: true,
+      button: 0,
+      clientX: 80,
+      clientY: 40,
+    })
+  const move = () =>
+    fireEvent.pointerMove(canvas, { pointerId: 2, isPrimary: true, clientX: 105, clientY: 60 })
+  down()
+  move()
+  expect(stage.pan).not.toHaveBeenCalled()
+  fireEvent.doubleClick(canvas, { clientX: 70, clientY: 85 })
+  expect(stage.zoom).toHaveBeenLastCalledWith(true, { x: 0.25, y: 0.75 })
+  expect(screen.getByRole('button', { name: 'Reset view' })).toBeVisible()
+  down()
+  move()
+  expect(stage.pan).toHaveBeenLastCalledWith(25, 20)
+  fireEvent.pointerCancel(canvas, { pointerId: 2 })
+  expect(surface).toHaveAttribute('data-inspection', 'zoomed')
+  fireEvent.doubleClick(canvas, { clientX: 150, clientY: 35 })
+  expect(stage.zoom).toHaveBeenLastCalledWith(false, undefined)
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+  fireEvent.keyDown(surface, { key: 'ArrowRight' })
+  expect(stage.pan).toHaveBeenLastCalledWith(-32, 0)
+  fireEvent.keyDown(surface, { key: 'Escape' })
+  expect(surface).toHaveAttribute('data-inspection', 'fit')
+  fireEvent.keyDown(surface, { key: 'Enter' })
+  fireEvent.click(screen.getByRole('radio', { name: 'Top-down' }))
+  expect(stage.zoom).toHaveBeenLastCalledWith(false, undefined)
+  expect(stage.camera.mock.lastCall?.[0]).toBe('top')
+  expect(screen.getByRole('button', { name: 'Zoom in' })).toHaveAttribute(
+    'aria-controls',
+    surface.id,
+  )
 })
