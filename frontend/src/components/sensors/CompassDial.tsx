@@ -4,6 +4,7 @@ import { formatHeading, waypointBearing } from './sensorMath'
 import './sensors.css'
 
 interface CompassDialProps {
+  compact?: boolean
   pose: Pose | null
   expectedPose: Pose | null
   odomPose: Pose | null
@@ -32,7 +33,13 @@ function readingArc(from: number, to: number): string | undefined {
   return `M ${start.x} ${start.y} A ${radius} ${radius} 0 0 ${delta < 0 ? 1 : 0} ${end.x} ${end.y}`
 }
 
-export function CompassDial({ pose, expectedPose, odomPose, target = null }: CompassDialProps) {
+export function CompassDial({
+  pose,
+  expectedPose,
+  odomPose,
+  target = null,
+  compact = false,
+}: CompassDialProps) {
   const bearing = waypointBearing(pose, target)
   const readings = [
     { label: 'Observed', series: 'observed', theta: pose?.theta, length: 34 },
@@ -42,8 +49,15 @@ export function CompassDial({ pose, expectedPose, odomPose, target = null }: Com
   const arc = pose && bearing !== null ? readingArc(pose.theta, bearing) : undefined
   const targetDot = bearing !== null ? point(bearing, DIAL_RADIUS - 3) : null
   return (
-    <figure className="sensor-widget compass-dial">
-      <figcaption className="sensor-widget__title">Heading compass</figcaption>
+    <figure className={'sensor-widget compass-dial' + (compact ? ' compass-dial--compact' : '')}>
+      {compact ? (
+        <figcaption className="compass-dial__current">
+          <span>Heading</span>
+          <strong>{formatHeading(pose?.theta)}</strong>
+        </figcaption>
+      ) : (
+        <figcaption className="sensor-widget__title">Heading compass</figcaption>
+      )}
       <div className="compass-dial__body">
         <svg viewBox="0 0 120 120" role="img" aria-label="Heading compass, north is zero degrees">
           <circle className="compass-dial__ring" cx={CENTER} cy={CENTER} r={DIAL_RADIUS} />
@@ -89,21 +103,23 @@ export function CompassDial({ pose, expectedPose, odomPose, target = null }: Com
           })}
           <circle className="compass-dial__center" cx={CENTER} cy={CENTER} r={3} />
         </svg>
-        <dl className="compass-dial__readings">
-          {readings.map(({ series, label, theta }) => (
-            <div key={series}>
-              <dt>
-                <i data-series={series} aria-hidden="true" />
-                {label}
-              </dt>
-              <dd>{formatHeading(theta)}</dd>
+        {!compact && (
+          <dl className="compass-dial__readings">
+            {readings.map(({ series, label, theta }) => (
+              <div key={series}>
+                <dt>
+                  <i data-series={series} aria-hidden="true" />
+                  {label}
+                </dt>
+                <dd>{formatHeading(theta)}</dd>
+              </div>
+            ))}
+            <div>
+              <dt>Target</dt>
+              <dd>{formatHeading(bearing ?? undefined)}</dd>
             </div>
-          ))}
-          <div>
-            <dt>Target</dt>
-            <dd>{formatHeading(bearing ?? undefined)}</dd>
-          </div>
-        </dl>
+          </dl>
+        )}
       </div>
     </figure>
   )

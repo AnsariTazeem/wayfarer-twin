@@ -466,26 +466,51 @@
   white-space: nowrap;
 }
 
-.studio-instruments .compass-dial {
+.studio-instruments > .panel-body {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  align-items: center;
   gap: var(--space-2);
+}
+
+.studio-instruments .compass-dial {
+  align-items: start;
+  gap: 0;
   padding: 0;
   border: 0;
 }
 
 .studio-instruments .compass-dial__body {
-  display: grid;
-  grid-template-columns: minmax(2.5rem, 4.75rem) minmax(0, 1fr);
-  gap: var(--space-2);
+  grid-row: 1;
+  gap: 0;
 }
 
-.studio-instruments .compass-dial__readings {
-  gap: 0;
+.studio-instruments .compass-dial__body > svg {
+  inline-size: 3.5rem;
+  max-inline-size: 100%;
+}
+
+.compass-dial__current {
+  display: grid;
+  justify-items: center;
+  color: var(--text-secondary);
+  font: var(--type-caption) / 1.2 var(--font-data);
+}
+
+.compass-dial__current strong {
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-instruments .button {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .studio-instrument-metrics {
   display: grid;
   gap: var(--space-1);
-  margin-block: var(--space-2);
+  margin: 0;
   font-size: var(--type-small);
 }
 
@@ -514,4 +539,16 @@
 
 [data-fitted] .studio-rail-more {
   padding-block: var(--space-2);
+}
+
+[data-fitted] .studio-path-key .track-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+@media (pointer: fine) {
+  [data-fitted] :is(.studio-rail-more, .studio-instruments) .button {
+    min-block-size: 2.25rem;
+  }
 }
