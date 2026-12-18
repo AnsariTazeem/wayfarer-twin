@@ -93,3 +93,12 @@ each gate. Keep this candidate unreleased until all required checks are verified
   Run Archive and a loaded replay, each in light and dark themes. The test used Windows Chrome
   159.0.8154.112 at 1440×900 with Intel ANGLE Direct3D11 and a disposable local archive. Automated
   snapshots supplement, but do not replace, manual keyboard and assistive-technology review.
+
+- **Native replay memory, application source `7e06afc`.** A disposable Nominal Patrol recording
+  (seed 23) completed 12 browser replay loops at 4× over 180.121 seconds in the same Chrome and GPU
+  configuration. The DevTools Protocol recorded JS heap, backing storage, DOM nodes, and listeners
+  after explicit garbage collection at the start, about every 30 seconds, and after the final pause.
+  JS heap rose from 10.79 MB before play to 11.86–12.00 MB across the active checkpoints and ended
+  at 11.77 MB paused. Active samples held 887 DOM nodes and 196 listeners; the final sample was
+  886 and 195. Backing storage stayed near 1.55 MB. The samples show no sustained JS heap or DOM
+  growth after the initial warm-up; they do not measure total process or GPU memory.
