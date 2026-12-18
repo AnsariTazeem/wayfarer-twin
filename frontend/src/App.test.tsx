@@ -144,12 +144,16 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Wayfarer Twin' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Mission Control' })).toBeInTheDocument()
     const tools = within(screen.getByRole('complementary', { name: 'Mission tools' }))
-    expect(tools.getByRole('button', { name: 'Start run' })).toBeDisabled()
+    expect(tools.queryByRole('button', { name: 'Start run' })).not.toBeInTheDocument()
+    expect(tools.queryByRole('group', { name: 'View mode' })).not.toBeInTheDocument()
     expect(tools.getByRole('region', { name: 'Event feed' })).toBeInTheDocument()
     const signals = within(screen.getByRole('complementary', { name: 'Run inspector' }))
     expect(signals.getByRole('region', { name: 'Telemetry timeline' })).toBeInTheDocument()
     expect(signals.getByRole('region', { name: 'Telemetry' })).toBeInTheDocument()
     const arena = within(screen.getByRole('region', { name: 'Rover arena' }))
+    const actions = arena.getByRole('group', { name: 'Arena run controls' })
+    expect(within(actions).getByRole('button', { name: 'Start run' })).toBeDisabled()
+    expect(within(actions).getByRole('button', { name: 'Replay' })).toBeInTheDocument()
     const controlsLink = arena.getByRole('link', { name: 'Run controls' })
     expect(controlsLink).toHaveAttribute(
       'href',
@@ -172,7 +176,10 @@ describe('App', () => {
 
     expect(await screen.findByRole('option', { name: 'Nominal Patrol' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Wet Floor — Wheel Slip' })).toBeInTheDocument()
-    expect(await screen.findByText(/3D preview unavailable/)).toBeInTheDocument()
+    const viewportFallback = await screen.findByText(/3D preview unavailable/)
+    expect(
+      actions.compareDocumentPosition(viewportFallback) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
 
     const socket = FakeWebSocket.instances[0]
     expect(socket.url).toMatch(/\/ws\/live$/)
@@ -216,7 +223,11 @@ describe('App', () => {
     act(() => {
       socket.emit({ type: 'run_started', run: activeRun })
     })
-    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
+    expect(
+      within(screen.getByRole('group', { name: 'Arena run controls' })).getByRole('button', {
+        name: 'Stop',
+      }),
+    ).toBeEnabled()
 
     const frame = makeFrame(5, { t: 0.25 })
     act(() => {

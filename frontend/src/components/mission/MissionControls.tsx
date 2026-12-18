@@ -4,11 +4,13 @@ import { formatMetric } from './missionModel'
 import type { MissionController } from './useMissionControls'
 import './mission.css'
 import './mission-desk.css'
+import './arena-actions.css'
 
 export function MissionActions({ control }: { control: MissionController }) {
   const {
     activeRun,
     replay,
+    onModeChange,
     busy,
     online,
     action,
@@ -18,10 +20,30 @@ export function MissionActions({ control }: { control: MissionController }) {
     start,
     stop,
   } = control
-  if (replay) return null
   return (
-    <div className="mission-actions">
-      {activeRun ? (
+    <div className="arena-run-actions" role="group" aria-label="Arena run controls">
+      <div role="group" aria-label="View mode" className="mission-switch">
+        <button
+          className="button"
+          type="button"
+          data-testid="nav-mission"
+          aria-pressed={!replay}
+          onClick={() => onModeChange('live')}
+        >
+          <Radio size={15} aria-hidden="true" />
+          Live
+        </button>
+        <button
+          className="button"
+          type="button"
+          aria-pressed={replay}
+          onClick={() => onModeChange('replay')}
+        >
+          <History size={15} aria-hidden="true" />
+          Replay
+        </button>
+      </div>
+      {replay ? null : activeRun ? (
         <button
           className="button button-secondary"
           type="button"
@@ -53,7 +75,6 @@ export function MissionControls({ control }: { control: MissionController }) {
     catalogState,
     activeRun,
     stale,
-    onModeChange,
     onRetryCatalog,
     selected,
     setChosenScenario,
@@ -73,27 +94,6 @@ export function MissionControls({ control }: { control: MissionController }) {
   } = control
   return (
     <div className="mission-controls mission-desk">
-      <div role="group" aria-label="View mode" className="mission-switch">
-        <button
-          className="button"
-          type="button"
-          data-testid="nav-mission"
-          aria-pressed={!replay}
-          onClick={() => onModeChange('live')}
-        >
-          <Radio size={15} aria-hidden="true" />
-          Live
-        </button>
-        <button
-          className="button"
-          type="button"
-          aria-pressed={replay}
-          onClick={() => onModeChange('replay')}
-        >
-          <History size={15} aria-hidden="true" />
-          Replay
-        </button>
-      </div>
       {!replay ? (
         <>
           <div className="mission-run-status">

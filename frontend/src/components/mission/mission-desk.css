@@ -2,29 +2,6 @@
 .mission-desk {
   gap: var(--space-3);
 }
-.mission-desk .mission-switch {
-  gap: 0;
-  border: 0;
-  border-bottom: 1px solid var(--line-subtle);
-  border-radius: 0;
-  padding: 0;
-  background: none;
-}
-.mission-desk .mission-switch .button {
-  justify-content: center;
-  min-height: 38px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-}
-.mission-desk .mission-switch .button[aria-pressed='true'] {
-  border-bottom-color: currentColor;
-  color: var(--accent);
-  background: none;
-}
-.mission-desk .mission-switch .button:hover {
-  background: var(--control-hover-surface);
-}
 .mission-desk .mission-run-status {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -80,10 +57,6 @@
   color: var(--text-main);
   background: var(--control-hover-surface);
 }
-.mission-desk + .mission-actions > .button {
-  justify-content: center;
-  width: 100%;
-}
 .mission-catalog-dialog .mission-catalog {
   gap: 0 var(--space-5);
 }
@@ -123,7 +96,6 @@
   align-self: start;
 }
 @media (pointer: coarse) {
-  .mission-desk .mission-switch .button,
   .scenario-briefing summary {
     min-height: 44px;
   }
