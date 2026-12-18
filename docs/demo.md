@@ -70,6 +70,6 @@ background. **Back to arena** returns to the live view.
   simulation to resume.
 
 For a replay screenshot, pause on a meaningful frame and include the arena, path legend and
-charts. For an archive screenshot, open a saved run and include its events and export action.
+charts. See the [1440 × 900 Wheel Slip capture](media/wayfarer-replay-light.png). For an archive screenshot, open a saved run and include its events and export action.
 Capture only locally generated simulation data. The [API reference](api.md#export-bundle) describes
 the export contents.

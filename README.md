@@ -20,6 +20,8 @@ on the same simulation timeline so you can see what happened and what changed.
 No physical hardware, robot connection or real-world benchmark is required.
 Follow the [three-minute demo walkthrough](docs/demo.md) to see the investigation flow on your own computer.
 
+![Paused Wheel Slip replay with the 3D rover, instrument rail and aligned telemetry charts](docs/media/wayfarer-replay-light.png)
+
 ## Try a scenario
 
 | Scenario | What changes | What to look for |
