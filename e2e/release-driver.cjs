@@ -56,8 +56,13 @@ async function launchRelease(channel, { driverPath, binary } = {}) {
   const stop = async () => {
     if (child.exitCode === null && child.signalCode === null && child.pid)
       child.kill();
-    await Promise.race([exited, sleep(1500, undefined, { ref: false })]);
     lines.close();
+    // Firefox can inherit the driver's pipes while starting a session. Do
+    // not let an orphan in the disposable runner keep Node alive.
+    child.stdout.destroy();
+    child.stderr.destroy();
+    await Promise.race([exited, sleep(1500, undefined, { ref: false })]);
+    child.unref();
   };
   try {
     const port = await new Promise((resolve, reject) => {
@@ -85,13 +90,27 @@ async function launchRelease(channel, { driverPath, binary } = {}) {
     });
     const origin = "http://127.0.0.1:" + port;
     const request = async (method, route, body) => {
-      const response = await fetch(origin + route, {
-        method,
-        headers: { "content-type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(12_000),
-      });
-      const { value } = await response.json();
+      const starting = method === "POST" && route === "/session";
+      const timeout = starting && channel === "firefox" ? 60_000 : 12_000;
+      const operation = starting ? "session startup" : "session command";
+      let response, payload;
+      try {
+        response = await fetch(origin + route, {
+          method,
+          headers: { "content-type": "application/json" },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: AbortSignal.timeout(timeout),
+        });
+        payload = await response.json();
+      } catch (error) {
+        if (error?.name === "AbortError" || error?.name === "TimeoutError")
+          throw new Error(
+            driver + " " + operation + " timed out after " + timeout / 1000 + " s",
+            { cause: error },
+          );
+        throw error;
+      }
+      const { value } = payload;
       if (!response.ok)
         throw new Error(value?.error || "WebDriver HTTP " + response.status);
       return value;
