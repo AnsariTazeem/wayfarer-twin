@@ -38,6 +38,8 @@ Chromium; it is functional, **not** a hardware performance result.
 
 ## Browser compatibility matrix
 
+See [recorded local coverage](coverage.md) for measured rows and limits.
+
 Install the Playwright-managed Firefox with `npx playwright install firefox` and have Chrome and Edge
 available locally. The Chrome and Edge entries use the installed release channels; the Firefox entry uses Playwright's Firefox build, not a separate consumer Firefox install. The separate coverage run is intentionally opt-in because it starts and archives
 real simulations. It has 144 cases per browser: six scenarios × live/replay × 0.5×/1×/2×/4× ×
