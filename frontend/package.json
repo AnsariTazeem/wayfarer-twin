@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "gen:types": "node scripts/gen-types.mjs"
+    "gen:types": "node scripts/gen-types.mjs",
+    "test:e2e": "node ../e2e/verify.cjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "5.3.1",
@@ -35,6 +36,7 @@
     "globals": "^17.15.0",
     "jsdom": "^29.1.1",
     "json-schema-to-typescript": "^16.0.0",
+    "playwright": "1.66.1",
     "prettier": "^3.4.2",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.76.0",
