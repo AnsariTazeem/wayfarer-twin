@@ -54,7 +54,10 @@ export function TelemetryHud({
         />
         <dl className="rail-route">
           <div className="rail-heading">
-            <dt>Heading</dt>
+            <dt>
+              <span className="compass-key compass-key--heading" aria-hidden="true" />
+              Heading
+            </dt>
             <dd>{formatHeading(frame?.pose.theta)}</dd>
           </div>
           <div className="rail-target">
@@ -62,7 +65,10 @@ export function TelemetryHud({
             <dd>{target?.name ?? (frame ? 'Waypoint ' + frame.targetWaypoint : 'No target')}</dd>
           </div>
           <div className="rail-bearing">
-            <dt>Bearing</dt>
+            <dt>
+              <span className="compass-key compass-key--bearing" aria-hidden="true" />
+              Bearing
+            </dt>
             <dd>{formatHeading(bearing ?? undefined)}</dd>
           </div>
           <div className="rail-state" data-state={frame?.status}>

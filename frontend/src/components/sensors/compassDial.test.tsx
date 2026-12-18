@@ -44,6 +44,50 @@ it('shows the three headings and the target arc without retaining a stale target
   expect(screen.getAllByText('—')).toHaveLength(4)
 })
 
+it('gives rover heading and waypoint bearing separate shapes on the compact route dial', () => {
+  const east = makePose({ x: 0, y: 0, theta: 0 })
+  const target = { x: 0, y: 2, name: 'Dock' }
+  const view = render(
+    <CompassDial compact pose={east} expectedPose={east} odomPose={east} target={target} />,
+  )
+  const dial = screen.getByRole('img', { name: /north is zero degrees/ })
+  for (const cardinal of ['N', 'E', 'S', 'W']) {
+    expect(within(dial).getByText(cardinal)).toBeInTheDocument()
+  }
+  expect(dial.querySelectorAll('.compass-dial__tick[data-cardinal]')).toHaveLength(4)
+  expect(dial.querySelector('.compass-dial__heading-arrow')).toHaveAttribute(
+    'transform',
+    'rotate(90 60 60)',
+  )
+  expect(dial.querySelector('.compass-dial__target-marker')).toHaveAttribute(
+    'transform',
+    'translate(60 19)',
+  )
+  expect(dial.querySelectorAll('.compass-dial__needle')).toHaveLength(0)
+
+  view.rerender(
+    <CompassDial
+      compact
+      pose={{ ...east, theta: Math.PI / 2 }}
+      expectedPose={null}
+      odomPose={null}
+      target={target}
+    />,
+  )
+  expect(dial.querySelector('.compass-dial__heading-arrow')).toHaveAttribute(
+    'transform',
+    'rotate(0 60 60)',
+  )
+  expect(dial.querySelector('.compass-dial__target-marker')).toBeInTheDocument()
+
+  view.rerender(
+    <CompassDial compact pose={null} expectedPose={null} odomPose={null} target={target} />,
+  )
+  expect(dial.querySelector('.compass-dial__heading-arrow')).toBeNull()
+  expect(dial.querySelector('.compass-dial__target-marker')).toBeNull()
+  expect(within(dial).getByText('N')).toBeInTheDocument()
+})
+
 it('uses one supplied frame for all poses and labels elevated deviation without relying on colour', () => {
   const view = render(<DeviationPanel frame={null} />)
   expect(screen.getAllByText('No reading')).toHaveLength(3)
