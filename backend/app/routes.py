@@ -107,11 +107,11 @@ async def run_detail(run_id: str, request: Request) -> RunDetail:
 
 
 @router.get("/runs/{run_id}/frames", response_model=FramesResponse)
-async def run_frames(run_id: str, request: Request) -> FramesResponse:
-    frames = await _database(request).get_frames(run_id)
-    if frames is None:
+async def run_frames(run_id: str, request: Request) -> Response:
+    body = await _database(request).get_frames_wire(run_id)
+    if body is None:
         raise ApiError(404, ErrorCode.RUN_NOT_FOUND, f"Run '{run_id}' not found")
-    return FramesResponse(runId=run_id, frames=frames)
+    return Response(content=body, media_type="application/json")
 
 
 @router.get("/runs/{run_id}/export", response_model=ExportBundle)

@@ -198,6 +198,11 @@ def test_two_guests_own_distinct_engines_socket_streams_and_archives(hosted: Tes
         for suffix in ("", "/frames", "/export"):
             assert hosted.get(f"/api/runs/{run_a}{suffix}", headers=b).status_code == 404
         assert hosted.delete(f"/api/runs/{run_a}", headers=b).status_code == 404
+        owner_frames = hosted.get(f"/api/runs/{run_a}/frames", headers=a)
+        assert owner_frames.status_code == 200
+        assert owner_frames.headers["cache-control"] == "no-store"
+        assert owner_frames.json()["runId"] == run_a
+        assert all(frame["runId"] == run_a for frame in owner_frames.json()["frames"])
         assert hosted.get(f"/api/runs/{run_a}/export", headers=a).json()["run"]["id"] == run_a
         assert hosted.delete(f"/api/runs/{run_a}", headers=a).status_code == 204
         assert hosted.get(f"/api/runs/{run_a}", headers=a).status_code == 404

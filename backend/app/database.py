@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
@@ -17,7 +18,7 @@ from time import perf_counter
 from typing import Any
 
 import aiosqlite
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app.logging_setup import EventLogger, LogEvent
 from app.metrics import Metrics
@@ -34,10 +35,26 @@ from app.schemas import (
     SummaryStatus,
     TelemetryFrame,
 )
-from app.schemas.base import format_utc_ms
+from app.schemas.base import RunId, format_utc_ms
 from app.sim.summary import summarize
 
 SCHEMA_VERSION = 1
+_FRAME_JSON = TypeAdapter(TelemetryFrame)
+_RUN_ID = TypeAdapter(RunId)
+
+# This is derived proof, not an alternative record. A changed wire schema
+# bumps the domain, automatically falling back to full historical validation.
+_FRAME_SEAL_DOMAIN = b"wayfarer-telemetry-wire-v1.0-1\x00"
+
+DDL_FRAME_SEALS = """
+CREATE TABLE IF NOT EXISTS frame_wire_seals (
+  run_id              TEXT NOT NULL,
+  seq                 INTEGER NOT NULL,
+  digest              BLOB NOT NULL,
+  PRIMARY KEY (run_id, seq),
+  FOREIGN KEY (run_id, seq) REFERENCES frames(run_id, seq) ON DELETE CASCADE
+) WITHOUT ROWID;
+"""
 
 DDL_V1 = """
 CREATE TABLE runs (
@@ -91,6 +108,61 @@ def canonical_json(value: Any) -> str:
     )
 
 
+def _frame_wire_digest(run_id: str, seq: int, timestamp: float, payload: bytes) -> bytes:
+    prefix = f"{run_id} {seq} {timestamp!r}\n".encode("ascii")
+    proof = hashlib.sha256(_FRAME_SEAL_DOMAIN + prefix)
+    proof.update(payload)
+    return proof.digest()
+
+
+def _validated_frame_bytes(run_id: str, seq: int, timestamp: float, payload: bytes) -> bytes:
+    frame = _FRAME_JSON.validate_json(payload)
+    if frame.runId != run_id or frame.seq != seq or frame.t != timestamp:
+        raise ValueError("Stored telemetry does not match the frame row")
+    return _FRAME_JSON.dump_json(frame)
+
+
+def _derive_frame_seals(
+    rows: Sequence[tuple[str, int, float, str]],
+) -> list[tuple[str, int, bytes, str, float]]:
+    seals: list[tuple[str, int, bytes, str, float]] = []
+    for run_id, seq, timestamp, payload in rows:
+        raw = payload.encode("utf-8")
+        try:
+            if _validated_frame_bytes(run_id, seq, timestamp, raw) == raw:
+                seals.append(
+                    (
+                        run_id,
+                        seq,
+                        _frame_wire_digest(run_id, seq, timestamp, raw),
+                        payload,
+                        timestamp,
+                    )
+                )
+        except (ValidationError, ValueError):
+            # No proof for a nonconforming row. The established read path will
+            # still validate it (and surface malformed recordings as errors).
+            continue
+    return seals
+
+
+def _frame_wire_response(run_id: str, rows: Sequence[aiosqlite.Row], *, terminal: bool) -> bytes:
+    run_id = _RUN_ID.validate_python(run_id)
+    chunks: list[bytes] = []
+    for row in rows:
+        seq, timestamp, payload, seal = row
+        raw = payload.encode("utf-8")
+        if (
+            terminal
+            and seal is not None
+            and _frame_wire_digest(run_id, seq, timestamp, raw) == seal
+        ):
+            chunks.append(raw)
+        else:
+            chunks.append(_validated_frame_bytes(run_id, seq, timestamp, raw))
+    return b'{"runId":' + _RUN_ID.dump_json(run_id) + b',"frames":[' + b",".join(chunks) + b"]}"
+
+
 class DeleteRunResult(StrEnum):
     MISSING = "missing"
     ACTIVE = "active"
@@ -137,6 +209,9 @@ class Database:
                 await self._limit_database_pages(conn, self._max_size_bytes)
             await conn.commit()
             await self._migrate(conn)
+            # An additive derived table works with existing v1 primary tables;
+            # untouched legacy recordings simply have no validation proof.
+            await conn.execute(DDL_FRAME_SEALS)
             recovered = await self._recover_orphans()
             self._event_log.emit(__name__, LogEvent.DB_READY, recovered_orphans=recovered)
         except BaseException:
@@ -292,8 +367,25 @@ class Database:
         started = perf_counter()
         committed_rows = 0
         try:
+            # Validate in batches off the event loop, and attest only exactly
+            # those bytes that the same durable transaction actually stored.
+            seals = await asyncio.to_thread(_derive_frame_seals, rows) if rows else []
             async with self._write_transaction() as conn:
                 inserted = await self._insert_frames(conn, rows)
+                if seals:
+                    await conn.executemany(
+                        """
+                        INSERT INTO frame_wire_seals(run_id, seq, digest)
+                        SELECT f.run_id, f.seq, ?
+                          FROM frames f
+                         WHERE f.run_id = ? AND f.seq = ? AND f.payload = ? AND f.t = ?
+                        ON CONFLICT(run_id, seq) DO NOTHING
+                        """,
+                        [
+                            (digest, run_id, seq, payload, t)
+                            for run_id, seq, digest, payload, t in seals
+                        ],
+                    )
                 yield conn
             committed_rows = inserted
         finally:
@@ -500,6 +592,27 @@ class Database:
             if not exists:
                 return None
             return await self._read_frames(conn, run_id)
+
+    async def get_frames_wire(self, run_id: str) -> bytes | None:
+        """Encode one DB snapshot, trusting only exact validated canonical frame bytes."""
+        async with self._reader() as conn:
+            await conn.execute("BEGIN")
+            runs = await conn.execute_fetchall("SELECT status FROM runs WHERE id = ?", (run_id,))
+            if not runs:
+                return None
+            terminal = runs[0]["status"] != RunStatus.RUNNING.value
+            frames = await conn.execute_fetchall(
+                """
+                SELECT f.seq, f.t, f.payload, seal.digest
+                FROM frames f
+                LEFT JOIN frame_wire_seals seal ON seal.run_id = f.run_id AND seal.seq = f.seq
+                WHERE f.run_id = ? ORDER BY f.seq ASC
+                """,
+                (run_id,),
+            )
+        # Expensive legacy or live validation can coexist with socket pacing;
+        # the reader transaction is already closed and does not retain WAL.
+        return await asyncio.to_thread(_frame_wire_response, run_id, frames, terminal=terminal)
 
     @staticmethod
     async def _read_frames(conn: aiosqlite.Connection, run_id: str) -> list[TelemetryFrame]:
