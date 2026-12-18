@@ -267,7 +267,7 @@
 }
 
 .mission-charts--compact .signal-chart {
-  gap: 2px;
+  gap: 1px;
   padding-block-start: var(--space-1);
 }
 
@@ -277,7 +277,7 @@
 
 .mission-charts--compact .signal-chart__plot,
 .mission-charts--compact .signal-chart__empty {
-  block-size: clamp(3.75rem, calc(19dvh - 2.1875rem), 8.25rem);
+  block-size: clamp(3.5rem, calc(19dvh - 3.25rem), 8.25rem);
 }
 
 .mission-charts--compact .signal-chart__summary {
