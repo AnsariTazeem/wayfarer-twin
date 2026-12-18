@@ -187,3 +187,20 @@ it('changes playback speed only when an option is chosen and keeps touch event a
   fireEvent.click(toggle, { detail: 1 })
   expect(screen.getByRole('list', { name: 'Replay timeline event list' })).toBeInTheDocument()
 })
+
+it('keeps only one replay popup open across keyboard and pointer interaction', () => {
+  const { replay } = mount()
+  const rate = screen.getByRole('combobox', { name: 'Playback speed' })
+  const toggle = screen.getByRole('button', { name: /Event list \(/u })
+  fireEvent.click(toggle)
+  expect(screen.getByRole('list')).toBeInTheDocument()
+  fireEvent.pointerOver(rate, { pointerType: 'mouse' })
+  expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  expect(screen.getByRole('listbox')).toBeInTheDocument()
+
+  fireEvent.keyDown(rate, { key: 'ArrowDown' })
+  fireEvent.pointerOver(toggle, { pointerType: 'mouse' })
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  expect(screen.getByRole('list')).toBeInTheDocument()
+  expect(replay.getSnapshot()).toMatchObject({ speed: 1, playheadS: 0, playing: true })
+})
