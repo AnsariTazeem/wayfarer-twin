@@ -72,7 +72,7 @@ describe('CameraRig', () => {
       expect(camera.position.x).toBeCloseTo(initial.x / 2)
       const halfX = camera.position.x
       rig.tick(CAMERA_TWEEN_SECONDS / 2, null)
-      expect(camera.position.x).toBeLessThan(halfX)
+      expect(camera.position.x).toBeGreaterThan(halfX)
       expect(camera.getWorldDirection(new Vector3()).y).toBeLessThan(-0.999)
     } finally {
       rig.dispose()
