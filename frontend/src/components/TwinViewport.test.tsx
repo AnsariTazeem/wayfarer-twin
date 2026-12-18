@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { makeFrame, makePose, makeWorld } from '../test/fixtures'
@@ -138,4 +138,44 @@ it('inspects about the double-click, pans only while zoomed and resets with eith
     'aria-controls',
     surface.id,
   )
+})
+
+it('displays only the current frame in the compact scan and keeps overlay actions off the arena surface', () => {
+  const action = vi.fn()
+  const props = {
+    world: makeWorld(),
+    speed: 1,
+    overlayActions: (
+      <button type="button" onClick={action}>
+        Start run
+      </button>
+    ),
+  }
+  const first = makeFrame(3)
+  first.sensors.lidar.frontRangeM = 1.25
+  const { container, rerender } = render(<TwinViewport {...props} frame={first} />)
+  const surface = screen.getByRole('group', { name: 'Arena view' })
+  const canvas = surface.querySelector('canvas')
+  const start = screen.getByRole('button', { name: 'Start run' })
+  expect(surface).not.toContainElement(start)
+  fireEvent.click(start)
+  fireEvent.doubleClick(start)
+  expect(action).toHaveBeenCalledTimes(1)
+  expect(stage.zoom).not.toHaveBeenCalled()
+  const lidar = within(container.querySelector<HTMLElement>('.viewport-lidar')!)
+  expect(lidar.getByRole('img', { name: /240 rays/ })).toBeVisible()
+  expect(lidar.getByText('1.25 m')).toBeVisible()
+
+  const replay = makeFrame(4)
+  replay.sensors.lidar.frontRangeM = 3.75
+  rerender(<TwinViewport {...props} frame={replay} replay={{ poses: null, seekVersion: 1 }} />)
+  expect(lidar.getByText('3.75 m')).toBeVisible()
+  expect(lidar.queryByText('1.25 m')).not.toBeInTheDocument()
+  expect(surface.querySelector('canvas')).toBe(canvas)
+
+  const dropped = makeFrame(5)
+  dropped.sensors.lidar.valid = false
+  rerender(<TwinViewport {...props} frame={dropped} replay={{ poses: null, seekVersion: 2 }} />)
+  expect(lidar.getByRole('img', { name: 'LiDAR polar scan: NO SCAN' })).toBeVisible()
+  expect(lidar.queryByText('3.75 m')).not.toBeInTheDocument()
 })

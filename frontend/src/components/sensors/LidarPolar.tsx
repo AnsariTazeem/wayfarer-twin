@@ -10,6 +10,7 @@ import './sensors.css'
 interface LidarPolarProps {
   scan: LidarData | null
   lidarSpec: LidarSpec | null
+  compact?: boolean
 }
 
 const RAD_PER_DEG = Math.PI / 180
@@ -51,6 +52,7 @@ function drawPlot(
   height: number,
   data: DisplayedScan | null,
   palette: ReturnType<typeof lidarPalette>,
+  compact: boolean,
 ) {
   if (width <= 0 || height <= 0) return
   const scale = Math.min(window.devicePixelRatio || 1, 2)
@@ -67,7 +69,7 @@ function drawPlot(
   const { text, grid, observed } = palette
   const x = width / 2
   const y = height / 2
-  const radius = Math.max(1, Math.min(x, y) - 13)
+  const radius = Math.max(1, Math.min(x, y) - (compact ? 5 : 13))
   const maxRange = data.spec.maxRangeM
   const radii = [...RANGE_RINGS.filter((range) => range < maxRange), maxRange]
 
@@ -83,7 +85,7 @@ function drawPlot(
     ctx.beginPath()
     ctx.arc(x, y, ring, 0, 2 * Math.PI)
     ctx.stroke()
-    ctx.fillText(String(range), x + ring - 3, y + 8)
+    if (!compact) ctx.fillText(String(range), x + ring - 3, y + 8)
   })
 
   const { scan, spec } = data
@@ -132,7 +134,7 @@ function drawPlot(
   ctx.fill()
 }
 
-export function LidarPolar({ scan, lidarSpec }: LidarPolarProps) {
+export function LidarPolar({ scan, lidarSpec, compact = false }: LidarPolarProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const palette = useRef<ReturnType<typeof lidarPalette> | null>(null)
   const { resolved } = useAppearance()
@@ -162,9 +164,9 @@ export function LidarPolar({ scan, lidarSpec }: LidarPolarProps) {
   useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (canvas && palette.current) {
-      drawPlot(canvas, size.width, size.height, canPlot(scan, lidarSpec), palette.current)
+      drawPlot(canvas, size.width, size.height, canPlot(scan, lidarSpec), palette.current, compact)
     }
-  }, [scan, lidarSpec, size, resolved])
+  }, [scan, lidarSpec, size, resolved, compact])
 
   const displayed = canPlot(scan, lidarSpec)
   const dropped = scan?.valid === false
@@ -182,15 +184,17 @@ export function LidarPolar({ scan, lidarSpec }: LidarPolarProps) {
     : `LiDAR polar scan: ${label}`
 
   return (
-    <figure className="sensor-widget lidar-polar">
+    <figure className={'sensor-widget lidar-polar' + (compact ? ' lidar-polar--compact' : '')}>
       <figcaption className="sensor-widget__title">
-        LiDAR polar
-        <span
-          className="sensor-widget__status"
-          data-state={displayed ? 'good' : dropped ? 'warn' : 'quiet'}
-        >
-          {label}
-        </span>
+        {compact ? 'LiDAR' : 'LiDAR polar'}
+        {!compact && (
+          <span
+            className="sensor-widget__status"
+            data-state={displayed ? 'good' : dropped ? 'warn' : 'quiet'}
+          >
+            {label}
+          </span>
+        )}
       </figcaption>
       <div className="lidar-polar__plot" role="img" aria-label={plotLabel}>
         <canvas ref={canvasRef} aria-hidden="true" />
@@ -201,24 +205,33 @@ export function LidarPolar({ scan, lidarSpec }: LidarPolarProps) {
             data-state={dropped ? 'warn' : 'quiet'}
           >
             <ScanLine aria-hidden="true" strokeWidth={1.75} />
-            {dropped ? 'NO SCAN' : 'No returns to display'}
+            {compact ? label : dropped ? 'NO SCAN' : 'No returns to display'}
           </span>
         )}
       </div>
-      <dl className="lidar-polar__readings">
-        <div>
-          <dt>Front clearance</dt>
-          <dd>{formatMeasurement(displayed?.scan.frontRangeM, 2, 'm')}</dd>
-        </div>
-        <div>
-          <dt>Nearest return</dt>
-          <dd>{formatMeasurement(displayed?.scan.minRangeM, 2, 'm')}</dd>
-        </div>
-        <div>
-          <dt>Scan drops</dt>
-          <dd>{scan?.drops ?? '—'}</dd>
-        </div>
-      </dl>
+      {compact ? (
+        displayed && (
+          <p className="lidar-polar__summary">
+            <span>Front</span>{' '}
+            <strong>{formatMeasurement(displayed.scan.frontRangeM, 2, 'm')}</strong>
+          </p>
+        )
+      ) : (
+        <dl className="lidar-polar__readings">
+          <div>
+            <dt>Front clearance</dt>
+            <dd>{formatMeasurement(displayed?.scan.frontRangeM, 2, 'm')}</dd>
+          </div>
+          <div>
+            <dt>Nearest return</dt>
+            <dd>{formatMeasurement(displayed?.scan.minRangeM, 2, 'm')}</dd>
+          </div>
+          <div>
+            <dt>Scan drops</dt>
+            <dd>{scan?.drops ?? '—'}</dd>
+          </div>
+        </dl>
+      )}
     </figure>
   )
 }
