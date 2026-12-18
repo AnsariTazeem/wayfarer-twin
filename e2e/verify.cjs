@@ -128,32 +128,20 @@ async function api(origin, route, { body, status = 200 } = {}) {
   return response.json()
 }
 
-async function pageFor(browser, origin, viewport, observeDraws = false) {
+async function verifyFallback(stage) {
+  await stage
+    .getByRole('status')
+    .filter({ hasText: /3D preview unavailable.*WebGL/i })
+    .waitFor()
+  assert.equal(await stage.locator('canvas').count(), 0, 'Functional-only mode must not render 3D')
+}
+
+async function pageFor(browser, origin, viewport, functional = false) {
   const context = await browser.newContext({
     viewport,
     colorScheme: 'dark',
     reducedMotion: 'reduce',
   })
-  if (observeDraws) {
-    // Count real WebGL draws without requesting a software readback
-    // or replacing the renderer. Native-browser QA still compares arena pixels.
-    await context.addInitScript(() => {
-      const draws = new WeakMap()
-      const methods = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']
-      const proto = window.WebGL2RenderingContext?.prototype
-      for (const name of methods) {
-        const original = proto?.[name]
-        if (typeof original !== 'function') continue
-        proto[name] = function (...args) {
-          const result = original.apply(this, args)
-          const canvas = this.canvas
-          draws.set(canvas, (draws.get(canvas) ?? 0) + 1)
-          return result
-        }
-      }
-      window.wayfarerQaDrawCount = (canvas) => draws.get(canvas) ?? 0
-    })
-  }
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
   const errors = []
@@ -169,7 +157,8 @@ async function pageFor(browser, origin, viewport, observeDraws = false) {
     await matching(page, '[aria-label="Simulation connection"]', /^Live$/).waitFor()
     const stage = page.getByTestId('twin-stage')
     const canvas = stage.locator('canvas')
-    await canvas.waitFor()
+    if (functional) await verifyFallback(stage)
+    else await canvas.waitFor()
     await page.evaluate(() => document.fonts.ready)
     return { context, page, stage, canvas, errors, foreign }
   } catch (error) {
@@ -350,7 +339,7 @@ async function framesPerSecond(page, sampleMs = 3000) {
 async function baseline(browser, server, settings) {
   const report = (settings.report.desktopShell = {})
   for (const viewport of viewports) {
-    const b = await pageFor(browser, server.origin, viewport)
+    const b = await pageFor(browser, server.origin, viewport, settings['functional-only'])
     try {
       await viewportCheck(b.page, viewport)
       await b.page.keyboard.press('Tab')
@@ -381,28 +370,19 @@ async function visibleStage({ canvas, stage }) {
 async function flow(browser, server, settings) {
   const { origin } = server
   const evidence = (settings.report.mainFlows = [])
-  const software = settings.browser === 'chromium'
-  const b = await pageFor(browser, origin, software ? viewports[0] : viewports[1], software)
+  const functional = settings['functional-only']
+  const b = await pageFor(browser, origin, functional ? viewports[0] : viewports[1], functional)
   const { page } = b
   try {
-    const rate = software ? 2 : 4
+    const rate = functional ? 2 : 4
     await chooseRate(page, 'Next run speed', rate)
     const nominal = await launchLibrary(page, 'nominal-patrol')
     assert.equal(nominal.seed, 1)
     assert.equal(nominal.speed, rate)
     await matching(page, '[data-testid="status-pill"]', /^Running$/).waitFor()
     await waitForValue(async () => (await seconds(page)) >= 0.25, 'Live HUD did not advance')
-    const canvasNode = await b.canvas.elementHandle()
-    const countDraws = () =>
-      canvasNode.evaluate((canvas) => {
-        if (!canvas.isConnected || canvas.getContext('webgl2')?.isContextLost() !== false) {
-          return -1
-        }
-        return window.wayfarerQaDrawCount(canvas)
-      })
-    const drawsBefore = software ? await countDraws() : null
-    const stageBefore = software ? null : await page.screenshot({ clip: await visibleStage(b) })
-    if (software) assert(drawsBefore > 0, 'Software browser did not paint with WebGL')
+    const canvasNode = functional ? null : await b.canvas.elementHandle()
+    const stageBefore = functional ? null : await page.screenshot({ clip: await visibleStage(b) })
     if (settings.performance) {
       settings.report.renderer = await b.canvas.evaluate((canvas) => {
         const gl = canvas.getContext('webgl2')
@@ -412,12 +392,8 @@ async function flow(browser, server, settings) {
       settings.report.liveRafFps = await framesPerSecond(page)
     }
     await waitForValue(async () => (await seconds(page)) >= 4, 'Live actual run was not streamed')
-    if (software) {
-      await waitForValue(async () => {
-        const drawsAfter = await countDraws()
-        assert(drawsAfter >= 0, 'Software WebGL context was lost or replaced during the run')
-        return drawsAfter > drawsBefore
-      }, 'Real WebGL draws stopped while telemetry advanced')
+    if (functional) {
+      await verifyFallback(b.stage)
     } else {
       const afterRect = await visibleStage(b)
       assert(
@@ -454,6 +430,7 @@ async function flow(browser, server, settings) {
     assert(slipEvent, 'Default wheel slip marker was not present')
     await openReplay(page, slip.id)
     await waitForValue(async () => (await seconds(page)) > 0.1, 'Replay did not auto-advance')
+    if (functional) await verifyFallback(b.stage)
     if (settings.performance) settings.report.replayRafFps = await framesPerSecond(page)
     await pause(page).click()
     await chooseRate(page, 'Playback speed', 2)
@@ -620,7 +597,7 @@ async function resilienceOnly(browser, server, settings) {
     body: { scenarioId: 'nominal-patrol', speed: 4 },
   })
   await finish(origin, run.id)
-  const b = await pageFor(browser, origin, viewports[1])
+  const b = await pageFor(browser, origin, viewports[1], settings['functional-only'])
   try {
     await verifyResilience(b, server, settings, [run.id])
   } finally {
@@ -704,6 +681,7 @@ async function main() {
       browser: { type: 'string', default: 'chromium' },
       executable: { type: 'string' },
       matrix: { type: 'boolean' },
+      'functional-only': { type: 'boolean' },
       'matrix-scenario': { type: 'string' },
       'matrix-viewport': { type: 'string' },
       'resilience-only': { type: 'boolean' },
@@ -718,10 +696,21 @@ async function main() {
     !(values.matrix && (values.performance || values.memory || values.screenshots)),
     'Run smoke/performance separately from the matrix',
   )
+  const functional = values['functional-only']
+  assert(
+    !functional ||
+      (values.browser === 'chromium' &&
+        !values.matrix &&
+        !values.performance &&
+        !values.memory &&
+        !values.screenshots),
+    'Functional-only runs Chromium without WebGL; use a separate browser run for matrix, screenshots or profiling',
+  )
   const scratch = await mkdtemp(path.join(os.tmpdir(), 'wayfarer-e2e-'))
   const report = {
     revision: process.env.WAYFARER_QA_REVISION || 'unlabelled local build',
     browser: browserName[values.browser],
+    renderingMode: functional ? 'webgl-disabled-fallback' : 'webgl',
     platform: os.platform(),
     date: new Date().toISOString(),
     matrix: [],
@@ -739,8 +728,9 @@ async function main() {
         channel: values.executable
           ? undefined
           : { chromium: 'chromium', chrome: 'chrome', edge: 'msedge' }[values.browser],
-        args:
-          type !== 'chromium'
+        args: functional
+          ? ['--disable-webgl', '--disable-gpu']
+          : type !== 'chromium'
             ? []
             : values.browser === 'chromium'
               ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
@@ -752,11 +742,6 @@ async function main() {
     const settings = { ...values, reportPath: values.report, report, restart }
     assert(!(values.matrix && values['resilience-only']), 'Choose the matrix or focused recovery')
     await baseline(browser, server, settings)
-    // Isolate software WebGL from the geometry contexts before exercising a real run.
-    if (values.browser === 'chromium') {
-      await browser.close()
-      browser = await launch()
-    }
     if (values.matrix) await matrix(browser, server, settings)
     else if (values['resilience-only']) await resilienceOnly(browser, server, settings)
     else await flow(browser, server, settings)
