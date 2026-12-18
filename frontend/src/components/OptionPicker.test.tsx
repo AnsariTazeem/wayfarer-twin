@@ -33,8 +33,6 @@ it('reveals on mouse hover alone and keeps the menu open across the trigger brid
   expect(
     within(list).getByRole('option', { name: 'Nominal patrol', selected: true }),
   ).toBeInTheDocument()
-  fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
-  fireEvent.click(trigger, { detail: 1 })
   fireEvent.pointerOut(trigger, { pointerType: 'mouse', relatedTarget: list.parentElement })
   act(() => vi.advanceTimersByTime(150))
   expect(list).toBeInTheDocument()
@@ -44,6 +42,33 @@ it('reveals on mouse hover alone and keeps the menu open across the trigger brid
   expect(commit).toHaveBeenCalledExactlyOnceWith('2')
   expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   expect(trigger).toHaveFocus()
+})
+
+it('closes a hover-open picker on trigger click and stays closed until re-entry or another click', () => {
+  vi.useFakeTimers()
+  const commit = vi.fn()
+  render(view(commit))
+  const trigger = screen.getByRole('combobox')
+  const click = () => {
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+    fireEvent.click(trigger, { detail: 1 })
+  }
+  fireEvent.pointerOver(trigger, { pointerType: 'mouse' })
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  click()
+  fireEvent.pointerMove(trigger, { pointerType: 'mouse' })
+  act(() => vi.advanceTimersByTime(200))
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  expect(trigger).toHaveValue('0')
+
+  click()
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.pointerOut(trigger, { pointerType: 'mouse', relatedTarget: document.body })
+  act(() => vi.advanceTimersByTime(110))
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.pointerOver(trigger, { pointerType: 'mouse', relatedTarget: document.body })
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  expect(commit).not.toHaveBeenCalled()
 })
 
 it('closes hover on pointer departure or Escape without reopening on mouse movement', () => {
