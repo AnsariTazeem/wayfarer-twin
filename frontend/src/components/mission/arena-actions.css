@@ -5,15 +5,13 @@
 .arena-run-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-inline-start: auto;
 }
 
 @media (max-width: 40rem) {
-  .studio-stage-heading .arena-run-actions {
-    flex-basis: 100%;
-    margin-inline-start: 0;
+  .arena-run-actions {
     gap: 0.375rem;
   }
 }

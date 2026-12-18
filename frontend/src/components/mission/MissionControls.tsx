@@ -1,4 +1,5 @@
-import { ArrowLeft, CirclePlay, CircleStop, History } from 'lucide-react'
+import { ArrowLeft, CirclePlay, CircleStop, History, Pause, Play } from 'lucide-react'
+import type { ReplayState, ReplayStore } from '../../replay/replayStore'
 import { ScenarioLibrary } from './ScenarioLibrary'
 import { formatMetric } from './missionModel'
 import type { MissionController } from './useMissionControls'
@@ -7,7 +8,13 @@ import './mission-desk.css'
 import '../arena-button.css'
 import './arena-actions.css'
 
-export function MissionActions({ control }: { control: MissionController }) {
+export function MissionActions({
+  control,
+  replayControls,
+}: {
+  control: MissionController
+  replayControls?: { store: ReplayStore; state: ReplayState }
+}) {
   const {
     activeRun,
     replay,
@@ -23,21 +30,11 @@ export function MissionActions({ control }: { control: MissionController }) {
   } = control
   return (
     <div className="arena-run-actions" role="group" aria-label="Arena run controls">
-      <div role="group" aria-label="View mode">
-        <button
-          className="arena-button"
-          type="button"
-          onClick={() => onModeChange(replay ? 'live' : 'replay')}
-        >
-          {replay ? (
-            <ArrowLeft size={15} aria-hidden="true" />
-          ) : (
-            <History size={15} aria-hidden="true" />
-          )}
-          {replay ? 'Back to arena' : 'Replay'}
-        </button>
-      </div>
-      {replay ? null : activeRun ? (
+      {replay ? (
+        replayControls && (
+          <ReplayPlayPause replay={replayControls.store} state={replayControls.state} />
+        )
+      ) : activeRun ? (
         <button
           className="arena-button"
           type="button"
@@ -59,7 +56,43 @@ export function MissionActions({ control }: { control: MissionController }) {
           {action === 'launch' ? 'Starting…' : 'Start run'}
         </button>
       )}
+      <div role="group" aria-label="View mode">
+        <button
+          className="arena-button"
+          type="button"
+          onClick={() => onModeChange(replay ? 'live' : 'replay')}
+        >
+          {replay ? (
+            <ArrowLeft size={15} aria-hidden="true" />
+          ) : (
+            <History size={15} aria-hidden="true" />
+          )}
+          {replay ? 'Back to arena' : 'Replay'}
+        </button>
+      </div>
     </div>
+  )
+}
+
+function ReplayPlayPause({ replay, state }: { replay: ReplayStore; state: ReplayState }) {
+  const { source, playing } = state
+  const playable =
+    source !== null &&
+    source.frames.length > 0 &&
+    Number.isFinite(source.durationS) &&
+    source.durationS > 0
+
+  return (
+    <button
+      type="button"
+      className="arena-button"
+      data-testid="btn-play"
+      disabled={!playable}
+      onClick={replay.toggle}
+    >
+      {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+      {playing ? 'Pause' : 'Play'}
+    </button>
   )
 }
 

@@ -1,7 +1,16 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { makeFrame, makeRunMeta, makeScenario } from '../../test/fixtures'
+import { makeReplaySource } from '../../replay/replaySource'
+import { createReplayStore, type ReplayStore } from '../../replay/replayStore'
+import {
+  makeFrame,
+  makeFramesResponse,
+  makeRunDetail,
+  makeRunMeta,
+  makeScenario,
+} from '../../test/fixtures'
 import { MissionActions, MissionControls } from './MissionControls'
 import { useMissionControls, type MissionControlsProps } from './useMissionControls'
 
@@ -120,4 +129,30 @@ it('does not create a live clock from a different run and disables controls if t
   expect(screen.getByTestId('live-clock')).toHaveTextContent('—')
   expect(screen.getByLabelText('Live speed')).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled()
+})
+
+function ReplayActionsHarness({ store }: { store: ReplayStore }) {
+  const control = useMissionControls(build({ mode: 'replay' }))
+  const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  return <MissionActions control={control} replayControls={{ store, state }} />
+}
+
+it('pauses and resumes the saved run from the arena controls without losing time', () => {
+  const store = createReplayStore()
+  store.load(makeReplaySource(makeRunDetail(), makeFramesResponse()))
+  store.seek(0.25)
+  render(<ReplayActionsHarness store={store} />)
+  const controls = within(screen.getByRole('group', { name: 'Arena run controls' }))
+  fireEvent.click(controls.getByRole('button', { name: 'Pause' }))
+  act(() => store.advance(100))
+  expect(store.getSnapshot()).toMatchObject({ playing: false, playheadS: 0.25 })
+
+  fireEvent.click(controls.getByRole('button', { name: 'Play' }))
+  act(() => store.advance(100))
+  expect(store.getSnapshot()).toMatchObject({ playing: true, playheadS: 0.35 })
+  expect(controls.getByRole('button', { name: 'Back to arena' })).toBeEnabled()
+  expect(controls.queryByRole('button', { name: 'Start run' })).not.toBeInTheDocument()
+
+  act(() => store.clear())
+  expect(controls.getByRole('button', { name: 'Play' })).toBeDisabled()
 })
