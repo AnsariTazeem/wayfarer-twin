@@ -9,6 +9,7 @@ import {
   useRef,
 } from 'react'
 
+import { signalNumber } from './signalNumber'
 import { useAppearance } from '../../theme/appearance'
 import { useChartInspection, type ChartInspection } from './useChartInspection'
 import { nearestIndexByTime } from '../../lib/chartMath'
@@ -43,6 +44,7 @@ export interface SeriesChartData {
 interface TimeSeriesChartProps extends SeriesChartData {
   compact?: boolean
   inspection?: ChartInspection
+  clockId?: string
   tooltipSeries?: readonly ChartSeries[]
   title: string
   icon?: LucideIcon
@@ -54,10 +56,9 @@ interface TimeSeriesChartProps extends SeriesChartData {
 const NO_THRESHOLDS: readonly Threshold[] = []
 const REPLAY_REDRAW_MS = 1000 / 30
 const DRAG_SEEK_MS = 100
-const numberFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
 
 function reading(value: number | null | undefined, unit: string) {
-  return validReading(value) ? numberFormat.format(value) + ' ' + unit : 'No reading'
+  return validReading(value) ? signalNumber.format(value) + ' ' + unit : 'No reading'
 }
 
 /** Render the plot only on data, appearance or size changes; the shared playhead is a cheap DOM overlay. */
@@ -67,6 +68,7 @@ export function TimeSeriesChart({
   icon: Icon,
   series,
   inspection,
+  clockId,
   tooltipSeries = series,
   thresholds = NO_THRESHOLDS,
   include,
@@ -279,11 +281,6 @@ export function TimeSeriesChart({
       <figcaption>
         {Icon && <Icon aria-hidden="true" strokeWidth={1.75} />}
         <span id={titleId}>{title}</span>
-        {inlineInspection && (
-          <span className="signal-chart__stamp" id={tooltipId}>
-            Inspect &middot; T+{numberFormat.format(inlineInspection.t)} s
-          </span>
-        )}
       </figcaption>
       <dl
         className="signal-chart__summary"
@@ -355,7 +352,7 @@ export function TimeSeriesChart({
           aria-describedby={
             ownsInspection
               ? compact
-                ? tooltipId + ' ' + titleId + '-readings'
+                ? [clockId, titleId + '-readings'].filter(Boolean).join(' ')
                 : tooltipId
               : undefined
           }
@@ -382,7 +379,7 @@ export function TimeSeriesChart({
               data-run-id={inspected.runId}
             >
               <span className="signal-chart__inspection-time">
-                {'Inspecting T+' + numberFormat.format(inspected.t) + ' s · Frame ' + inspected.seq}
+                {'Inspecting T+' + signalNumber.format(inspected.t) + ' s · Frame ' + inspected.seq}
               </span>
               <dl>
                 {tooltipSeries.map((line) => {

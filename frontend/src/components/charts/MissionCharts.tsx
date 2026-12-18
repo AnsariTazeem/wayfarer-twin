@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Crosshair, Gauge, Thermometer } from 'lucide-react'
 
 import {
@@ -7,6 +8,8 @@ import {
   type Threshold,
 } from './TimeSeriesChart'
 import { useChartInspection } from './useChartInspection'
+import { nearestIndexByTime } from '../../lib/chartMath'
+import { signalNumber } from './signalNumber'
 import './charts.css'
 
 const tracking: readonly ChartSeries[] = [
@@ -102,6 +105,14 @@ const channels = [
 /** All three instruments follow the same run, even when the playhead is paused. */
 export function MissionCharts({ compact, ...props }: SeriesChartData & { compact?: boolean }) {
   const inspection = useChartInspection(props.frames, !!props.onSeek)
+  const clockId = useId()
+  const currentFrame =
+    props.displayFrame !== undefined
+      ? props.displayFrame
+      : props.timeS === null
+        ? null
+        : (props.frames[nearestIndexByTime(props.frames, props.timeS)] ?? null)
+  const clockFrame = inspection.selection?.frame ?? currentFrame
   const shared = compact || props.onSeek ? { inspection, tooltipSeries: allSeries } : undefined
   if (!props.frames.length && !compact) {
     return (
@@ -126,12 +137,20 @@ export function MissionCharts({ compact, ...props }: SeriesChartData & { compact
   }
   return (
     <div className={compact ? 'mission-charts mission-charts--compact' : 'mission-charts'}>
+      {compact && (
+        <div className="signal-chart__stamp" id={clockId}>
+          <span>{inspection.selection ? 'Inspect' : 'Current frame'}</span>{' '}
+          <span>{clockFrame ? 'T+' + signalNumber.format(clockFrame.t) + ' s' : '—'}</span>
+        </div>
+      )}
       {channels.map((channel) => (
         <TimeSeriesChart
           key={channel.title}
           {...props}
           {...shared}
           {...channel}
+          displayFrame={currentFrame}
+          clockId={compact ? clockId : undefined}
           compact={compact}
         />
       ))}
