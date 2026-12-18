@@ -193,7 +193,7 @@ async function showArchive(page) {
     name: 'Run Archive',
     exact: true,
   })
-  await trigger.click()
+  await trigger.press('Enter')
   const dialog = archive(page)
   await dialog.waitFor()
   assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
@@ -354,7 +354,6 @@ async function flow(browser, server, settings) {
   const evidence = (settings.report.mainFlows = [])
   const b = await pageFor(browser, origin, viewports[1])
   const { page } = b
-  let actualOrigin = origin
   try {
     await chooseRate(page, 'Next run speed', 4)
     const nominal = await launchLibrary(page, 'nominal-patrol')
@@ -480,79 +479,95 @@ async function flow(browser, server, settings) {
     }
     await back(page).click()
 
-    const interrupted = await launchLibrary(page, 'nominal-patrol')
-    const secondTab = await b.context.newPage()
-    await secondTab.goto(origin)
-    await matching(secondTab, '[data-testid="status-pill"]', /^Running$/).waitFor()
-    await waitForValue(
-      async () => (await seconds(secondTab)) > 0,
-      'Second tab did not get live frames',
-    )
-    await b.context.setOffline(true)
-    await matching(page, '[aria-label="Simulation connection"]', /Offline|Reconnecting/).waitFor()
-    await b.context.setOffline(false)
-    await matching(page, '[aria-label="Simulation connection"]', /^Live$/).waitFor()
-    await page.getByLabel('Displayed run').getByText(interrupted.id, { exact: true }).waitFor()
-    await page.getByTestId('btn-stop').click()
-    const aborted = await finish(origin, interrupted.id, 'aborted')
-    assert(aborted.events.length > 0)
-    await secondTab.close()
-    evidence.push('offline-reconnect', 'concurrent-tabs')
-    const dialog = await selectArchive(page, interrupted.id)
-    assert.match(await row(dialog, interrupted.id).innerText(), /aborted/i)
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      dialog.getByRole('link', { name: 'Export JSON' }).click(),
-    ])
-    assert(download.suggestedFilename().endsWith('.json'))
-    const bundle = JSON.parse(await readFile(await download.path(), 'utf8'))
-    assert.equal(bundle.formatVersion, '1.0')
-    assert.equal(bundle.run.id, interrupted.id)
-    assert(bundle.frames.length > 0, 'Export must contain committed telemetry')
-    await dialog.getByRole('button', { name: 'Delete run' }).click()
-    assert.equal(
-      (await api(origin, '/api/runs/' + interrupted.id)).id,
-      interrupted.id,
-      'Opening the confirmation must not delete',
-    )
-    await dialog.getByRole('button', { name: 'Delete recording' }).click()
-    await row(dialog, interrupted.id).waitFor(cssState)
-    assert.equal(
-      (await api(origin, '/api/runs/' + interrupted.id, { status: 404 })).error.code,
-      'run_not_found',
-    )
-    await closeArchive(page)
+    await verifyResilience(b, server, settings, [nominal.id, slip.id])
+  } finally {
+    await b.context.close()
+  }
+}
 
-    evidence.push('abort-export-delete')
-    // Drop only the child process over its disposable DB. Never target a preexisting server.
-    const recovery = await launchLibrary(page, 'nominal-patrol')
-    await matching(page, '[data-testid="status-pill"]', /^Running$/).waitFor()
-    await waitForValue(
-      async () => (await seconds(page)) >= 2,
-      'Recovery run did not publish frames',
-    )
-    await stopServer(server, 'SIGKILL')
-    await matching(page, '[aria-label="Simulation connection"]', /Offline|Reconnecting/).waitFor()
-    server = await settings.restart(server.port)
-    actualOrigin = server.origin
-    assert.equal(actualOrigin, origin)
-    await matching(page, '[aria-label="Simulation connection"]', /^Live$/).waitFor()
-    await matching(page, '[data-testid="status-pill"]', /^Ready$/).waitFor()
-    const recovered = await finish(actualOrigin, recovery.id, 'aborted')
-    assert(
-      recovered.events.some(
-        (event) => event.type === 'RUN_ABORTED' && event.data.reason === 'server_restart',
-      ),
-      'Missing restart reason',
-    )
-    assert.equal((await finish(actualOrigin, nominal.id)).id, nominal.id)
-    assert.equal((await finish(actualOrigin, slip.id)).id, slip.id)
-    await selectArchive(page, recovery.id)
-    assert.match(await row(archive(page), recovery.id).innerText(), /aborted/i)
-    await closeArchive(page)
-    assert.deepEqual(b.errors, [])
-    assert.deepEqual(b.foreign, [])
-    evidence.push('restart-recovery')
+async function verifyResilience(b, server, settings, retained) {
+  const { page } = b
+  const { origin } = server
+  const evidence = (settings.report.mainFlows ??= [])
+  const interrupted = await launchLibrary(page, 'nominal-patrol')
+  const secondTab = await b.context.newPage()
+  await secondTab.goto(origin)
+  await matching(secondTab, '[data-testid="status-pill"]', /^Running$/).waitFor()
+  await waitForValue(
+    async () => (await seconds(secondTab)) > 0,
+    'Second tab did not get live frames',
+  )
+  await b.context.setOffline(true)
+  await matching(page, '[aria-label="Simulation connection"]', /Offline|Reconnecting/).waitFor()
+  await b.context.setOffline(false)
+  await matching(page, '[aria-label="Simulation connection"]', /^Live$/).waitFor()
+  await page.getByLabel('Displayed run').getByText(interrupted.id, { exact: true }).waitFor()
+  await page.getByTestId('btn-stop').click()
+  const aborted = await finish(origin, interrupted.id, 'aborted')
+  assert(aborted.events.length > 0)
+  await secondTab.close()
+  evidence.push('offline-reconnect', 'concurrent-tabs')
+  const dialog = await selectArchive(page, interrupted.id)
+  assert.match(await row(dialog, interrupted.id).innerText(), /aborted/i)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('link', { name: 'Export JSON' }).click(),
+  ])
+  assert(download.suggestedFilename().endsWith('.json'))
+  const bundle = JSON.parse(await readFile(await download.path(), 'utf8'))
+  assert.equal(bundle.formatVersion, '1.0')
+  assert.equal(bundle.run.id, interrupted.id)
+  assert(bundle.frames.length > 0, 'Export must contain committed telemetry')
+  await dialog.getByRole('button', { name: 'Delete run' }).click()
+  assert.equal(
+    (await api(origin, '/api/runs/' + interrupted.id)).id,
+    interrupted.id,
+    'Opening the confirmation must not delete',
+  )
+  await dialog.getByRole('button', { name: 'Delete recording' }).click()
+  await row(dialog, interrupted.id).waitFor(cssState)
+  assert.equal(
+    (await api(origin, '/api/runs/' + interrupted.id, { status: 404 })).error.code,
+    'run_not_found',
+  )
+  await closeArchive(page)
+
+  evidence.push('abort-export-delete')
+  // Drop only the child process over its disposable DB. Never target a preexisting server.
+  const recovery = await launchLibrary(page, 'nominal-patrol')
+  await matching(page, '[data-testid="status-pill"]', /^Running$/).waitFor()
+  await waitForValue(async () => (await seconds(page)) >= 2, 'Recovery run did not publish frames')
+  await stopServer(server, 'SIGKILL')
+  await matching(page, '[aria-label="Simulation connection"]', /Offline|Reconnecting/).waitFor()
+  const restarted = await settings.restart(server.port)
+  assert.equal(restarted.origin, origin)
+  await matching(page, '[aria-label="Simulation connection"]', /^Live$/).waitFor()
+  await matching(page, '[data-testid="status-pill"]', /^Ready$/).waitFor()
+  const recovered = await finish(origin, recovery.id, 'aborted')
+  assert(
+    recovered.events.some(
+      (event) => event.type === 'RUN_ABORTED' && event.data.reason === 'server_restart',
+    ),
+    'Missing restart reason',
+  )
+  for (const id of retained) assert.equal((await finish(origin, id)).id, id)
+  await selectArchive(page, recovery.id)
+  assert.match(await row(archive(page), recovery.id).innerText(), /aborted/i)
+  await closeArchive(page)
+  assert.deepEqual(b.errors, [])
+  assert.deepEqual(b.foreign, [])
+  evidence.push('restart-recovery')
+}
+
+async function resilienceOnly(browser, server, settings) {
+  const { origin } = server
+  const { run } = await api(origin, '/api/sim/start', {
+    body: { scenarioId: 'nominal-patrol', speed: 4 },
+  })
+  await finish(origin, run.id)
+  const b = await pageFor(browser, origin, viewports[1])
+  try {
+    await verifyResilience(b, server, settings, [run.id])
   } finally {
     await b.context.close()
   }
@@ -623,6 +638,7 @@ async function main() {
       browser: { type: 'string', default: 'chromium' },
       executable: { type: 'string' },
       matrix: { type: 'boolean' },
+      'resilience-only': { type: 'boolean' },
       performance: { type: 'boolean' },
       memory: { type: 'boolean' },
       screenshots: { type: 'string' },
@@ -662,8 +678,10 @@ async function main() {
     report.browserVersion = browser.version()
     if (values.screenshots) await mkdir(values.screenshots, { recursive: true })
     const settings = { ...values, report, restart }
+    assert(!(values.matrix && values['resilience-only']), 'Choose the matrix or focused recovery')
     await baseline(browser, server, settings)
     if (values.matrix) await matrix(browser, server, settings)
+    else if (values['resilience-only']) await resilienceOnly(browser, server, settings)
     else await flow(browser, server, settings)
     assert.deepEqual(failures, [])
     report.result = 'pass'
