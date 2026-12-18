@@ -56,6 +56,7 @@ interface TimeSeriesChartProps extends SeriesChartData {
 const NO_THRESHOLDS: readonly Threshold[] = []
 const REPLAY_REDRAW_MS = 1000 / 30
 const DRAG_SEEK_MS = 100
+const TOUCH_SLOP = 10
 
 function reading(value: number | null | undefined, unit: string) {
   return validReading(value) ? signalNumber.format(value) + ' ' + unit : 'No reading'
@@ -94,7 +95,8 @@ export function TimeSeriesChart({
   const drawRef = useRef<(() => void) | null>(null)
   const cursorRaf = useRef<number | null>(null)
   const lastCursorAt = useRef(-Infinity)
-  const activePointer = useRef<number | null>(null)
+  const activePointer = useRef<{ id: number; kind: string; target: Element } | null>(null)
+  const pendingTouch = useRef<{ id: number; x: number; y: number } | null>(null)
   const lastDragAt = useRef(-Infinity)
   const lastSeekTime = useRef<number | null>(null)
   const localInspection = useChartInspection(frames, replaying)
@@ -194,11 +196,23 @@ export function TimeSeriesChart({
   }
 
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (activePointer.current === event.pointerId && onSeek) {
+    if (activePointer.current?.id === event.pointerId && onSeek) {
       const now = performance.now()
       if (now - lastDragAt.current >= DRAG_SEEK_MS) {
         lastDragAt.current = now
         seekPoint(event)
+      }
+      return
+    }
+    if (event.pointerType === 'touch') {
+      const pending = pendingTouch.current
+      if (!pending || pending.id !== event.pointerId) return
+      const dx = Math.abs(event.clientX - pending.x)
+      const dy = Math.abs(event.clientY - pending.y)
+      if (dy > TOUCH_SLOP && dy >= dx) pendingTouch.current = null
+      else if (dx > TOUCH_SLOP && dx > dy * 1.2) {
+        pendingTouch.current = null
+        beginSeek(event)
       }
       return
     }
@@ -211,25 +225,64 @@ export function TimeSeriesChart({
     )
   }
 
-  function pointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (!onSeek || event.button !== 0 || activePointer.current !== null) return
-    activePointer.current = event.pointerId
+  function beginSeek(event: PointerEvent<HTMLDivElement>) {
+    if (!onSeek || activePointer.current !== null) return
+    // Keep an existing implicit touch capture on its original target.
+    const target =
+      event.pointerType === 'touch' && event.target instanceof Element
+        ? event.target
+        : event.currentTarget
+    activePointer.current = { id: event.pointerId, kind: event.pointerType, target }
     lastDragAt.current = performance.now()
     clear(titleId)
     lastSeekTime.current = null
-    event.currentTarget.setPointerCapture?.(event.pointerId)
+    target.setPointerCapture?.(event.pointerId)
     seekPoint(event)
+  }
+
+  function pointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (!onSeek || event.button !== 0) return
+    if (event.pointerType === 'touch') {
+      // Do not move the playhead when a visitor starts scrolling or pinching on the plot.
+      if (!event.isPrimary) {
+        pendingTouch.current = null
+        const active = activePointer.current
+        if (active?.kind === 'touch') {
+          activePointer.current = null
+          if (active.target.hasPointerCapture?.(active.id))
+            active.target.releasePointerCapture(active.id)
+        }
+        return
+      }
+      if (!activePointer.current) {
+        pendingTouch.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+      }
+      return
+    }
+    beginSeek(event)
   }
 
   function clearDrag(event: PointerEvent<HTMLDivElement>) {
-    if (activePointer.current === event.pointerId) activePointer.current = null
+    if (pendingTouch.current?.id === event.pointerId) pendingTouch.current = null
+    if (activePointer.current?.id === event.pointerId) {
+      activePointer.current = null
+      lastSeekTime.current = null
+    }
   }
 
   function pointerUp(event: PointerEvent<HTMLDivElement>) {
-    if (activePointer.current !== event.pointerId) return
-    seekPoint(event)
-    clearDrag(event)
-    lastSeekTime.current = null
+    const pending = pendingTouch.current
+    if (pending?.id === event.pointerId) {
+      pendingTouch.current = null
+      if (Math.hypot(event.clientX - pending.x, event.clientY - pending.y) <= TOUCH_SLOP) {
+        clear(titleId)
+        lastSeekTime.current = null
+        seekPoint(event)
+      }
+    } else if (activePointer.current?.id === event.pointerId) {
+      seekPoint(event)
+      clearDrag(event)
+    }
   }
 
   function seekByKey(event: KeyboardEvent<HTMLDivElement>) {

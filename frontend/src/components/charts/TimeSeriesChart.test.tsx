@@ -181,6 +181,77 @@ describe('TimeSeriesChart', () => {
     expect(seek).toHaveBeenLastCalledWith(1)
   })
 
+  it('keeps vertical touch scroll and pinch from seeking, while a short tap still seeks', () => {
+    const seek = vi.fn()
+    render(
+      <TimeSeriesChart
+        title="Speed"
+        series={series}
+        frames={frames}
+        frameVersion={2}
+        events={events}
+        timeS={0}
+        onSeek={seek}
+      />,
+    )
+    const plot = screen.getByRole('group', { name: /Speed plot/ })
+    const touch = {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      button: 0,
+      clientX: 120,
+      clientY: 50,
+    }
+    fireEvent.pointerDown(plot, touch)
+    expect(seek).not.toHaveBeenCalled()
+    fireEvent.pointerMove(plot, { ...touch, clientX: 122, clientY: 95 })
+    fireEvent.pointerUp(plot, { ...touch, clientX: 120, clientY: 98 })
+    expect(seek).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(plot, touch)
+    fireEvent.pointerDown(plot, { ...touch, isPrimary: false, pointerId: 2, clientX: 200 })
+    fireEvent.pointerMove(plot, { ...touch, clientX: 90 })
+    fireEvent.pointerUp(plot, touch)
+    expect(seek).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(plot, touch)
+    expect(seek).not.toHaveBeenCalled()
+    fireEvent.pointerUp(plot, touch)
+    expect(seek).toHaveBeenCalledTimes(1)
+  })
+
+  it('scrubs touch replay only after a clearly horizontal gesture', () => {
+    const seek = vi.fn()
+    render(
+      <TimeSeriesChart
+        title="Speed"
+        series={series}
+        frames={frames}
+        frameVersion={2}
+        events={events}
+        timeS={0}
+        onSeek={seek}
+      />,
+    )
+    const plot = screen.getByRole('group', { name: /Speed plot/ })
+    const touch = {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      button: 0,
+      clientX: 120,
+      clientY: 50,
+    }
+    fireEvent.pointerDown(plot, touch)
+    fireEvent.pointerMove(plot, { ...touch, clientX: 126, clientY: 52 })
+    expect(seek).not.toHaveBeenCalled()
+    fireEvent.pointerMove(plot, { ...touch, clientX: 200, clientY: 54 })
+    expect(seek).toHaveBeenCalledTimes(1)
+    fireEvent.pointerUp(plot, { ...touch, clientX: 360 })
+    expect(seek).toHaveBeenLastCalledWith(2)
+  })
+
   it('shares one real sample across replay charts without seeking or repainting the canvas', () => {
     const seek = vi.fn()
     const samples = [

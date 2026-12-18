@@ -121,7 +121,7 @@
 }
 .signal-chart__plot--seek {
   cursor: crosshair;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .signal-chart__plot canvas {
   display: block;

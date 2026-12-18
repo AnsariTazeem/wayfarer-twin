@@ -75,6 +75,7 @@ export function useArenaInspection(stage: RefObject<TwinStage | null>) {
       if (!event.isPrimary) {
         contact.current = null
         lastTap.current = null
+        endDrag()
         return
       }
       contact.current = {
