@@ -115,9 +115,69 @@
 .run-archive__filters > label:first-child {
   flex: 1 1 14rem;
 }
-.run-archive__filters :is(select, input) {
+.run-archive__filters input {
   width: 100%;
   background: var(--surface-quiet);
+}
+.run-archive__status-picker {
+  flex: 0 1 8.5rem;
+}
+.run-archive__status-picker.run-picker > button {
+  justify-content: space-between;
+  background: var(--surface-quiet);
+}
+.run-archive__pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.run-archive__pagination p {
+  display: grid;
+  font: 500 var(--type-caption) / 1.5 var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+.run-archive__pagination strong {
+  color: var(--text-main);
+  font-weight: 650;
+}
+.run-archive__page-index {
+  color: var(--text-quiet);
+}
+.run-archive__page-controls,
+.run-archive__page-links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.run-archive .run-archive__pagination button {
+  min-inline-size: 1.75rem;
+  min-height: 1.875rem;
+  padding: 2px 4px;
+  border-color: var(--line-subtle);
+  background: var(--surface-quiet);
+  font-variant-numeric: tabular-nums;
+}
+.run-archive .run-archive__pagination button[aria-current='page'] {
+  border-color: var(--accent);
+  background: var(--control-selected-surface);
+  font-weight: 700;
+}
+.run-archive .run-archive__pagination button[aria-disabled='true'] {
+  color: var(--text-quiet);
+  cursor: default;
+}
+@media (max-width: 30rem) {
+  .run-archive__page-links {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .run-archive .run-archive__pagination button {
+    min-inline-size: 44px;
+    min-height: 44px;
+  }
 }
 .run-archive__list,
 .run-archive__events {
@@ -279,6 +339,10 @@
   }
 }
 @media (forced-colors: active) {
+  .run-archive .run-archive__pagination button[aria-current='page'] {
+    border-color: Highlight;
+    text-decoration: underline;
+  }
   .run-archive__row[aria-pressed='true'] .run-archive__row-title strong {
     text-decoration: underline double;
     text-underline-offset: 0.2em;

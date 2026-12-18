@@ -52,10 +52,9 @@ it('shows finished runs newest-first while excluding the active ID and running r
   expect(buttons[0]).toHaveTextContent('Warnings 2')
   expect(buttons[0].querySelector('time')).toHaveAttribute('datetime', newer.startedAt)
 
-  fireEvent.change(screen.getByRole('combobox', { name: 'Run status' }), {
-    target: { value: 'aborted' },
-  })
-  expect(within(section).getAllByRole('button')).toHaveLength(1)
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Run status' }), { key: 'ArrowDown' })
+  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Aborted' }))
+  expect(within(section).getAllByRole('button', { pressed: false })).toHaveLength(1)
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search runs' }), {
     target: { value: 'missing' },
   })
@@ -244,4 +243,100 @@ it('does not start replay or another download while the selected deletion is pen
   await waitFor(() =>
     expect(screen.queryByRole('group', { name: 'Confirm run deletion' })).not.toBeInTheDocument(),
   )
+})
+
+it('paginates the entire archive, preserves the selected detail, and resets filters to page one', () => {
+  const runs = Array.from({ length: 37 }, (_, i) => {
+    const sequence = i + 1
+    return makeRunListItem({
+      id: 'saved-' + sequence,
+      scenarioName: 'Archive sample ' + sequence,
+      startedAt: new Date(Date.UTC(2026, 11, 17, 0, i)).toISOString(),
+      status: i % 2 ? 'aborted' : 'completed',
+    })
+  })
+  const selected = runs[36]
+  render(
+    <RunArchive
+      list={{ status: 'ready', runs }}
+      detail={{ status: 'ready', run: makeRunDetail(selected) }}
+      selectedRunId={selected.id}
+      {...actions()}
+    />,
+  )
+  const rows = () =>
+    within(screen.getByRole('region', { name: 'Recorded runs' })).getAllByRole('button', {
+      pressed: false,
+    })
+  const pager = within(screen.getByRole('navigation', { name: 'Run archive pages' }))
+  expect(rows()).toHaveLength(4) // the fifth row is the selected run
+  expect(pager.getByText(/of 37 runs/)).toHaveTextContent('1\u20135 of 37 runs')
+  expect(pager.getByRole('button', { name: 'Previous page' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  )
+
+  fireEvent.click(pager.getByRole('button', { name: 'Go to page 8' }))
+  expect(pager.getByRole('button', { name: 'Go to page 8' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  expect(rows().map((row) => row.textContent)).toEqual([
+    expect.stringContaining('Archive sample 2'),
+    expect.stringContaining('Archive sample 1'),
+  ])
+  expect(screen.getByRole('heading', { name: selected.scenarioName })).toBeInTheDocument()
+  expect(pager.getByRole('button', { name: 'Next page' })).toHaveAttribute('aria-disabled', 'true')
+  fireEvent.click(pager.getByRole('button', { name: 'Previous page' }))
+  expect(pager.getByText('Page 7 of 8')).toBeInTheDocument()
+
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Run status' }), { key: 'ArrowDown' })
+  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Aborted' }))
+  expect(pager.getByText('Page 1 of 4')).toBeInTheDocument()
+  expect(rows()).toHaveLength(5)
+  fireEvent.click(pager.getByRole('button', { name: 'Next page' }))
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search runs' }), {
+    target: { value: 'saved-2' },
+  })
+  expect(pager.getByText(/of 6 runs/)).toHaveTextContent('1\u20135 of 6 runs')
+  expect(pager.getByText('Page 1 of 2')).toBeInTheDocument()
+})
+
+it('clamps the page when deleting or refreshing removes the last page', () => {
+  const runs = Array.from({ length: 6 }, (_, i) =>
+    makeRunListItem({
+      id: 'recording-' + i,
+      startedAt: new Date(Date.UTC(2026, 11, 17, 0, i)).toISOString(),
+    }),
+  )
+  const controls = actions()
+  const view = render(
+    <RunArchive
+      list={{ status: 'ready', runs }}
+      detail={{ status: 'idle' }}
+      selectedRunId={null}
+      {...controls}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(screen.getByText('Page 2 of 2')).toBeInTheDocument()
+  view.rerender(
+    <RunArchive
+      list={{ status: 'ready', runs: runs.slice(1) }}
+      detail={{ status: 'idle' }}
+      selectedRunId={null}
+      {...controls}
+    />,
+  )
+  expect(screen.getByText(/of 5 runs/)).toHaveTextContent('1\u20135 of 5 runs')
+  expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument()
+  view.rerender(
+    <RunArchive
+      list={{ status: 'ready', runs }}
+      detail={{ status: 'idle' }}
+      selectedRunId={null}
+      {...controls}
+    />,
+  )
+  expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
 })

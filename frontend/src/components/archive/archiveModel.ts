@@ -2,6 +2,16 @@ import type { RunListItem } from '../../types/generated'
 
 export type ArchiveFilter = 'all' | 'completed' | 'aborted'
 
+export function matchesArchiveFilter(run: RunListItem, search: string, filter: ArchiveFilter) {
+  return (
+    (filter === 'all' || run.status === filter) &&
+    (!search ||
+      run.scenarioName.toLowerCase().includes(search) ||
+      run.id.toLowerCase().includes(search) ||
+      String(run.seed).includes(search))
+  )
+}
+
 export function filterArchivedRuns(
   runs: readonly RunListItem[],
   activeRunId: string | null,
@@ -14,11 +24,7 @@ export function filterArchivedRuns(
       return (
         run.id !== activeRunId &&
         run.status !== 'running' &&
-        (filter === 'all' || run.status === filter) &&
-        (!search ||
-          run.scenarioName.toLowerCase().includes(search) ||
-          run.id.toLowerCase().includes(search) ||
-          String(run.seed).includes(search))
+        matchesArchiveFilter(run, search, filter)
       )
     })
     .sort((a, b) => {
