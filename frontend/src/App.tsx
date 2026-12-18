@@ -466,6 +466,30 @@ export default function App() {
       finished.summary.eventCounts.critical
     : 0
 
+  const finishedSummary = finished && (
+    <section className="rail-summary" aria-label="Final run summary">
+      <h3>Run {finished.run.status}</h3>
+      <dl className="rail-readings">
+        <div>
+          <dt>Duration</dt>
+          <dd>{finished.summary.durationS.toFixed(2)} s</dd>
+        </div>
+        <div>
+          <dt>Distance</dt>
+          <dd>{finished.summary.distanceM.toFixed(2)} m</dd>
+        </div>
+        <div>
+          <dt>Max position error</dt>
+          <dd>{finished.summary.maxPositionErrorM.toFixed(3)} m</dd>
+        </div>
+        <div>
+          <dt>Events</dt>
+          <dd>{finishedEvents}</dd>
+        </div>
+      </dl>
+    </section>
+  )
+
   const eventsSection = (
     <section
       className="studio-section studio-events"
@@ -596,24 +620,27 @@ export default function App() {
               <div className="studio-timeline-location">{location}</div>
             ) : null}
           </div>
-          <dl className="studio-stage-context run-context" aria-label="Displayed run">
-            <div>
-              <dt>Scenario</dt>
-              <dd>{displayRun?.scenarioName ?? 'No run selected'}</dd>
-            </div>
-            {displayRun && speed !== null ? (
+          <div className="studio-stage-footer">
+            <dl className="studio-stage-context run-context" aria-label="Displayed run">
               <div>
-                <dt>{replayView ? 'Playback speed' : 'Run speed'}</dt>
-                <dd>{speed}×</dd>
+                <dt>Scenario</dt>
+                <dd>{displayRun?.scenarioName ?? 'No run selected'}</dd>
               </div>
-            ) : null}
-            {displayRun ? (
-              <div className="context-id">
-                <dt>Run ID</dt>
-                <dd>{displayRun.id}</dd>
-              </div>
-            ) : null}
-          </dl>
+              {displayRun && speed !== null ? (
+                <div>
+                  <dt>{replayView ? 'Playback speed' : 'Run speed'}</dt>
+                  <dd>{speed}×</dd>
+                </div>
+              ) : null}
+              {displayRun ? (
+                <div className="context-id">
+                  <dt>Run ID</dt>
+                  <dd>{displayRun.id}</dd>
+                </div>
+              ) : null}
+            </dl>
+            {fitted && finishedSummary}
+          </div>
           {viewMode === 'replay' ? (
             <PlaybackBar
               replay={replay}
@@ -679,29 +706,7 @@ export default function App() {
                 </p>
               )}
               <TelemetryHud frame={displayFrame} world={source.world} />
-              {finished ? (
-                <section className="rail-summary" aria-label="Final run summary">
-                  <h3>Run {finished.run.status}</h3>
-                  <dl className="rail-readings">
-                    <div>
-                      <dt>Time (s)</dt>
-                      <dd>{finished.summary.durationS.toFixed(2)}</dd>
-                    </div>
-                    <div>
-                      <dt>Dist. (m)</dt>
-                      <dd>{finished.summary.distanceM.toFixed(2)}</dd>
-                    </div>
-                    <div>
-                      <dt>Err. (m)</dt>
-                      <dd>{finished.summary.maxPositionErrorM.toFixed(3)}</dd>
-                    </div>
-                    <div>
-                      <dt>Events</dt>
-                      <dd>{finishedEvents}</dd>
-                    </div>
-                  </dl>
-                </section>
-              ) : null}
+              {!fitted && finishedSummary}
             </div>
           </section>
           {!fitted && eventsSection}

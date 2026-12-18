@@ -146,8 +146,24 @@
   margin-block-start: 0.3rem;
 }
 .rail-summary .rail-readings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.studio-stage-footer .rail-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-1) var(--studio-gutter) var(--space-2);
+  background: var(--surface-panel);
+}
+.studio-stage-footer .rail-summary h3 {
+  margin: 0;
+}
+.studio-stage-footer .rail-summary .rail-readings {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+
 .rail-note {
   margin: 0 0 0.25rem;
   color: var(--text-secondary);
@@ -200,10 +216,6 @@
   }
   [data-fitted] .studio-mission .compass-dial__body > svg {
     inline-size: 2.625rem;
-  }
-  [data-fitted] .studio-mission .rail-summary {
-    margin-block-start: 0.25rem;
-    padding-block-start: 0.2rem;
   }
   [data-fitted] .studio-mission .warning {
     margin-block: 0.25rem 0;
