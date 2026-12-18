@@ -45,7 +45,7 @@ jobs:
   qualify:
     name: ${{ matrix.browser }} / ${{ matrix.viewport }} / ${{ matrix.scenario }}
     needs: prepare
-    runs-on: ${{ matrix.browser == 'firefox' && 'ubuntu-24.04' || 'windows-2025' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -69,22 +69,24 @@ jobs:
           name: compatibility-build
           path: frontend/dist
       - run: python -m pip install -r backend/requirements.txt
-      - name: Test the installed release browser
-        if: runner.os == 'Windows'
-        timeout-minutes: 9
-        run: node e2e/browser-matrix.cjs --browser "$env:MATRIX_BROWSER" --viewport "$env:MATRIX_VIEWPORT" --scenario "$env:MATRIX_SCENARIO" --report matrix-result.json
-      - name: Test stock Mozilla Firefox with an Ubuntu X11 display
-        if: matrix.browser == 'firefox' && runner.os == 'Linux'
+      - name: Test the installed release browser with an Ubuntu X11 display
         timeout-minutes: 9
         env:
           LIBGL_ALWAYS_SOFTWARE: "true"
           MOZ_ENABLE_WAYLAND: "0"
         run: |
-          firefox --version
-          "$GECKOWEBDRIVER/geckodriver" --version
+          case "$MATRIX_BROWSER" in
+            chrome) executable=google-chrome; driver="$CHROMEWEBDRIVER/chromedriver" ;;
+            edge) executable=microsoft-edge; driver="$EDGEWEBDRIVER/msedgedriver" ;;
+            firefox) executable=firefox; driver="$GECKOWEBDRIVER/geckodriver" ;;
+            *) exit 2 ;;
+          esac
+          binary="$(command -v "$executable")"
+          "$binary" --version
+          "$driver" --version
           xvfb-run -a -s "-screen 0 2160x1280x24 +extension GLX -noreset" \
             node e2e/browser-matrix.cjs --browser "$MATRIX_BROWSER" --viewport "$MATRIX_VIEWPORT" \
-              --scenario "$MATRIX_SCENARIO" --binary "$(command -v firefox)" \
+              --scenario "$MATRIX_SCENARIO" --binary "$binary" --driver "$driver" \
               --headed --report matrix-result.json
       - uses: actions/upload-artifact@v4
         if: always()

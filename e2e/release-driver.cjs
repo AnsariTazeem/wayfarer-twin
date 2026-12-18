@@ -30,19 +30,11 @@ const releases = {
   ],
 };
 
-const launchArgs = (channel, { headed, platform = process.platform } = {}) => [
+const launchArgs = (channel, { headed } = {}) => [
   ...(headed ? [] : [releases[channel][4]]),
   ...(channel === "firefox"
     ? []
-    : [
-        "--no-first-run",
-        "--force-device-scale-factor=1",
-        // Give the real headless desktop room to resize. Do not emulate JS
-        // device metrics: WebDriver must still reach the exact CSS viewport.
-        ...(platform === "win32" && !headed
-          ? ["--screen-info={2560x1440}"]
-          : []),
-      ]),
+    : ["--no-first-run", "--force-device-scale-factor=1"]),
 ];
 
 async function launchRelease(channel, { driverPath, binary, headed } = {}) {

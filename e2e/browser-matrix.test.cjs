@@ -48,22 +48,16 @@ test("Ubuntu pilot runs only stock Firefox, with eight fixed cells", () => {
   assert.equal(new Set(shards.flatMap(matrixCells).map(key)).size, 8);
 });
 
-test("a larger headless desktop is requested only for Windows Chromium release browsers", () => {
-  const screen = "--screen-info={2560x1440}";
+test("the headed pilot uses real vendor browser defaults without headless flags", () => {
   for (const browser of ["chrome", "edge"]) {
-    assert(launchArgs(browser, { platform: "win32" }).includes(screen));
-    assert(!launchArgs(browser, { platform: "linux" }).includes(screen));
-    assert(
-      !launchArgs(browser, { platform: "win32", headed: true }).includes(
-        screen,
-      ),
-    );
+    assert(launchArgs(browser).includes("--headless"));
+    assert.deepEqual(launchArgs(browser, { headed: true }), [
+      "--no-first-run",
+      "--force-device-scale-factor=1",
+    ]);
   }
-  assert.deepEqual(launchArgs("firefox", { platform: "win32" }), ["-headless"]);
-  assert.deepEqual(
-    launchArgs("firefox", { platform: "linux", headed: true }),
-    [],
-  );
+  assert.deepEqual(launchArgs("firefox"), ["-headless"]);
+  assert.deepEqual(launchArgs("firefox", { headed: true }), []);
 });
 
 test("Ubuntu pilot summary preserves 8 unavailable cells and rejects a Windows report", () => {
