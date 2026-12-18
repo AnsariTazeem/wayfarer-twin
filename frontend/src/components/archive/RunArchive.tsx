@@ -1,7 +1,8 @@
-import { Archive, Download, Play, RefreshCw, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Archive, ChevronLeft, ChevronRight, Download, Play, RefreshCw, Trash2 } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { RunDetail, RunListItem } from '../../types/generated'
+import { OptionPicker } from '../OptionPicker'
 import { RunDetailPanel } from './RunDetailPanel'
 import {
   archiveDate,
@@ -9,6 +10,7 @@ import {
   archiveValue,
   deleteFailure,
   filterArchivedRuns,
+  matchesArchiveFilter,
   type ArchiveFilter,
 } from './archiveModel'
 
@@ -41,6 +43,19 @@ interface RunArchiveProps {
   onDeleteRun(runId: string): Promise<void> | void
 }
 
+const PAGE_SIZE = 5
+const ARCHIVE_FILTERS = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'aborted', label: 'Aborted' },
+] as const
+
+function pageLinks(page: number, pages: number): number[] {
+  return [...new Set([1, page - 1, page, page + 1, pages])]
+    .filter((n) => n >= 1 && n <= pages)
+    .sort((a, b) => a - b)
+}
+
 type Removal =
   { id: string; status: 'confirm' | 'deleting' } | { id: string; status: 'error'; message: string }
 
@@ -58,11 +73,26 @@ export function RunArchive({
 }: RunArchiveProps) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ArchiveFilter>('all')
+  const [requestedPage, setPage] = useState(1)
   const [removal, setRemoval] = useState<Removal | null>(null)
   const keepButton = useRef<HTMLButtonElement>(null)
   const deleteButton = useRef<HTMLButtonElement>(null)
-  const archived = filterArchivedRuns(list.runs ?? [], activeRunId, '', 'all')
-  const rows = filterArchivedRuns(archived, activeRunId, query, filter)
+  const runs = list.runs
+  const archived = useMemo(
+    () => filterArchivedRuns(runs ?? [], activeRunId, '', 'all'),
+    [runs, activeRunId],
+  )
+  const search = query.trim().toLowerCase()
+  const matching = useMemo(
+    () => archived.filter((run) => matchesArchiveFilter(run, search, filter)),
+    [archived, search, filter],
+  )
+  const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE))
+  const page = Math.min(requestedPage, pages)
+  // A refresh or deletion can remove the last page. Stay on the new last page.
+  if (page !== requestedPage) setPage(page)
+  const start = (page - 1) * PAGE_SIZE
+  const rows = matching.slice(start, start + PAGE_SIZE)
   const selected = archived.find((run) => run.id === selectedRunId)
   const shown =
     selected &&
@@ -132,21 +162,26 @@ export function RunArchive({
                 <input
                   type="search"
                   value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => {
+                    setQuery(event.target.value)
+                    setPage(1)
+                  }}
                   placeholder="Scenario, run ID or seed"
                 />
               </label>
-              <label>
-                Run status
-                <select
-                  value={filter}
-                  onChange={(event) => setFilter(event.target.value as ArchiveFilter)}
-                >
-                  <option value="all">All statuses</option>
-                  <option value="completed">Completed</option>
-                  <option value="aborted">Aborted</option>
-                </select>
-              </label>
+              <OptionPicker
+                label="Run status"
+                value={filter}
+                options={ARCHIVE_FILTERS}
+                className="run-archive__status-picker"
+                align="end"
+                onChange={(value) => {
+                  const choice = ARCHIVE_FILTERS.find((option) => option.value === value)
+                  if (!choice) return
+                  setFilter(choice.value)
+                  setPage(1)
+                }}
+              />
             </div>
           )}
           {list.status === 'loading' && <p role="status">Loading recorded runs…</p>}
@@ -158,6 +193,62 @@ export function RunArchive({
             </div>
           )}
           {archived.length > 0 && rows.length === 0 && <p>No runs match these filters.</p>}
+          {matching.length > 0 && (
+            <nav className="run-archive__pagination" aria-label="Run archive pages">
+              <p aria-live="polite" aria-atomic="true">
+                <span>
+                  <strong>
+                    {start + 1}
+                    {'\u2013'}
+                    {start + rows.length}
+                  </strong>{' '}
+                  of {matching.length} {matching.length === 1 ? 'run' : 'runs'}
+                </span>
+                {pages > 1 && (
+                  <span className="run-archive__page-index">
+                    Page {page} of {pages}
+                  </span>
+                )}
+              </p>
+              {pages > 1 && (
+                <div className="run-archive__page-controls">
+                  <button
+                    type="button"
+                    aria-label="Previous page"
+                    aria-disabled={page === 1}
+                    onClick={() => setPage(Math.max(1, page - 1))}
+                  >
+                    <ChevronLeft size={15} aria-hidden="true" />
+                  </button>
+                  <div className="run-archive__page-links">
+                    {pageLinks(page, pages).map((target, index, links) => (
+                      <Fragment key={target}>
+                        {index > 0 && target - links[index - 1] > 1 && (
+                          <span aria-hidden="true">{'\u2026'}</span>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={'Go to page ' + target}
+                          aria-current={page === target ? 'page' : undefined}
+                          onClick={() => setPage(target)}
+                        >
+                          {target}
+                        </button>
+                      </Fragment>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Next page"
+                    aria-disabled={page === pages}
+                    onClick={() => setPage(Math.min(pages, page + 1))}
+                  >
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </nav>
+          )}
           {rows.length > 0 && (
             <ul className="run-archive__list">
               {rows.map((run) => (
