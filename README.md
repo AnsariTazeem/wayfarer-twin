@@ -82,6 +82,21 @@ For a single-server local preview, run `npm run build` from `frontend/`, then st
 and open <http://127.0.0.1:8000/>. The build must exist when the backend starts. If a port is
 already in use, leave that instance alone and use the [separate demo server](docs/demo.md#prepare-a-separate-local-arena).
 
+## Run with Docker
+
+With Docker and Compose available, run from the repository root with no uncommitted tracked edits:
+
+```sh
+python deploy/build_image.py --check
+python deploy/build_image.py
+docker compose up -d --wait
+```
+
+Open <http://127.0.0.1:8000/>. Compose starts one local service and keeps the archive in a
+named volume. If that port is in use, set `WAYFARER_PORT` in the shell before starting
+Compose. See the [container guide](deploy/README.md) for the isolated smoke test, private
+HTTPS staging configuration and optional monitoring.
+
 ## Replay a saved mission
 
 1. With the simulator idle, the arena's **Replay** opens the newest saved recording. If a run
@@ -140,6 +155,7 @@ npm run build
 ```
 
 The [schema regeneration steps](docs/telemetry-schema.md#telemetry-contract-v10) also run in CI.
+Use the [browser QA guide](e2e/README.md) for the end-to-end arena and archive checks.
 
 ## Hosting and license
 
