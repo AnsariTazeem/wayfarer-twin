@@ -16,15 +16,17 @@ flowchart LR
   Store -->|Saved run and export| API
 ```
 
-1. The API resolves a scenario and seed, creates a durable running row and announces the new run.
+1. The API resolves a scenario and seed, stores the running record and announces the new run.
 2. One simulation session updates the controller, rover, sensors and mission state. The engine
    paces the fixed simulation clock against wall time without changing the physics step.
 3. The engine publishes frames and mission events and batches frames into SQLite. Slow socket
    clients do not block simulation; reconnecting clients get a fresh snapshot.
 4. On completion or abort, the final batch, events and summary are saved before `run_finished`
    is published. A temporary write failure leaves data queued for retry.
-5. SQLite history is independent of a browser session. On startup, the service marks orphaned
-   running rows aborted and retains the frames that were committed.
+5. Local SQLite history survives browser sessions and service restarts when the database is kept.
+   On local startup, the service marks orphaned running rows aborted and retains the committed
+   frames. Hosted SQLite archives belong to temporary workspaces and are not restored after expiry
+   or a backend restart.
 
 ## Three clocks, three paths
 
@@ -88,6 +90,9 @@ browser-cadence samples, not GPU profiling or measurements of individual chart o
 
 ## Scope
 
-A single process owns one live mission at a time and can serve the built dashboard, API and
-WebSocket on the same origin. Wayfarer Twin does not control hardware, import external logs or
-provide multi-robot coordination, user accounts or a scenario authoring tool.
+Local mode has one simulator and archive and can serve the dashboard, API and WebSocket from the
+same origin. The [hosted deployment](../deploy/hosted-vercel-aws.md) serves the dashboard separately
+and uses a server-issued session token to give each visitor an isolated, temporary workspace,
+with its own simulator, WebSocket stream and archive. Neither mode requires a user account.
+Wayfarer Twin does not control hardware, import external logs, provide multi-robot coordination or
+include a scenario authoring tool.

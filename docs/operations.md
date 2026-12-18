@@ -1,9 +1,8 @@
 # Operations guide
 
-Use a single application process for the simulator. It owns one live mission, an in-memory
-WebSocket hub and the SQLite writer. The application contains no authentication: keep it on
-loopback for local use, or require access controls before exposing it across a network. CORS
-is not authentication.
+This guide covers the durable local installation. One application process owns the live mission,
+WebSocket hub and SQLite writer. Local mode does not check a user or workspace credential, so keep
+its controls and archive on loopback. CORS is not authorization.
 
 ## Runtime configuration
 
@@ -59,5 +58,8 @@ curl --fail --silent --show-error http://127.0.0.1:8000/metrics
   retains its committed frames. A restarted server does not resume simulation from the old run.
 
 See the [API reference](api.md#export-bundle) for attachment and snapshot details.
-The [container guide](../deploy/README.md) covers persistent volumes, local monitoring, and
-requirements for any future hosted deployment.
+The [container guide](../deploy/README.md) covers local persistent volumes and monitoring.
+The [hosted deployment guide](../deploy/hosted-vercel-aws.md) covers the separate public mode.
+Visitors do not sign in; a server-issued temporary session token scopes each visitor's controls,
+telemetry and recordings to their own workspace. Public recordings are not backed up or restored.
+Use **Export JSON** before the workspace ends to keep a copy.
