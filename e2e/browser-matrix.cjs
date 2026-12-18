@@ -63,11 +63,8 @@ async function runShard(values) {
   } = require("./verify.cjs");
   const { browser, scenario, viewport } = values;
   assert(
-    !values.headed ||
-      (browser === "firefox" &&
-        os.platform() === "linux" &&
-        process.env.DISPLAY),
-    "--headed requires stock Firefox and a Linux X11 display",
+    !values.headed || (os.platform() === "linux" && process.env.DISPLAY),
+    "--headed requires a Linux X11 display",
   );
   assert(
     Object.hasOwn(releases, browser) &&

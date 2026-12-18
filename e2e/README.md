@@ -77,14 +77,10 @@ Use the manual **Browser compatibility campaign** workflow on a public repositor
 the three-shard pilot; the full run has 54 disjoint browser × viewport × scenario shards,
 eight cells per shard and at most six concurrent jobs. It uses the standard
 [public-repository runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
-with actual release browsers and their vendor WebDrivers: Chrome and Edge on the
-[Windows Server 2025 image](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md),
-and Mozilla Firefox on the
+with actual Chrome, Edge and Firefox release browsers and their vendor WebDrivers on the
 [Ubuntu 24.04 image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md)
 with an Xvfb X11 window and Mesa software GL. Reports keep the actual OS, browser version
-and renderer for each shard. Windows Chromium browsers request a larger
-[headless virtual screen](https://chromium.googlesource.com/chromium/src/+/main/components/headless/screen_info/README.md)
-so the runner display does not cap the window. WebDriver still resizes the browser window,
+and renderer for each shard. WebDriver resizes the browser window,
 and measured page dimensions must equal the declared CSS viewport before and during each cell.
 The workflow skips repositories that are not public. The compiled
 local bundle and JSON-only evidence expire after one day. There is no push/PR trigger for this
@@ -96,8 +92,9 @@ Patrol live/replay combinations at 1280x800. The first
 passed all eight with Firefox 161.0 and `llvmpipe, or similar`. The earlier
 [Windows pilot](https://github.com/AnsariTazeem/wayfarer-twin/actions/runs/50346745815)
 passed eight each on Chrome and Edge; Windows Firefox could not initialize WebGL2 on that
-runner. These results distinguish the OS and renderer; neither qualifies physical GPU
-performance or the remaining matrix cases.
+runner. A subsequent Windows Chrome preflight could not set the requested desktop size.
+Windows and Ubuntu results are separate evidence, not interchangeable, and neither
+qualifies physical GPU performance or the remaining matrix cases.
 
 For a local targeted shard, build `frontend/dist` from the selected revision, install the
 backend requirements as above and set `WAYFARER_QA_REVISION` to that 40-character commit SHA.
