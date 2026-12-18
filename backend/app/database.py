@@ -195,32 +195,36 @@ class Database:
 
     async def create_run(self, meta: RunMeta) -> None:
         """Insert the running row immediately so the run is addressable."""
+        async with self._write_transaction() as conn:
+            await self._insert_run(conn, meta)
+
+    @staticmethod
+    async def _insert_run(conn: aiosqlite.Connection, meta: RunMeta) -> None:
         meta_blob = {
             "schemaVersion": meta.schemaVersion,
             "speed": meta.speed,
             "scenario": meta.scenario,
             "lidarSpec": meta.lidarSpec,
         }
-        async with self._write_transaction() as conn:
-            await conn.execute(
-                """
-                INSERT INTO runs (
-                    id, scenario_id, scenario_name, robot_id, seed, started_at, status,
-                    events_json, world_json, meta_json, lidar_spec_json
-                ) VALUES (?, ?, ?, ?, ?, ?, 'running', '[]', ?, ?, ?)
-                """,
-                (
-                    meta.id,
-                    meta.scenarioId,
-                    meta.scenarioName,
-                    meta.robotId,
-                    meta.seed,
-                    format_utc_ms(meta.startedAt),
-                    canonical_json(meta.world),
-                    canonical_json(meta_blob),
-                    canonical_json(meta.lidarSpec),
-                ),
-            )
+        await conn.execute(
+            """
+            INSERT INTO runs (
+                id, scenario_id, scenario_name, robot_id, seed, started_at, status,
+                events_json, world_json, meta_json, lidar_spec_json
+            ) VALUES (?, ?, ?, ?, ?, ?, 'running', '[]', ?, ?, ?)
+            """,
+            (
+                meta.id,
+                meta.scenarioId,
+                meta.scenarioName,
+                meta.robotId,
+                meta.seed,
+                format_utc_ms(meta.startedAt),
+                canonical_json(meta.world),
+                canonical_json(meta_blob),
+                canonical_json(meta.lidarSpec),
+            ),
+        )
 
     @staticmethod
     async def _insert_frames(
@@ -307,6 +311,24 @@ class Database:
             await self._set_run_result(
                 conn, meta.id, meta.endedAt, meta.durationS, meta.status, summary, events
             )
+
+    async def replace_run(
+        self,
+        prior: RunMeta,
+        summary: RunSummary,
+        events: Sequence[Event],
+        frames_tail: Sequence[TelemetryFrame],
+        replacement: RunMeta,
+    ) -> None:
+        """Archive the previous attempt and insert its replacement in one transaction."""
+        if prior.endedAt is None or prior.durationS is None:
+            raise ValueError("restarting requires a complete prior run result")
+        rows = [(prior.id, frame.seq, frame.t, frame.model_dump_json()) for frame in frames_tail]
+        async with self._frame_transaction(rows) as conn:
+            await self._set_run_result(
+                conn, prior.id, prior.endedAt, prior.durationS, prior.status, summary, events
+            )
+            await self._insert_run(conn, replacement)
 
     @staticmethod
     async def _set_run_result(

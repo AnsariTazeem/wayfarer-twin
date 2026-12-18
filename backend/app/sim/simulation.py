@@ -238,6 +238,10 @@ class SimulationSession:
         t = tick_time(max(self.tick_index - 1, 0))
         return self.mission.emit(self.mission.abort(t, reason))
 
+    def preview_restart(self) -> Event:
+        """Prepare the old attempt for durable replacement before changing live state."""
+        return self.mission.preview_abort(tick_time(max(self.tick_index - 1, 0)), "user_restart")
+
     def _active_boxes(
         self,
         t: float,

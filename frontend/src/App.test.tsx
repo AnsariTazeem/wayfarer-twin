@@ -151,6 +151,9 @@ describe('App', () => {
       if (path === '/api/sim/speed' && method === 'POST') {
         return jsonResponse({ speed: JSON.parse(String(init?.body)).speed })
       }
+      if (path === '/api/sim/restart' && method === 'POST') {
+        return jsonResponse({ run: makeRunMeta({ id: 'nominal-patrol-bc6543' }) })
+      }
       if (path === '/api/sim/stop' && method === 'POST') {
         return jsonResponse({ ok: true, runId: TEST_RUN_ID })
       }
@@ -167,6 +170,80 @@ describe('App', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it('restarts the active run in the arena instead of opening a recording', async () => {
+    renderStudio()
+    await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1))
+    const socket = FakeWebSocket.instances[0]
+    const run = makeRunMeta()
+    act(() => {
+      socket.open()
+      socket.emit({ type: 'run_started', run })
+      socket.emit({ type: 'frame', runId: run.id, frame: makeFrame(1) })
+    })
+    const button = screen.getByRole('button', { name: 'Replay' })
+    expect(button).toHaveAttribute('title', 'Restart this live run from the beginning')
+    expect(button).toBeEnabled()
+    const recentList = fetchMock.mock.calls.filter(([url]) => url === '/api/runs').length
+    fireEvent.click(button)
+    expect(screen.getByRole('button', { name: 'Restarting…' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Restarting…' }))
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/sim/restart')).toHaveLength(1)
+    expect(JSON.parse(String(fetchCall('/api/sim/restart', 'POST')?.body))).toEqual({
+      runId: run.id,
+    })
+    await screen.findByRole('button', { name: 'Replay' })
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/runs')).toHaveLength(recentList)
+
+    const replacement = makeRunMeta({ id: 'nominal-patrol-bc6543' })
+    act(() => {
+      socket.emit({
+        type: 'run_finished',
+        run: { ...run, status: 'aborted' },
+        summary: makeSummary({ status: 'aborted' }),
+      })
+      socket.emit({ type: 'run_started', run: replacement })
+      socket.emit({
+        type: 'frame',
+        runId: replacement.id,
+        frame: makeFrame(0, { runId: replacement.id }),
+      })
+    })
+    expect(screen.queryByTestId('playback-bar')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Saved runs' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Replay' })).toHaveAttribute(
+      'title',
+      'Restart this live run from the beginning',
+    )
+  })
+
+  it('keeps the visible live run if the restart request is stale or rejected', async () => {
+    const normalFetch = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation((input, init) =>
+      input === '/api/sim/restart'
+        ? Promise.resolve(
+            jsonResponse(
+              { error: { code: 'no_active_run', message: 'That run is no longer active' } },
+              409,
+            ),
+          )
+        : normalFetch(input, init),
+    )
+    renderStudio()
+    await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1))
+    const socket = FakeWebSocket.instances[0]
+    const run = makeRunMeta()
+    act(() => {
+      socket.open()
+      socket.emit({ type: 'run_started', run })
+      socket.emit({ type: 'frame', runId: run.id, frame: makeFrame(40) })
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('That run is no longer active')
+    expect(screen.getByTestId('arena-time')).toHaveTextContent('2.00 s')
+    expect(screen.queryByTestId('playback-bar')).not.toBeInTheDocument()
   })
 
   it('renders the shell, loads scenarios and connects the live socket', async () => {
@@ -636,11 +713,9 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('option', { name: '4\u00d7' }))
     await waitFor(() => expect(within(displayed).getByText('4\u00d7')).toBeInTheDocument())
     expect(JSON.parse(String(fetchCall('/api/sim/speed', 'POST')?.body))).toEqual({ speed: 4 })
-    fireEvent.click(
-      within(screen.getByRole('group', { name: 'View mode' })).getByRole('button', {
-        name: 'Replay',
-      }),
-    )
+    const reopened = openRunArchive()
+    fireEvent.click(await reopened.findByRole('button', { name: /Nominal Patrol/ }))
+    fireEvent.click(await reopened.findByRole('button', { name: 'Open replay' }))
     expect(await screen.findByText('Saved replay')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Selected event location' })).not.toBeInTheDocument()
     expect(screen.queryByText('Located rover pose')).not.toBeInTheDocument()

@@ -40,6 +40,10 @@ class StartRunRequest(ContractModel):
     speed: float | None = Field(default=None, ge=MIN_SPEED, le=MAX_SPEED)
 
 
+class RestartRunRequest(ContractModel):
+    runId: RunId
+
+
 class SpeedRequest(ContractModel):
     speed: float = Field(ge=MIN_SPEED, le=MAX_SPEED)
 

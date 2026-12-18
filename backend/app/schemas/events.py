@@ -9,7 +9,9 @@ from pydantic import Field, model_validator
 
 from app.schemas.base import ContractModel, RunId
 
-ABORT_REASONS = frozenset({"user_stop", "max_duration", "server_restart", "internal_error"})
+ABORT_REASONS = frozenset(
+    {"user_stop", "user_restart", "max_duration", "server_restart", "internal_error"}
+)
 
 
 class EventType(StrEnum):

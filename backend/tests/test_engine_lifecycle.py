@@ -58,6 +58,98 @@ def test_concurrent_starts_and_stops_finalize_each_run_once(tmp_path: Path) -> N
             assert terminal[0]["data"] == {"reason": "user_stop"}
 
 
+def test_concurrent_restart_requests_replace_only_one_live_attempt(tmp_path: Path) -> None:
+    app = create_app(Settings(database_path=tmp_path / "restart.db"))
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=2) as pool:
+        start = client.post(
+            "/api/sim/start", json={"scenarioId": "wheel-slip", "seed": 284, "speed": 1}
+        ).json()["run"]
+        assert client.post("/api/sim/speed", json={"speed": 0.5}).is_success
+        with client.websocket_connect("/ws/live") as socket:
+            assert socket.receive_json()["type"] == "hello"
+            gate = Barrier(2)
+
+            def restart(_: int):
+                gate.wait(timeout=5)
+                return client.post("/api/sim/restart", json={"runId": start["id"]})
+
+            responses = list(pool.map(restart, range(2)))
+            assert sorted(response.status_code for response in responses) == [200, 409]
+            new = next(response.json()["run"] for response in responses if response.is_success)
+            assert new["id"] != start["id"]
+            assert new["scenarioId"] == start["scenarioId"]
+            assert new["seed"] == start["seed"]
+            assert new["speed"] == 0.5
+            assert client.get("/api/sim/status").json()["runId"] == new["id"]
+
+            sequence = []
+            for _ in range(150):
+                message = socket.receive_json()
+                if message["type"] == "run_finished":
+                    assert message["run"]["id"] == start["id"]
+                    sequence.append("finished")
+                if message["type"] == "run_started":
+                    assert message["run"]["id"] == new["id"]
+                    sequence.append("started")
+                if message["type"] == "frame" and message["runId"] == new["id"]:
+                    assert message["frame"]["t"] == 0
+                    assert message["frame"]["seq"] == 0
+                    sequence.append("first-frame")
+                    break
+            assert sequence == ["finished", "started", "first-frame"]
+        prior = client.get(f"/api/runs/{start['id']}").json()
+        assert prior["status"] == "aborted"
+        terminal = [event for event in prior["events"] if event["type"] == "RUN_ABORTED"]
+        assert len(terminal) == 1
+        assert terminal[0]["data"] == {"reason": "user_restart"}
+        assert [item["id"] for item in client.get("/api/runs").json()] == [start["id"]]
+
+
+async def test_failed_replacement_rolls_back_previous_attempt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = Settings(database_path=tmp_path / "restart-rollback.db")
+    database = Database(settings.database_path)
+    await database.connect()
+    hub = ConnectionManager()
+    messages = []
+    engine = RunEngine(database, hub, settings)
+    monkeypatch.setattr(hub, "broadcast", messages.append)
+    try:
+        prior = await engine.start_run("nominal-patrol")
+        assert engine._active is not None
+        for _ in range(11):
+            engine._emit_tick(engine._active, engine._active.session.step())
+        initial_messages = len(messages)
+        original_insert = database._insert_run
+
+        async def fail_insert(conn, meta) -> None:
+            await original_insert(conn, meta)
+            raise aiosqlite.OperationalError("simulated failed transaction")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(database, "_insert_run", fail_insert)
+            with pytest.raises(ApiError) as failure:
+                await engine.restart_run(prior.id)
+            assert failure.value.status_code == 503
+
+        assert len(messages) == initial_messages
+        assert engine.status().runId == prior.id
+        assert await database.list_runs() == []
+        assert (await database.get_run_detail(prior.id)).status is RunStatus.RUNNING
+        assert engine._active is not None and not engine._active.session.finished
+        expected = [message["frame"] for message in messages if message["type"] == "frame"]
+        new = await engine.restart_run(prior.id)
+        assert new.id != prior.id
+        assert [
+            frame.model_dump(mode="json") for frame in await database.get_frames(prior.id)
+        ] == expected
+        assert engine.status().simTimeS == 0
+    finally:
+        await engine.shutdown()
+        await database.close()
+
+
 async def test_terminal_messages_wait_for_durable_run_and_retry_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

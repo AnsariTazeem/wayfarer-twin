@@ -2,6 +2,7 @@ import type {
   ErrorEnvelope,
   FramesResponse,
   HealthResponse,
+  RestartRunRequest,
   RunDetail,
   RunListItem,
   ScenarioInfo,
@@ -65,6 +66,11 @@ export const api = {
   simStatus: () => request<SimStatus>('/api/sim/status'),
   startRun: (payload: StartRunRequest) =>
     request<SimStartResponse>('/api/sim/start', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  restartRun: (payload: RestartRunRequest) =>
+    request<SimStartResponse>('/api/sim/restart', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

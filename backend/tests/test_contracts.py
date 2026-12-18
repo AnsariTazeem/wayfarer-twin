@@ -206,7 +206,7 @@ def test_run_aborted_rejects_unknown_reason() -> None:
     events = load_fixture("events/all-event-types.json")
     assert isinstance(events, list)
     aborted = next(item for item in events if item["type"] == "RUN_ABORTED")
-    for reason in ("user_stop", "max_duration", "server_restart", "internal_error"):
+    for reason in ("user_stop", "user_restart", "max_duration", "server_restart", "internal_error"):
         candidate = json.loads(json.dumps(aborted))
         candidate["data"]["reason"] = reason
         assert Event.model_validate(candidate).data["reason"] == reason

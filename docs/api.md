@@ -13,6 +13,7 @@ generated contracts, see the [telemetry schema](telemetry-schema.md).
 | `GET /api/scenarios` | None | `200`; ordered scenario catalogue |
 | `GET /api/sim/status` | None | `200`; `running`, `runId`, `scenarioId`, `simTimeS` and `speed` |
 | `POST /api/sim/start` | `scenarioId`, optional `seed` and `speed` | `200`; `{ "run": RunMeta }` |
+| `POST /api/sim/restart` | `runId` of the active attempt | `200`; `{ "run": RunMeta }` for the new attempt |
 | `POST /api/sim/stop` | None | `200`; `ok: true` and the stopped `runId`, or `null` if already idle |
 | `POST /api/sim/speed` | `{ "speed": number }` | `200`; the accepted live speed |
 | `GET /api/runs` | None | `200`; completed and aborted runs, newest first |
@@ -20,6 +21,12 @@ generated contracts, see the [telemetry schema](telemetry-schema.md).
 | `GET /api/runs/{id}/frames` | None | `200`; `runId` and saved `frames` in sequence order |
 | `GET /api/runs/{id}/export` | None | `200`; JSON attachment from a consistent database snapshot |
 | `DELETE /api/runs/{id}` | None | `204`; no body. Removes the archived run and its frames |
+
+Restart replaces only the identified active run. The prior attempt is archived with
+status `aborted` and reason `user_restart`. The replacement starts at simulation time
+zero with a new ID, the same scenario and seed, and the speed active when the
+restart was requested. A stale ID returns `409 no_active_run`; an archive write
+failure returns `503` without changing the active run.
 
 Omitting the seed uses that [scenario’s default](scenarios.md). Valid explicit seeds are integers
 from 0 to 2,147,483,647. Live speed accepts 0.5 to 4.0, inclusive. Omitting speed when launching

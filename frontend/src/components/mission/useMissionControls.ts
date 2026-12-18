@@ -26,6 +26,7 @@ export interface MissionControlsProps {
   onModeChange(mode: MissionMode): void
   onLaunch(input: StartRunRequest): Promise<void>
   onStop(): Promise<void>
+  onRestart?(runId: string): Promise<void>
   onSpeed(speed: number): Promise<void>
   onRetryCatalog?(): void
 }
@@ -46,11 +47,13 @@ export function useMissionControls(props: MissionControlsProps) {
     mode,
     onLaunch,
     onStop,
+    onRestart,
     onSpeed,
   } = props
   const [chosenScenario, setChosenScenario] = useState<string | null>(null)
   const [nextSpeed, setNextSpeed] = useState<number | undefined>()
-  const [action, setAction] = useState<'launch' | 'stop' | 'speed' | null>(null)
+  type RunAction = 'launch' | 'stop' | 'restart' | 'speed'
+  const [action, setAction] = useState<RunAction | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const actionLock = useRef(false)
   const busy = pending || action !== null
@@ -67,7 +70,11 @@ export function useMissionControls(props: MissionControlsProps) {
         ? 'Stop the active run before launching another scenario.'
         : null
 
-  const perform = async (kind: 'launch' | 'stop' | 'speed', fn: () => Promise<void>) => {
+  const canRestart = Boolean(
+    activeRun && online && hasLiveSnapshot && !stale && !replay && onRestart,
+  )
+
+  const perform = async (kind: RunAction, fn: () => Promise<void>) => {
     if (pending || actionLock.current) return false
     actionLock.current = true
     setAction(kind)
@@ -133,6 +140,12 @@ export function useMissionControls(props: MissionControlsProps) {
     liveFrame,
     status,
     errorText,
+    canRestart,
+    restart: () => {
+      if (canRestart && activeRun && onRestart) {
+        void perform('restart', () => onRestart(activeRun.id))
+      }
+    },
     stop: () => {
       if (activeRun && online && !replay) void perform('stop', onStop)
     },

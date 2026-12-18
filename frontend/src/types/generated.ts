@@ -16,6 +16,7 @@ export type WayfarerContracts =
   | ErrorEnvelope
   | ExportBundle
   | StartRunRequest
+  | RestartRunRequest
   | SpeedRequest
   | HealthResponse
   | SimStartResponse
@@ -327,6 +328,9 @@ export interface StartRunRequest {
   scenarioId: string
   seed?: number | null
   speed?: number | null
+}
+export interface RestartRunRequest {
+  runId: string
 }
 export interface SpeedRequest {
   speed: number

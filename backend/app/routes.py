@@ -11,6 +11,7 @@ from app.schemas import (
     ExportBundle,
     FramesResponse,
     HealthResponse,
+    RestartRunRequest,
     RunDetail,
     RunListItem,
     ScenarioInfo,
@@ -58,6 +59,11 @@ async def scenarios() -> list[ScenarioInfo]:
 async def sim_start(payload: StartRunRequest, request: Request) -> SimStartResponse:
     run = await _engine(request).start_run(payload.scenarioId, payload.seed, payload.speed)
     return SimStartResponse(run=run)
+
+
+@router.post("/sim/restart", response_model=SimStartResponse)
+async def sim_restart(payload: RestartRunRequest, request: Request) -> SimStartResponse:
+    return SimStartResponse(run=await _engine(request).restart_run(payload.runId))
 
 
 @router.post("/sim/stop", response_model=SimStopResponse)
