@@ -13,7 +13,7 @@
   gap: var(--space-1);
   min-width: 0;
 }
-.mission-run-status > div:last-child {
+.mission-run-status > div + div {
   text-align: end;
 }
 .mission-desk .desk-label {
