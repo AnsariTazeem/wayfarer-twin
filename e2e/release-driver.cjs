@@ -30,7 +30,7 @@ const releases = {
   ],
 };
 
-async function launchRelease(channel, { driverPath, binary } = {}) {
+async function launchRelease(channel, { driverPath, binary, headed } = {}) {
   const [brand, driver, env, optionsKey, headless] = releases[channel];
   const executable =
     driverPath ||
@@ -105,7 +105,12 @@ async function launchRelease(channel, { driverPath, binary } = {}) {
       } catch (error) {
         if (error?.name === "AbortError" || error?.name === "TimeoutError")
           throw new Error(
-            driver + " " + operation + " timed out after " + timeout / 1000 + " s",
+            driver +
+              " " +
+              operation +
+              " timed out after " +
+              timeout / 1000 +
+              " s",
             { cause: error },
           );
         throw error;
@@ -122,7 +127,7 @@ async function launchRelease(channel, { driverPath, binary } = {}) {
           acceptInsecureCerts: false,
           [optionsKey]: {
             args: [
-              headless,
+              ...(headed ? [] : [headless]),
               ...(channel === "firefox"
                 ? []
                 : ["--no-first-run", "--force-device-scale-factor=1"]),
