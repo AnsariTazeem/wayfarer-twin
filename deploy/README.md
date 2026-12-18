@@ -41,7 +41,9 @@ Use the same port setting for each Compose command and wait for the service to b
 
 ## Hosted staging is separate
 
-This stack is loopback-only. It does not provide a hosted URL or verify HTTPS/WSS on a hosting provider. Before sharing a hosted deployment, require authentication for the dashboard, run API and WebSocket; give the single application instance its own persistent database. Do not expose the unauthenticated simulator, archive or metrics publicly. Verify the actual HTTPS/WSS endpoint and archive retention after a restart before calling staging ready.
+This stack is loopback-only. It does not provide a hosted URL or verify HTTPS/WSS on a hosting provider. Do not expose the local simulator, archive or metrics. A public demo must use the separate guest mode, in which every browser gets an isolated, temporary workspace. Verify HTTPS/WSS and cross-workspace isolation before sharing it.
+
+See the [Vercel and AWS checklist](hosted-vercel-aws.md) for the public guest demo.
 
 ## Optional local monitoring
 
