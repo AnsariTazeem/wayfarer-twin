@@ -1,4 +1,4 @@
-import { Box, Focus, Scan, ZoomIn, ZoomOut } from 'lucide-react'
+import { Box, Focus, Scan } from 'lucide-react'
 import { useId } from 'react'
 
 import type { CameraPreset } from '../three/cameraPresets'
@@ -13,19 +13,10 @@ const CAMERAS = [
 
 interface ViewportControlsProps {
   camera: CameraPreset
-  zoomed: boolean
-  stageId: string
-  onToggleZoom(): void
   onCameraChange(camera: CameraPreset): void
 }
 
-export function ViewportControls({
-  camera,
-  zoomed,
-  stageId,
-  onToggleZoom,
-  onCameraChange,
-}: ViewportControlsProps) {
+export function ViewportControls({ camera, onCameraChange }: ViewportControlsProps) {
   const cameraGroup = useId()
 
   return (
@@ -51,20 +42,6 @@ export function ViewportControls({
             ))}
           </div>
         </fieldset>
-        <button
-          className="viewport-zoom arena-button"
-          type="button"
-          aria-controls={stageId}
-          onClick={onToggleZoom}
-          title={zoomed ? 'Restore the original framing' : 'Zoom in to pan the arena'}
-        >
-          {zoomed ? (
-            <ZoomOut size={16} aria-hidden="true" />
-          ) : (
-            <ZoomIn size={16} aria-hidden="true" />
-          )}
-          {zoomed ? 'Reset view' : 'Zoom in'}
-        </button>
       </div>
     </div>
   )
