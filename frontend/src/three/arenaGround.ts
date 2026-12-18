@@ -52,8 +52,8 @@ const fragmentShader = /* glsl */ `
 
     vec3 field = mix(backgroundInk, cellInk, 0.10);
     field = mix(field, lineInk, line * lineStrength);
-    field *= mix(0.65, 1.0, getShadowMask());
-    gl_FragColor = vec4(mix(backgroundInk, field, visibility), 1.0);
+    vec3 surface = mix(backgroundInk, field, visibility);
+    gl_FragColor = vec4(surface * mix(0.65, 1.0, getShadowMask()), 1.0);
     #include <colorspace_fragment>
   }
 `
