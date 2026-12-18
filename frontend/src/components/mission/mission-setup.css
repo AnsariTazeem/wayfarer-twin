@@ -1,48 +1,107 @@
 .mission-setup {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  align-items: end;
-  gap: var(--space-2) var(--space-3);
-  min-inline-size: 0;
-}
-.mission-setup label {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 9.75rem) minmax(0, 6rem);
   align-items: center;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-2);
   min-inline-size: 0;
-  color: var(--text-secondary);
-  font: 550 var(--type-caption) / 1.35 var(--font-ui);
 }
-.mission-setup select {
+.run-picker {
+  position: relative;
+  min-inline-size: 0;
+}
+.run-picker-label {
+  display: block;
+  margin-block-end: 2px;
+  color: var(--text-secondary);
+  font: 500 var(--type-helper) / 1.15 var(--font-ui);
+}
+.run-picker > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 30px;
-  padding-inline: var(--space-2);
+  min-block-size: 26px;
+  padding: 2px 7px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-main);
+  font: 550 var(--type-caption) / 1.2 var(--font-ui);
+  text-align: start;
+  cursor: pointer;
+}
+.run-picker > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-picker > button > svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+.run-picker > button:is(:hover, [aria-expanded='true']):enabled {
+  border-color: var(--line-emphasis);
+}
+.run-picker > button[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.run-picker > button:disabled {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+.run-picker-menu {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  inline-size: max-content;
+  min-inline-size: 100%;
+  max-inline-size: min(17rem, 80vw);
+  max-block-size: min(8.75rem, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
   border: 1px solid var(--line-emphasis);
   border-radius: var(--radius-control);
   background: var(--surface-panel);
+  box-shadow: var(--shadow-panel);
+}
+.run-picker:last-child .run-picker-menu {
+  inset-inline: auto 0;
+}
+.run-picker-menu > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: 28px;
+  padding: 3px 6px;
+  border-radius: var(--radius-inset);
   color: var(--text-main);
-  font: 550 var(--type-small) / 1.25 var(--font-ui);
-  text-overflow: ellipsis;
+  font: 500 var(--type-small) / 1.25 var(--font-ui);
+  cursor: pointer;
 }
-.mission-setup label:last-child select {
-  min-inline-size: 4rem;
+.run-picker-menu > li:is([data-active], :hover) {
+  background: var(--control-hover-surface);
 }
-.mission-setup select:disabled {
-  cursor: not-allowed;
-  color: var(--text-secondary);
-}
-@media (max-width: 40rem) {
-  .mission-setup {
-    column-gap: var(--space-2);
-  }
-  .mission-setup label {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.run-picker-menu > li > svg {
+  flex: none;
+  color: var(--accent);
 }
 @media (pointer: coarse) {
-  .mission-setup select {
+  .run-picker > button,
+  .run-picker-menu > li {
     min-block-size: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .run-picker-menu > li[data-active] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
   }
 }

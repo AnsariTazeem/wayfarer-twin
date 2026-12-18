@@ -558,7 +558,8 @@ describe('App', () => {
     expect(screen.getByRole('combobox', { name: 'Scenario' })).toBeDisabled()
     expect(screen.getByRole('combobox', { name: 'Scenario' })).toHaveValue(next.scenarioId)
     expect(screen.getByLabelText('Live speed')).toHaveValue('2')
-    fireEvent.change(screen.getByLabelText('Live speed'), { target: { value: '4' } })
+    fireEvent.click(screen.getByLabelText('Live speed'))
+    fireEvent.click(screen.getByRole('option', { name: '4\u00d7' }))
     await waitFor(() => expect(within(displayed).getByText('4\u00d7')).toBeInTheDocument())
     expect(JSON.parse(String(fetchCall('/api/sim/speed', 'POST')?.body))).toEqual({ speed: 4 })
     fireEvent.click(
