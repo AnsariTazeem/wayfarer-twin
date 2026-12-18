@@ -235,6 +235,9 @@ describe('TimeSeriesChart', () => {
       />,
     )
     const plot = screen.getByRole('group', { name: /Speed plot/ })
+    const canvas = plot.querySelector('canvas')!
+    const capture = vi.fn()
+    canvas.setPointerCapture = capture
     const touch = {
       pointerType: 'touch',
       isPrimary: true,
@@ -243,12 +246,13 @@ describe('TimeSeriesChart', () => {
       clientX: 120,
       clientY: 50,
     }
-    fireEvent.pointerDown(plot, touch)
-    fireEvent.pointerMove(plot, { ...touch, clientX: 126, clientY: 52 })
+    fireEvent.pointerDown(canvas, touch)
+    fireEvent.pointerMove(canvas, { ...touch, clientX: 126, clientY: 52 })
     expect(seek).not.toHaveBeenCalled()
-    fireEvent.pointerMove(plot, { ...touch, clientX: 200, clientY: 54 })
+    fireEvent.pointerMove(canvas, { ...touch, clientX: 200, clientY: 54 })
     expect(seek).toHaveBeenCalledTimes(1)
-    fireEvent.pointerUp(plot, { ...touch, clientX: 360 })
+    expect(capture).toHaveBeenCalledExactlyOnceWith(1)
+    fireEvent.pointerUp(canvas, { ...touch, clientX: 360 })
     expect(seek).toHaveBeenLastCalledWith(2)
   })
 
