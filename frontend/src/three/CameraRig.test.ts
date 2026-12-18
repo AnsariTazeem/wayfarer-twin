@@ -22,12 +22,16 @@ describe('fixed studio inspection', () => {
     const { camera } = mount(width, height)
     camera.updateMatrixWorld()
     const facing = camera.getWorldDirection(new Vector3())
-    expect(facing.x).toBeCloseTo(facing.z)
+    expect(facing.x).toBeGreaterThan(0)
+    expect(facing.x).toBeCloseTo(-facing.z)
     expect(facing.y).toBeCloseTo(-0.5)
-    for (const x of [-7, 7]) {
-      for (const z of [-4.5, 4.5]) {
+    const dock = new Vector3(-5.2, 0, 3.1).project(camera)
+    expect(dock.y).toBeLessThan(-0.3)
+    expect(dock.y).toBeGreaterThan(-0.9)
+    for (const x of [-6.3, 6.3]) {
+      for (const z of [-3.69, 3.69]) {
         const p = new Vector3(x, 0, z).project(camera)
-        expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThanOrEqual(0.851)
+        expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThanOrEqual(0.931)
         expect(Math.abs(p.z)).toBeLessThan(1)
       }
     }

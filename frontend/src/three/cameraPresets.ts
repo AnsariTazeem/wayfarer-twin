@@ -15,7 +15,7 @@ export interface CameraView {
 }
 
 export const CAMERAS = {
-  overview: { position: { x: 1, y: Math.sqrt(2 / 3), z: 1 }, target: { x: 0, y: 0, z: 0 } },
+  overview: { position: { x: -1, y: Math.sqrt(2 / 3), z: 1 }, target: { x: 0, y: 0, z: 0 } },
   dock: { position: { x: 0, y: 10.8, z: 8.6 }, target: { x: 0, y: 0, z: 0.6 } },
   // A small north-facing tilt avoids a singular lookAt straight down with +Y up.
   top: { position: { x: 0, y: 15.5, z: 0.01 }, target: { x: 0, y: 0, z: 0 } },
@@ -25,20 +25,21 @@ export const CAMERAS = {
 export const OVERVIEW_FOV = 22
 const TAN_HALF_FOV = Math.tan((OVERVIEW_FOV * Math.PI) / 360)
 
-/** Fit all four floor corners into 85% of the available frame, including perspective. */
+/** Fit the occupied mission area rather than framing the empty outer floor. */
 export function overviewDistance(width: number, depth: number, aspect: number): number {
-  const halfW = width / 2,
-    halfD = depth / 2
+  // The dock, route and obstacles occupy the inner 90% across and 82% deep.
+  const halfW = width * 0.45,
+    halfD = depth * 0.41
   let distance = 0
   for (const x of [-halfW, halfW]) {
     for (const z of [-halfD, halfD]) {
-      const across = (x - z) * Math.SQRT1_2
-      const away = (x + z) * Math.SQRT1_2
-      const towardCamera = (away * Math.sqrt(3)) / 2
+      const across = (x + z) * Math.SQRT1_2
+      const near = (z - x) * Math.SQRT1_2
+      const towardCamera = (near * Math.sqrt(3)) / 2
       distance = Math.max(
         distance,
         towardCamera +
-          Math.max(Math.abs(across) / aspect, Math.abs(away) / 2) / (TAN_HALF_FOV * 0.85),
+          Math.max(Math.abs(across) / aspect, Math.abs(near) / 2) / (TAN_HALF_FOV * 0.93),
       )
     }
   }
