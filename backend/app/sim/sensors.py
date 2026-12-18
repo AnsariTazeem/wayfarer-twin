@@ -140,10 +140,15 @@ class LidarModel:
         forward = self.config.lidar_mount_forward_m
         origin_x = x + forward * math.cos(theta)
         origin_y = y + forward * math.sin(theta)
-        ranges = self.arena.raycast(origin_x, origin_y, theta, extra_boxes=extra_boxes)
+        # The arena footprint limits motion; it is not a visible reflecting surface.
+        ranges = self.arena.raycast(
+            origin_x, origin_y, theta, extra_boxes=extra_boxes, include_perimeter=False
+        )
 
         if self.config.lidar_noise_sigma_m > 0.0:
-            ranges = ranges + rng.normal(0.0, self.config.lidar_noise_sigma_m, LIDAR_RAYS)
+            # Draw for every beam to preserve seeded streams, but only jitter real echoes.
+            noise = rng.normal(0.0, self.config.lidar_noise_sigma_m, LIDAR_RAYS)
+            ranges = np.where(ranges < LIDAR_RANGE_MAX_M, ranges + noise, ranges)
         if self.config.lidar_spike_probability > 0.0:
             uniforms = rng.random(LIDAR_RAYS)
             hits = uniforms < self.config.lidar_spike_probability

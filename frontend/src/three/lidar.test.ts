@@ -32,3 +32,22 @@ it('places polar endpoints in rover-local coordinates and moves them with the di
   expect(scan.group.visible).toBe(true)
   scan.dispose()
 })
+
+it('draws measured surfaces, never a ring of max-range misses', () => {
+  const spec = makeWorld().lidarSpec
+  const scan = new LidarScan(spec, 0.1)
+  const returns = Array<number>(spec.rays).fill(spec.maxRangeM)
+  const data = { ...makeFrame(0).sensors.lidar, rangesM: returns, valid: true }
+  scan.setScan(data)
+  expect(scan.rays.geometry.drawRange.count).toBe(0)
+  expect(scan.points.geometry.drawRange.count).toBe(0)
+
+  returns.fill(1.5, 0, 12)
+  returns[33] = 2 // isolated return still gets a beam
+  scan.setScan(data)
+  expect(scan.points.geometry.drawRange.count).toBe(13)
+  expect(scan.rays.geometry.drawRange.count).toBe(8)
+  scan.setScan({ ...data, valid: false })
+  expect(scan.rays.geometry.drawRange.count).toBe(0)
+  scan.dispose()
+})
