@@ -12,7 +12,7 @@ import {
 import './option-picker.css'
 
 export type OptionChoice = { value: string; label: string }
-const pickerOpenEvent = 'wayfarer:picker-open'
+export const OPTION_PICKER_OPEN_EVENT = 'wayfarer:picker-open'
 
 export function OptionPicker({
   label,
@@ -73,12 +73,12 @@ export function OptionPicker({
       event.preventDefault()
       dismiss()
     }
-    document.addEventListener(pickerOpenEvent, dismissOutside)
+    document.addEventListener(OPTION_PICKER_OPEN_EVENT, dismissOutside)
     document.addEventListener('pointerdown', dismissOutside, true)
     document.addEventListener('focusin', dismissOutside, true)
     document.addEventListener('keydown', escape)
     return () => {
-      document.removeEventListener(pickerOpenEvent, dismissOutside)
+      document.removeEventListener(OPTION_PICKER_OPEN_EVENT, dismissOutside)
       document.removeEventListener('pointerdown', dismissOutside, true)
       document.removeEventListener('focusin', dismissOutside, true)
       document.removeEventListener('keydown', escape)
@@ -100,7 +100,7 @@ export function OptionPicker({
     if (unavailable) return
     window.clearTimeout(leaveTimer.current)
     source.current = via
-    if (!open) root.current?.dispatchEvent(new Event(pickerOpenEvent, { bubbles: true }))
+    if (!open) root.current?.dispatchEvent(new Event(OPTION_PICKER_OPEN_EVENT, { bubbles: true }))
     setCursor(index)
   }
   const step = (change: number) => Math.max(0, Math.min(options.length - 1, active + change))

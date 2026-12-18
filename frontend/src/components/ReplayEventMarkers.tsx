@@ -13,6 +13,7 @@ import {
 import { formatEventTime, groupTimelineEvents, timelineEvents } from '../replay/eventMarkers'
 import type { ReplaySource } from '../replay/replaySource'
 import type { Event } from '../types/generated'
+import { OPTION_PICKER_OPEN_EVENT } from './OptionPicker'
 
 const eventName = (event: Event) => event.message || event.type.replaceAll('_', ' ').toLowerCase()
 const seekLabel = (event: Event) =>
@@ -97,7 +98,12 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
   useEffect(() => {
     if (!listOpen) return
     const dismissOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') closeList(true)
+      if (event.key === 'Escape' && !event.defaultPrevented) closeList(true)
+    }
+    const dismissOnOtherPopup = (event: globalThis.Event) => {
+      if (event.target instanceof Node && !disclosure.current?.contains(event.target)) {
+        closeList(true)
+      }
     }
     const dismissOutside = (event: globalThis.Event) => {
       const target = event.target
@@ -105,10 +111,12 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
       if (!disclosure.current?.contains(target) && !rail.current?.contains(target)) closeList()
     }
     document.addEventListener('keydown', dismissOnEscape)
+    document.addEventListener(OPTION_PICKER_OPEN_EVENT, dismissOnOtherPopup)
     document.addEventListener('pointerdown', dismissOutside, true)
     document.addEventListener('focusin', dismissOutside)
     return () => {
       document.removeEventListener('keydown', dismissOnEscape)
+      document.removeEventListener(OPTION_PICKER_OPEN_EVENT, dismissOnOtherPopup)
       document.removeEventListener('pointerdown', dismissOutside, true)
       document.removeEventListener('focusin', dismissOutside)
     }
@@ -138,6 +146,10 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
   }, [listOpen])
 
   if (!events.length) return null
+  const announceOpening = () =>
+    disclosure.current?.dispatchEvent(
+      new globalThis.Event(OPTION_PICKER_OPEN_EVENT, { bubbles: true }),
+    )
   const openAt = (seq: number, trigger: HTMLButtonElement) => {
     window.clearTimeout(leaveTimer.current)
     listMode.current = 'explicit'
@@ -145,6 +157,7 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
     if (listOpen)
       list.current?.querySelector<HTMLButtonElement>('[data-seq="' + seq + '"]')?.focus()
     else {
+      announceOpening()
       requestedRow.current = seq
       setListOpen(true)
     }
@@ -201,6 +214,7 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
             if (listOpen) return
             opener.current = listToggle.current
             listMode.current = 'hover'
+            announceOpening()
             setListOpen(true)
           }}
           onPointerLeave={(event) => {
@@ -228,6 +242,7 @@ export const ReplayEventMarkers = memo(function ReplayEventMarkers({
               else {
                 opener.current = listToggle.current
                 listMode.current = 'explicit'
+                announceOpening()
                 setListOpen(true)
               }
             }}
