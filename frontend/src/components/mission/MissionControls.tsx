@@ -1,6 +1,7 @@
 import { ArrowLeft, CirclePlay, CircleStop, History, Pause, Play } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ReplayState, ReplayStore } from '../../replay/replayStore'
+import { RunPicker } from './RunPicker'
 import { formatMetric } from './missionModel'
 import type { MissionController } from './useMissionControls'
 import './mission.css'
@@ -117,48 +118,38 @@ export function MissionSetup({ control }: { control: MissionController }) {
   if (replay) return null
   return (
     <div className="mission-setup" role="group" aria-label="Run setup">
-      <label>
-        <span>Scenario</span>
-        <select
-          aria-label="Scenario"
-          value={activeRun?.scenarioId ?? selected ?? ''}
-          disabled={catalogState !== 'ready' || !selected || Boolean(activeRun) || busy}
-          onChange={(event) => setChosenScenario(event.target.value)}
-        >
-          {!selected ? (
-            <option value="">
-              {catalogState === 'loading'
-                ? 'Loading scenarios…'
-                : catalogState === 'error'
-                  ? 'Scenarios unavailable'
-                  : 'No scenarios available'}
-            </option>
-          ) : null}
-          {scenarios.map((scenario) => (
-            <option key={scenario.id} value={scenario.id}>
-              {scenario.name}
-            </option>
-          ))}
-          {activeRun && !scenarios.some((s) => s.id === activeRun.scenarioId) ? (
-            <option value={activeRun.scenarioId}>{activeRun.scenarioName}</option>
-          ) : null}
-        </select>
-      </label>
-      <label>
-        <span>{activeRun ? 'Live speed' : 'Next run speed'}</span>
-        <select
-          aria-label={activeRun ? 'Live speed' : 'Next run speed'}
-          value={controlSpeed}
-          disabled={busy || !online}
-          onChange={(event) => changeSpeed(Number(event.target.value))}
-        >
-          {rates.map((rate) => (
-            <option key={rate} value={rate}>
-              {rate}×
-            </option>
-          ))}
-        </select>
-      </label>
+      <RunPicker
+        label="Scenario"
+        value={activeRun?.scenarioId ?? selected ?? ''}
+        disabled={catalogState !== 'ready' || !selected || Boolean(activeRun) || busy}
+        onChange={setChosenScenario}
+        options={[
+          ...(!selected
+            ? [
+                {
+                  value: '',
+                  label:
+                    catalogState === 'loading'
+                      ? 'Loading scenarios.'
+                      : catalogState === 'error'
+                        ? 'Scenarios unavailable'
+                        : 'No scenarios available',
+                },
+              ]
+            : []),
+          ...scenarios.map((scenario) => ({ value: scenario.id, label: scenario.name })),
+          ...(activeRun && !scenarios.some((scenario) => scenario.id === activeRun.scenarioId)
+            ? [{ value: activeRun.scenarioId, label: activeRun.scenarioName }]
+            : []),
+        ]}
+      />
+      <RunPicker
+        label={activeRun ? 'Live speed' : 'Next run speed'}
+        value={String(controlSpeed)}
+        disabled={busy || !online}
+        onChange={(rate) => changeSpeed(Number(rate))}
+        options={rates.map((rate) => ({ value: String(rate), label: rate + '\u00d7' }))}
+      />
     </div>
   )
 }
