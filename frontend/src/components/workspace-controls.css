@@ -39,6 +39,7 @@
   cursor: pointer;
 }
 .workspace-header .navigation :is(a, button) {
+  position: relative;
   min-height: 44px;
   padding-inline: var(--space-3);
   border-radius: var(--radius-control);
@@ -47,21 +48,25 @@
   display: block;
   flex: none;
 }
-.workspace-header .navigation :is(a, button):hover {
-  background: var(--control-hover-surface);
-}
-.workspace-header .navigation :is(a, button):focus-visible {
+.workspace-header .navigation :is(a, button):is(:hover, :focus-visible) {
   color: var(--text-main);
+  background: none;
 }
 .workspace-header .navigation :is([aria-current='location'], [aria-expanded='true']) {
   color: var(--text-main);
-  background: var(--control-selected-surface);
-  box-shadow: inset 0 -2px var(--accent);
+}
+.workspace-header .navigation :is([aria-current='location'], [aria-expanded='true'])::after {
+  position: absolute;
+  inset-inline: clamp(var(--space-1), 1vw, var(--space-3));
+  inset-block-end: var(--space-1);
+  border-block-end: 2px solid var(--accent);
+  border-radius: var(--radius-pill);
+  content: '';
+  pointer-events: none;
 }
 @media (forced-colors: active) {
-  .workspace-header .navigation :is([aria-current='location'], [aria-expanded='true']) {
-    text-decoration: underline;
-    text-underline-offset: 0.25em;
+  .workspace-header .navigation :is([aria-current='location'], [aria-expanded='true'])::after {
+    border-color: LinkText;
   }
 }
 .workspace-header .top-status {
