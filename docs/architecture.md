@@ -78,6 +78,11 @@ REST requests and archive polling. All six IDs and the Wheel Slip frame sequence
 still present after a graceful service restart. This is one local workload, not a
 throughput, GPU or hosting benchmark.
 
+A separate native Chrome check at 1440 × 900 used Intel Direct3D 11 (ANGLE) on Windows.
+Three-second foreground samples of `requestAnimationFrame` cadence measured 60.3 FPS while
+Nominal Patrol ran at 4x and 50.8 FPS during Wheel Slip playback at 1x. These are single
+browser-cadence samples, not GPU profiling or measurements of individual chart or LiDAR costs.
+
 ## Scope
 
 A single process owns one live mission at a time and can serve the built dashboard, API and
