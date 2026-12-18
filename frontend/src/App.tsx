@@ -637,6 +637,16 @@ export default function App() {
                 {!fitted && <p className="eyebrow">Mission setup</p>}
                 <h2 id="inspector-title">Mission Control</h2>
               </div>
+              {fitted && (
+                <button
+                  className="button button-secondary rail-event-trigger"
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => eventsDialog.current?.showModal()}
+                >
+                  Event feed <span className="studio-rail-count">{source.events.length}</span>
+                </button>
+              )}
             </div>
             <div className="panel-body">
               <MissionControls control={control} compact={fitted} />
@@ -674,16 +684,16 @@ export default function App() {
                   <h3>Run {finished.run.status}</h3>
                   <dl className="rail-readings">
                     <div>
-                      <dt>Duration</dt>
-                      <dd>{finished.summary.durationS.toFixed(2)} s</dd>
+                      <dt>Time (s)</dt>
+                      <dd>{finished.summary.durationS.toFixed(2)}</dd>
                     </div>
                     <div>
-                      <dt>Distance</dt>
-                      <dd>{finished.summary.distanceM.toFixed(2)} m</dd>
+                      <dt>Dist. (m)</dt>
+                      <dd>{finished.summary.distanceM.toFixed(2)}</dd>
                     </div>
                     <div>
-                      <dt>Max error</dt>
-                      <dd>{finished.summary.maxPositionErrorM.toFixed(3)} m</dd>
+                      <dt>Err. (m)</dt>
+                      <dd>{finished.summary.maxPositionErrorM.toFixed(3)}</dd>
                     </div>
                     <div>
                       <dt>Events</dt>
@@ -694,20 +704,7 @@ export default function App() {
               ) : null}
             </div>
           </section>
-          {fitted ? (
-            <section className="studio-section studio-rail-more">
-              <button
-                className="button button-secondary"
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => eventsDialog.current?.showModal()}
-              >
-                Event feed <span className="studio-rail-count">{source.events.length}</span>
-              </button>
-            </section>
-          ) : (
-            eventsSection
-          )}
+          {!fitted && eventsSection}
         </aside>
         <aside className="studio-signals" aria-label="Run inspector">
           <section
