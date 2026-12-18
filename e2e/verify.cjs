@@ -12,7 +12,6 @@ const { parseArgs } = require('node:util')
 
 const root = path.dirname(__dirname)
 const requireFrontend = createRequire(path.join(root, 'frontend/package.json'))
-const playwright = requireFrontend('playwright')
 const python = process.env.WAYFARER_QA_PYTHON || 'python'
 const viewports = [
   { width: 1280, height: 800 },
@@ -720,6 +719,7 @@ async function main() {
   const restart = async (port) => (server = await startServer(scratch, port))
   try {
     await restart()
+    const playwright = requireFrontend('playwright')
     const type = values.browser === 'firefox' ? 'firefox' : 'chromium'
     const launch = () =>
       playwright[type].launch({
@@ -770,7 +770,11 @@ async function main() {
     }
   }
 }
-main().catch((error) => {
-  console.error(error)
-  process.exitCode = 1
-})
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error)
+    process.exitCode = 1
+  })
+}
+
+module.exports = { api, finish, startServer, stopServer, waitForValue }
