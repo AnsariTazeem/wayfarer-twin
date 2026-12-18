@@ -29,3 +29,7 @@ host. The narrower retest used Playwright's real keyboard activation and observe
 at 4×. This is a test-driver instability, not proof of a reproducible product defect. All other
 scenario/browser/viewport matrix combinations are unrun here. Use the [browser guide](README.md)
 for exact commands. Software-rendered CI, native compatibility, and performance are separate gates.
+
+A Playwright-managed Firefox 162.0.1 run was attempted separately on Windows, but browser
+startup reported an unmet mozglue.dll dependency before any case ran. This is an environment
+blocker, not a result for the application or for the separately installed consumer Firefox.
