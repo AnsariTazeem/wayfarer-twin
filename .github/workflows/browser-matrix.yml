@@ -1,0 +1,110 @@
+name: Browser compatibility campaign
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Three-browser pilot or full 432-cell campaign
+        type: choice
+        options: [smoke, full]
+        default: smoke
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-compatibility-campaign
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test e2e/browser-matrix.test.cjs
+      - id: plan
+        env:
+          MATRIX_SCOPE: ${{ inputs.scope }}
+        run: echo "matrix=$(node e2e/browser-matrix.cjs --plan --scope "$MATRIX_SCOPE")" >> "$GITHUB_OUTPUT"
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compatibility-build
+          path: frontend/dist
+          retention-days: 1
+          if-no-files-found: error
+
+  qualify:
+    name: ${{ matrix.browser }} / ${{ matrix.viewport }} / ${{ matrix.scenario }}
+    needs: prepare
+    runs-on: windows-2025
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      WAYFARER_QA_REVISION: ${{ github.sha }}
+      MATRIX_BROWSER: ${{ matrix.browser }}
+      MATRIX_VIEWPORT: ${{ matrix.viewport }}
+      MATRIX_SCENARIO: ${{ matrix.scenario }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: compatibility-build
+          path: frontend/dist
+      - run: python -m pip install -r backend/requirements.txt
+      - name: Test the installed release browser
+        run: node e2e/browser-matrix.cjs --browser "$env:MATRIX_BROWSER" --viewport "$env:MATRIX_VIEWPORT" --scenario "$env:MATRIX_SCENARIO" --report matrix-result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: matrix-${{ matrix.browser }}-${{ matrix.viewport }}-${{ matrix.scenario }}
+          path: matrix-result.json
+          retention-days: 1
+          if-no-files-found: ignore
+
+  report:
+    if: ${{ always() && needs.prepare.result == 'success' }}
+    needs: [prepare, qualify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      WAYFARER_QA_REVISION: ${{ github.sha }}
+      MATRIX_SCOPE: ${{ inputs.scope }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: matrix-*
+          path: shard-reports
+      - name: Merge measured results and account for missing cells
+        run: |
+          mkdir -p shard-reports
+          node e2e/browser-matrix.cjs --aggregate shard-reports --scope "$MATRIX_SCOPE" --report compatibility-summary.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatibility-summary
+          path: compatibility-summary.json
+          retention-days: 1
+          if-no-files-found: ignore

@@ -71,6 +71,42 @@ npm run test:e2e -- --browser chrome --matrix --matrix-scenario nominal-patrol -
 A partial run is not a substitute for the full matrix. The report records individual cases as
 they finish, so an interrupted run does not discard completed results.
 
+### Installed release-browser campaign
+
+Use the manual **Browser compatibility campaign** workflow on a public repository. Start with
+the three-shard pilot; the full run has 54 disjoint browser × viewport × scenario shards,
+eight cells per shard and at most six concurrent jobs. It uses the standard
+[public-repository runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+and the [Windows Server 2025 image](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md),
+which includes actual Chrome, Edge and Firefox releases and their matching vendor WebDrivers.
+The workflow skips repositories that are not public. The compiled
+local bundle and JSON-only evidence expire after one day. There is no push/PR trigger for this
+campaign and no contact with the hosted simulator.
+
+For a local targeted shard, build `frontend/dist` from the selected revision, install the
+backend requirements as above and set `WAYFARER_QA_REVISION` to that 40-character commit SHA.
+From the repository root with Node.js 24:
+
+~~~sh
+node e2e/browser-matrix.cjs --browser firefox --viewport 1440x900 --scenario wheel-slip --report matrix-result.json
+~~~
+
+Supply the corresponding vendor driver on PATH or with `--driver`. The Windows image supplies
+`CHROMEWEBDRIVER`, `EDGEWEBDRIVER` and `GECKOWEBDRIVER`; `--binary` can select a different
+installation of the requested release. The report records the driver-reported browser version
+and actual WebGL renderer. Each shard starts its own loopback backend and SQLite, records one
+real completed mission at 4× for repeatable replay, then opens the built app for each cell.
+Live cells verify the selected speed, WebSocket/HUD advance, WebGL, recorded movement and a UI
+Stop preserving an abort. Replay cells exercise the archive, advance and pause at the selected
+rate, and verify arena, instruments and all three chart readouts show the same saved frame.
+
+A missing browser, driver, exact viewport or WebGL2 capability is **unavailable**. A broken
+application flow is **fail**. Missing or interrupted reports leave cells **not run**. The summary
+rejects mixed revisions and duplicate cells and fails the workflow unless every requested cell
+passes. Virtual/software renderers are not hardware compatibility or FPS evidence; preserve the
+separate native results. This matrix complements, rather than replaces, the full acceptance
+and restart-recovery smoke above.
+
 ## Reproduce screenshots and metrics
 
 ```sh
