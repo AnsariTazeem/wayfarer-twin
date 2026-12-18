@@ -128,12 +128,32 @@ async function api(origin, route, { body, status = 200 } = {}) {
   return response.json()
 }
 
-async function pageFor(browser, origin, viewport) {
+async function pageFor(browser, origin, viewport, observeDraws = false) {
   const context = await browser.newContext({
     viewport,
     colorScheme: 'dark',
     reducedMotion: 'reduce',
   })
+  if (observeDraws) {
+    // Count real WebGL draws without requesting a software readback
+    // or replacing the renderer. Native-browser QA still compares arena pixels.
+    await context.addInitScript(() => {
+      const draws = new WeakMap()
+      const methods = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']
+      const proto = window.WebGL2RenderingContext?.prototype
+      for (const name of methods) {
+        const original = proto?.[name]
+        if (typeof original !== 'function') continue
+        proto[name] = function (...args) {
+          const result = original.apply(this, args)
+          const canvas = this.canvas
+          draws.set(canvas, (draws.get(canvas) ?? 0) + 1)
+          return result
+        }
+      }
+      window.wayfarerQaDrawCount = (canvas) => draws.get(canvas) ?? 0
+    })
+  }
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
   const errors = []
@@ -362,7 +382,7 @@ async function flow(browser, server, settings) {
   const { origin } = server
   const evidence = (settings.report.mainFlows = [])
   const software = settings.browser === 'chromium'
-  const b = await pageFor(browser, origin, software ? viewports[0] : viewports[1])
+  const b = await pageFor(browser, origin, software ? viewports[0] : viewports[1], software)
   const { page } = b
   try {
     const rate = software ? 2 : 4
@@ -372,9 +392,17 @@ async function flow(browser, server, settings) {
     assert.equal(nominal.speed, rate)
     await matching(page, '[data-testid="status-pill"]', /^Running$/).waitFor()
     await waitForValue(async () => (await seconds(page)) >= 0.25, 'Live HUD did not advance')
-    const canvasRect = await visibleStage(b)
     const canvasNode = await b.canvas.elementHandle()
-    const stageBefore = await page.screenshot({ clip: canvasRect })
+    const countDraws = () =>
+      canvasNode.evaluate((canvas) => {
+        if (!canvas.isConnected || canvas.getContext('webgl2')?.isContextLost() !== false) {
+          return -1
+        }
+        return window.wayfarerQaDrawCount(canvas)
+      })
+    const drawsBefore = software ? await countDraws() : null
+    const stageBefore = software ? null : await page.screenshot({ clip: await visibleStage(b) })
+    if (software) assert(drawsBefore > 0, 'Software browser did not paint with WebGL')
     if (settings.performance) {
       settings.report.renderer = await b.canvas.evaluate((canvas) => {
         const gl = canvas.getContext('webgl2')
@@ -384,17 +412,25 @@ async function flow(browser, server, settings) {
       settings.report.liveRafFps = await framesPerSecond(page)
     }
     await waitForValue(async () => (await seconds(page)) >= 4, 'Live actual run was not streamed')
-    const afterRect = await visibleStage(b)
-    assert(
-      await canvasNode.evaluate((canvas) => canvas.isConnected),
-      '3D canvas remounted during a run',
-    )
-    const stageAfter = await page.screenshot({ clip: afterRect })
-    assert.notDeepEqual(
-      stageBefore,
-      stageAfter,
-      'Visible WebGL stage did not update while rover moved',
-    )
+    if (software) {
+      await waitForValue(async () => {
+        const drawsAfter = await countDraws()
+        assert(drawsAfter >= 0, 'Software WebGL context was lost or replaced during the run')
+        return drawsAfter > drawsBefore
+      }, 'Real WebGL draws stopped while telemetry advanced')
+    } else {
+      const afterRect = await visibleStage(b)
+      assert(
+        await canvasNode.evaluate((canvas) => canvas.isConnected),
+        '3D canvas remounted during a run',
+      )
+      const stageAfter = await page.screenshot({ clip: afterRect })
+      assert.notDeepEqual(
+        stageBefore,
+        stageAfter,
+        'Visible WebGL stage did not update while rover moved',
+      )
+    }
     const nominalDetail = await finish(origin, nominal.id)
     const milestone = nominalDetail.events.find((event) => event.type === 'WAYPOINT_REACHED')
     assert(milestone, 'Nominal Patrol must record at least one waypoint')
@@ -429,7 +465,7 @@ async function flow(browser, server, settings) {
     await page.getByRole('button', { name: 'Previous frame' }).click()
     assert.equal(await seconds(page), 0)
     const plot = page.getByRole('group', { name: /Velocity plot, arrow keys/ })
-    const bounds = await plot.boundingBox()
+    const bounds = await plot.evaluate((element) => element.getBoundingClientRect().toJSON())
     assert(bounds && bounds.width > 120 && bounds.height > 25)
     const click = {
       x: bounds.x + bounds.width / 2,
