@@ -27,7 +27,7 @@
   align-items: baseline;
   gap: 0.12rem 0.38rem;
 }
-.rail-route > :is(.rail-heading, .rail-target) {
+.rail-route > :is(.rail-heading, .rail-target, .rail-state) {
   grid-column: 1 / -1;
 }
 .rail-route :is(dt, dd) {
