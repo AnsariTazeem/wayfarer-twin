@@ -14,6 +14,7 @@ import { HintTooltip } from './components/ShellPrimitives'
 import { WayfarerMark } from './components/brand/WayfarerMark'
 import { WorkspaceAppearance } from './components/WorkspaceAppearance'
 import './components/workspace-controls.css'
+import './components/hosted-demo.css'
 import { PlaybackBar } from './components/PlaybackBar'
 import { RunArchive, useRunArchive, type ArchiveReplayRequest } from './components/archive'
 import { MissionCharts } from './components/charts/MissionCharts'
@@ -30,7 +31,9 @@ import { EventLocation } from './components/mission/EventFeed'
 import { useMissionControls } from './components/mission/useMissionControls'
 import { TwinViewport } from './components/TwinViewport'
 import { useLiveSocket } from './hooks/useLiveSocket'
-import { api, ApiError } from './lib/api'
+import { api as localApi, ApiError, createApi } from './lib/api'
+import { accessMode } from './lib/hostedAccess'
+import { HostedDemo, type HostedStudioState } from './components/HostedDemo'
 import { createDashboardStore, type DashboardStore, type ViewMode } from './state/dashboardStore'
 import { selectLiveDisplay, selectReplayDisplay, type DisplaySource } from './state/displaySource'
 import { indexAtOrBefore, makeReplaySource, type ReplaySource } from './replay/replaySource'
@@ -224,7 +227,29 @@ function ChartPane({
   )
 }
 
-export default function App() {
+const unavailableApi = createApi({ origin: '', getToken: () => null })
+
+export default function App({
+  backendOrigin = import.meta.env.VITE_WAYFARER_BACKEND_ORIGIN,
+}: { backendOrigin?: unknown } = {}) {
+  const mode = accessMode(backendOrigin)
+  if (mode.kind === 'invalid') {
+    return (
+      <Studio
+        hosted={{
+          connection: null,
+          notice: { status: 'error', message: 'The simulator connection is not configured.' },
+        }}
+      />
+    )
+  }
+  if (mode.kind === 'local') return <Studio />
+  return <HostedDemo key={mode.origin} origin={mode.origin} view={Studio} />
+}
+
+function Studio({ hosted }: { hosted?: HostedStudioState }) {
+  const simulatorReady = hosted === undefined || Boolean(hosted.connection)
+  const api = hosted ? (hosted.connection?.api ?? unavailableApi) : localApi
   const fitted = useSyncExternalStore(subscribeFitted, fittedSnapshot)
   const [store] = useState(createDashboardStore)
   const snapshot = useSyncExternalStore(store.subscribeHud, store.getHud)
@@ -239,7 +264,7 @@ export default function App() {
   const [world, setWorld] = useState<WorldSnapshot | null>(null)
   const [catalogState, setCatalogState] = useState<LoadState>('loading')
   const [catalogError, setCatalogError] = useState<string | null>(null)
-  const archive = useRunArchive()
+  const archive = useRunArchive(api, simulatorReady)
   const refreshArchive = archive.refresh
   const [replayRequest, setReplayRequest] = useState<ArchiveReplayRequest | null>(null)
   const [canvasReplayNotice, setCanvasReplayNotice] = useState<CanvasReplayNotice | null>(null)
@@ -252,7 +277,7 @@ export default function App() {
   const [archiveOpen, setArchiveOpen] = useState(false)
   const showArchive = () => {
     const dialog = archiveDialog.current
-    if (!dialog || dialog.open) return
+    if (!simulatorReady || !dialog || dialog.open) return
     cancelReplayLoad()
     dialog.showModal()
     setArchiveOpen(true)
@@ -270,25 +295,29 @@ export default function App() {
     },
     [refreshArchive, store],
   )
-  useLiveSocket(onLiveMessage, store.setConnection)
+  useLiveSocket(onLiveMessage, store.setConnection, hosted?.connection?.openSocket, simulatorReady)
   useEffect(() => () => store.dispose(), [store])
 
-  const loadCatalog = useCallback(async (active: () => boolean = () => true) => {
-    try {
-      const [scenarioList, worldSnapshot] = await Promise.all([api.scenarios(), api.world()])
-      if (!active()) return
-      setScenarios(scenarioList)
-      setWorld(worldSnapshot)
-      setCatalogError(null)
-      setCatalogState('ready')
-    } catch (error) {
-      if (!active()) return
-      setCatalogError(describeError(error))
-      setCatalogState('error')
-    }
-  }, [])
+  const loadCatalog = useCallback(
+    async (active: () => boolean = () => true) => {
+      try {
+        const [scenarioList, worldSnapshot] = await Promise.all([api.scenarios(), api.world()])
+        if (!active()) return
+        setScenarios(scenarioList)
+        setWorld(worldSnapshot)
+        setCatalogError(null)
+        setCatalogState('ready')
+      } catch (error) {
+        if (!active()) return
+        setCatalogError(describeError(error))
+        setCatalogState('error')
+      }
+    },
+    [api],
+  )
 
   useEffect(() => {
+    if (!simulatorReady) return
     let cancelled = false
     const active = () => !cancelled
     // Defer the requests so an immediately discarded mount doesn't start extra I/O.
@@ -300,7 +329,7 @@ export default function App() {
       cancelled = true
       replayLoad.current.version += 1
     }
-  }, [loadCatalog])
+  }, [loadCatalog, simulatorReady])
 
   const handleStart = async (input: StartRunRequest) => {
     cancelReplayLoad()
@@ -329,7 +358,8 @@ export default function App() {
     setCanvasReplayNotice(null)
   }
   const openLatestReplay = async () => {
-    if (replayLoad.current.intent === 'latest' || archiveDialog.current?.open) return
+    if (!simulatorReady || replayLoad.current.intent === 'latest' || archiveDialog.current?.open)
+      return
     const version = replayLoad.current.version + 1
     replayLoad.current = { version, runId: null, intent: 'latest' }
     setCanvasReplayNotice({ status: 'loading', message: 'Loading latest replay…' })
@@ -391,7 +421,7 @@ export default function App() {
     connection,
     stale,
     hasLiveSnapshot: snapshot.hasLiveSnapshot,
-    pending: false,
+    pending: !simulatorReady,
     error: catalogError ? 'Scenarios unavailable: ' + catalogError : null,
     mode: viewMode,
     hasSavedRun: Boolean(savedReplay || archive.list.runs?.length),
@@ -507,23 +537,27 @@ export default function App() {
     />
   ) : null
   const { run: displayRun, frame: displayFrame, speed } = source
-  const [sourceLabel, sourceHint] = replayView
-    ? ['Saved replay', 'Scrub the recorded route.']
-    : live.finished
-      ? ['Finished live run', 'Review the final readings.']
-      : live.activeRun
-        ? connection === 'online' && !stale && snapshot.hasLiveSnapshot
-          ? ['Live simulation', 'Following the rover.']
-          : ['Last live data', 'Waiting for fresh telemetry.']
-        : ['Arena preview', 'Choose a scenario to begin.']
+  const [sourceLabel, sourceHint] = !simulatorReady
+    ? ['Arena preview', 'Waiting for the simulator.']
+    : replayView
+      ? ['Saved replay', 'Scrub the recorded route.']
+      : live.finished
+        ? ['Finished live run', 'Review the final readings.']
+        : live.activeRun
+          ? connection === 'online' && !stale && snapshot.hasLiveSnapshot
+            ? ['Live simulation', 'Following the rover.']
+            : ['Last live data', 'Waiting for fresh telemetry.']
+          : ['Arena preview', 'Choose a scenario to begin.']
   const delayed = stale && connection === 'online' && snapshot.hasLiveSnapshot
-  const LinkIcon = delayed ? Clock3 : CONNECTION_ICONS[connection]
-  const linkStatus = CONNECTION_LABELS[connection] + (delayed ? ' · Stale' : '')
+  const visibleConnection =
+    hosted?.notice && hosted.notice.status !== 'connecting' ? 'offline' : connection
+  const LinkIcon = delayed ? Clock3 : CONNECTION_ICONS[visibleConnection]
+  const linkStatus = CONNECTION_LABELS[visibleConnection] + (delayed ? ' · Stale' : '')
   const connectionCaption = delayed
     ? 'Stale'
-    : connection === 'online'
+    : visibleConnection === 'online'
       ? 'Live'
-      : CONNECTION_LABELS[connection]
+      : CONNECTION_LABELS[visibleConnection]
   const finished = viewMode === 'live' ? live.finished : null
   const finishedEvents = finished
     ? finished.summary.eventCounts.info +
@@ -566,6 +600,7 @@ export default function App() {
       onSelectRun={selectArchiveRun}
       onOpenReplay={(detail) => void openArchiveReplay(detail)}
       onExport={() => void refreshArchive()}
+      onDownload={hosted?.connection?.downloadRun}
       onDeleteRun={deleteArchiveRun}
     />
   )
@@ -592,6 +627,7 @@ export default function App() {
             aria-haspopup="dialog"
             aria-controls="saved-runs"
             aria-expanded={archiveOpen}
+            disabled={!simulatorReady}
             onClick={(event) => {
               event.currentTarget.focus({ preventScroll: true })
               showArchive()
@@ -603,7 +639,7 @@ export default function App() {
         <div className="top-status">
           <HintTooltip text={'Simulation connection: ' + linkStatus}>
             <span
-              className={'connection-pill connection-' + (delayed ? 'stale' : connection)}
+              className={'connection-pill connection-' + (delayed ? 'stale' : visibleConnection)}
               role="status"
               aria-label="Simulation connection"
             >
@@ -650,6 +686,7 @@ export default function App() {
                   control={control}
                   replayControls={{ store: replay, state: replayState }}
                   canvasReplayNotice={canvasReplayNotice}
+                  canReplay={simulatorReady}
                   fitButton={fitButton}
                 />
               )}
@@ -703,6 +740,18 @@ export default function App() {
             </div>
             <div className="panel-body">
               <MissionControls control={control} compact={fitted} />
+              {hosted?.notice && (
+                <div className="hosted-session-notice">
+                  <p role={hosted.notice.status === 'error' ? 'alert' : 'status'}>
+                    {hosted.notice.message}
+                  </p>
+                  {hosted.retry && (
+                    <button className="arena-button" type="button" onClick={hosted.retry}>
+                      Try again
+                    </button>
+                  )}
+                </div>
+              )}
               {catalogError ? (
                 <button className="button button-secondary" type="button" onClick={retryCatalog}>
                   Try again

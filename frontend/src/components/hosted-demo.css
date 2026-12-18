@@ -1,0 +1,11 @@
+.hosted-session-notice {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+}
+.hosted-session-notice [role='alert'] {
+  color: var(--signal-fault);
+}

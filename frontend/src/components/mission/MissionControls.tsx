@@ -19,11 +19,13 @@ export function MissionActions({
   control,
   replayControls,
   canvasReplayNotice,
+  canReplay = true,
   fitButton,
 }: {
   control: MissionController
   replayControls?: { store: ReplayStore; state: ReplayState }
   canvasReplayNotice?: CanvasReplayNotice | null
+  canReplay?: boolean
   fitButton?: ReactNode
 }) {
   const {
@@ -87,6 +89,7 @@ export function MissionActions({
             className="arena-button"
             type="button"
             title={replay ? undefined : 'Replay the latest saved run'}
+            disabled={!canReplay}
             aria-disabled={canvasReplayNotice?.status === 'loading' || undefined}
             onClick={() => {
               if (canvasReplayNotice?.status !== 'loading') onModeChange(replay ? 'live' : 'replay')
