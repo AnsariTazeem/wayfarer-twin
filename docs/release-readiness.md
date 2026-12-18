@@ -102,3 +102,8 @@ each gate. Keep this candidate unreleased until all required checks are verified
   at 11.77 MB paused. Active samples held 887 DOM nodes and 196 listeners; the final sample was
   886 and 195. Backing storage stayed near 1.55 MB. The samples show no sustained JS heap or DOM
   growth after the initial warm-up; they do not measure total process or GPU memory.
+
+- An unshipped response-cache experiment preserved the exact 2,089,854-byte recording payload.
+  Including HTTP body read and client JSON parsing, p95 was 830.59 ms for a forced cold read and
+  232.53 ms for a cached read. This is an isolated experiment, not a product change or a pass against
+  the 200 ms release budget. First-open performance still needs work.
