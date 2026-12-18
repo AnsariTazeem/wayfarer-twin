@@ -1,4 +1,4 @@
-import { ArrowLeft, CirclePlay, CircleStop, History, Pause, Play } from 'lucide-react'
+import { ArrowLeft, CirclePlay, CircleStop, History, Pause, Play, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ReplayState, ReplayStore } from '../../replay/replayStore'
 import { OptionPicker } from '../OptionPicker'
@@ -38,6 +38,8 @@ export function MissionActions({
     catalogState,
     start,
     stop,
+    restart,
+    canRestart,
   } = control
   return (
     <div className="arena-run-actions" role="group" aria-label="Arena run controls">
@@ -69,22 +71,35 @@ export function MissionActions({
         </button>
       )}
       <div role="group" aria-label="View mode">
-        <button
-          className="arena-button"
-          type="button"
-          title={replay ? undefined : 'Replay the latest saved run'}
-          aria-disabled={canvasReplayNotice?.status === 'loading' || undefined}
-          onClick={() => {
-            if (canvasReplayNotice?.status !== 'loading') onModeChange(replay ? 'live' : 'replay')
-          }}
-        >
-          {replay ? (
-            <ArrowLeft size={15} aria-hidden="true" />
-          ) : (
-            <History size={15} aria-hidden="true" />
-          )}
-          {replay ? 'Back to arena' : 'Replay'}
-        </button>
+        {activeRun && !replay ? (
+          <button
+            className="arena-button"
+            type="button"
+            title="Restart this live run from the beginning"
+            disabled={busy || !canRestart}
+            onClick={restart}
+          >
+            <RotateCcw aria-hidden="true" size={15} />
+            {action === 'restart' ? 'Restarting…' : 'Replay'}
+          </button>
+        ) : (
+          <button
+            className="arena-button"
+            type="button"
+            title={replay ? undefined : 'Replay the latest saved run'}
+            aria-disabled={canvasReplayNotice?.status === 'loading' || undefined}
+            onClick={() => {
+              if (canvasReplayNotice?.status !== 'loading') onModeChange(replay ? 'live' : 'replay')
+            }}
+          >
+            {replay ? (
+              <ArrowLeft size={15} aria-hidden="true" />
+            ) : (
+              <History size={15} aria-hidden="true" />
+            )}
+            {replay ? 'Back to arena' : 'Replay'}
+          </button>
+        )}
       </div>
       {!replay && canvasReplayNotice && (
         <p

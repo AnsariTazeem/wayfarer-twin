@@ -142,7 +142,7 @@ and one set of required (plus optional) keys.
 | `RUN_COMPLETED` | info | `durationS`, `waypointsReached` | — |
 | `RUN_ABORTED` | critical | `reason` | — |
 
-`RUN_ABORTED.reason` is one of `user_stop`, `max_duration`, `server_restart`, `internal_error`.
+`RUN_ABORTED.reason` is one of `user_stop`, `user_restart`, `max_duration`, `server_restart`, `internal_error`.
 `eventSeq` starts at `0` and increases by one per event within a run; `t` is the simulated time of
 the event.
 

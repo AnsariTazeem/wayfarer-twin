@@ -12,6 +12,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 from app.schemas import (
+    ABORT_REASONS,
     EVENT_CATALOGUE,
     Event,
     EventType,
@@ -40,7 +41,6 @@ _EVENT_PRIORITY = {
     EventType.TEMP_WARN: 2,
     EventType.MOTOR_DERATE: 2,
 }
-_ABORT_REASONS = frozenset({"user_stop", "max_duration", "server_restart", "internal_error"})
 _TIME_EPSILON_S = 1e-9
 
 
@@ -133,19 +133,22 @@ class MissionState:
         )
         emitted: list[Event] = []
         for _, draft in ordered:
-            severity, _, _ = EVENT_CATALOGUE[draft.type]
-            event = Event(
-                eventSeq=len(self.events),
-                runId=self.run_id,
-                type=draft.type,
-                severity=severity,
-                t=round_half(draft.t, 2),
-                message=draft.message,
-                data=draft.data,
-            )
+            event = self._next_event(draft)
             self.events.append(event)
             emitted.append(event)
         return tuple(emitted)
+
+    def _next_event(self, draft: EventDraft) -> Event:
+        severity, _, _ = EVENT_CATALOGUE[draft.type]
+        return Event(
+            eventSeq=len(self.events),
+            runId=self.run_id,
+            type=draft.type,
+            severity=severity,
+            t=round_half(draft.t, 2),
+            message=draft.message,
+            data=draft.data,
+        )
 
     def update_waypoints(
         self,
@@ -435,19 +438,26 @@ class MissionState:
         """Finish early with a contract-supported abort reason."""
         if self.finished:
             return ()
-        if reason not in _ABORT_REASONS:
-            raise ValueError(f"unsupported abort reason {reason!r}")
+        draft = self._abort_draft(t, reason)
         self.finished = True
         self.summary_status = SummaryStatus.ABORTED
         self.abort_reason = reason
-        return (
-            EventDraft(
-                type=EventType.RUN_ABORTED,
-                t=t,
-                message=f"Run aborted ({reason})",
-                data={"reason": reason},
-            ),
+        return (draft,)
+
+    @staticmethod
+    def _abort_draft(t: float, reason: str) -> EventDraft:
+        if reason not in ABORT_REASONS:
+            raise ValueError(f"unsupported abort reason {reason!r}")
+        message = (
+            "Run restarted by operator" if reason == "user_restart" else f"Run aborted ({reason})"
         )
+        return EventDraft(type=EventType.RUN_ABORTED, t=t, message=message, data={"reason": reason})
+
+    def preview_abort(self, t: float, reason: str) -> Event:
+        """Prepare a terminal event without mutating the running mission."""
+        if self.finished:
+            raise RuntimeError("Cannot preview an abort for a finished mission")
+        return self._next_event(self._abort_draft(t, reason))
 
     def check_max_duration(self, t: float) -> tuple[EventDraft, ...]:
         """Abort when the safety duration cap is reached."""

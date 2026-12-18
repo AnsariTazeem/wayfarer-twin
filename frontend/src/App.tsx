@@ -310,6 +310,13 @@ export default function App() {
     cancelReplayLoad()
     await api.stopRun()
   }
+  const handleRestart = async (runId: string) => {
+    if (store.getRaw().live.activeRun?.id !== runId) {
+      throw new Error('That run is no longer active.')
+    }
+    cancelReplayLoad()
+    await api.restartRun({ runId })
+  }
   const handleSpeed = async (speed: number) => {
     const id = store.getRaw().live.activeRun?.id
     if (!id) return
@@ -365,7 +372,7 @@ export default function App() {
       cancelReplayLoad()
       replay.pause()
       store.setViewMode('live')
-    } else if (store.getRaw().viewMode !== 'replay') {
+    } else if (store.getRaw().viewMode !== 'replay' && !store.getRaw().live.activeRun) {
       void openLatestReplay()
     }
   }
@@ -391,6 +398,7 @@ export default function App() {
     onModeChange: handleMode,
     onLaunch: handleStart,
     onStop: handleStop,
+    onRestart: handleRestart,
     onSpeed: handleSpeed,
     onRetryCatalog: retryCatalog,
   })

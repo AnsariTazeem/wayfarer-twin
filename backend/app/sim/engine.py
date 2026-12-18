@@ -32,6 +32,7 @@ from app.schemas import (
     RunMeta,
     RunStatus,
     RunSummary,
+    ScenarioInfo,
     SimStatus,
     SummaryStatus,
     TelemetryFrame,
@@ -155,47 +156,45 @@ class RunEngine:
                 raise self._pending_save_error()
             run_seed = DEFAULT_SEEDS[scenario_id] if seed is None else seed
             run_speed = self._speed if speed is None else speed
-            run_id = f"{scenario_id}-{secrets.token_hex(3)}"
-            started_at = datetime.now(UTC)
-            session = SimulationSession(scenario.id, run_seed, run_id, started_at)
-            world = session.world
-            meta = RunMeta(
-                schemaVersion=SCHEMA_VERSION,
-                id=run_id,
-                scenarioId=scenario.id,
-                scenarioName=scenario.name,
-                robotId=ROBOT_ID,
-                seed=run_seed,
-                startedAt=started_at,
-                endedAt=None,
-                durationS=None,
-                status=RunStatus.RUNNING,
-                speed=run_speed,
-                scenario=scenario,
-                lidarSpec=world.lidarSpec,
-                world=world,
-            )
+            meta, session = self._prepare_run(scenario, run_seed, run_speed)
             await self._db.create_run(meta)
+            self._activate_run(meta, session)
+            return meta
 
-            loop = asyncio.get_running_loop()
-            now = loop.time()
-            run = ActiveRun(
-                meta=meta,
-                clock=SimulationClock(anchor_wall=now, speed=run_speed),
-                last_flush_wall=now,
-                session=session,
+    async def restart_run(self, run_id: str) -> RunMeta:
+        async with self._lock:
+            prior = self._active
+            if prior is None or prior.meta.id != run_id or prior.session.finished:
+                raise ApiError(409, ErrorCode.NO_ACTIVE_RUN, "That run is no longer active")
+            meta, session = self._prepare_run(
+                prior.meta.scenario, prior.meta.seed, prior.clock.speed
             )
-            self._active = run
-            self._speed = run_speed
-            if self._metrics is not None:
-                self._metrics.set_run_active(True)
-            self._event_log.emit(
-                __name__, LogEvent.RUN_STARTED, run_id=run_id, scenario_id=scenario.id
-            )
-            self._hub.broadcast({"type": "run_started", "run": meta.model_dump(mode="json")})
-            for event in run.session.events:
-                self._broadcast_event(event)
-            self._wake.set()
+            # Prepare tick zero before committing so a failed preparation leaves the old run live.
+            initial_event_count = len(session.events)
+            initial_tick = session.step()
+            events = (*prior.session.events, prior.session.preview_restart())
+            summary = summarize(prior.session.frames, events, SummaryStatus.ABORTED)
+            finished = self._finish_snapshot(prior, summary, events, ended_at=meta.startedAt)
+            try:
+                await self._db.replace_run(
+                    finished.meta, finished.summary, finished.events, finished.frames, meta
+                )
+            except Exception as exc:
+                self._event_log.emit(
+                    __name__,
+                    LogEvent.DB_FLUSH_ERROR,
+                    level=logging.ERROR,
+                    run_id=prior.meta.id,
+                    scenario_id=prior.meta.scenarioId,
+                    error=exc,
+                )
+                raise ApiError(
+                    503, ErrorCode.INTERNAL_ERROR, "The run could not be restarted; try again"
+                ) from exc
+
+            self._publish_finish(finished)
+            next_run = self._activate_run(meta, session, events_before_tick=initial_event_count)
+            self._emit_tick(next_run, initial_tick)
             return meta
 
     async def stop_run(self, reason: str = "user_stop") -> str | None:
@@ -299,6 +298,56 @@ class RunEngine:
                     await asyncio.wait_for(self._wake.wait(), timeout=wait_timeout)
 
     # -- internals ---------------------------------------------------------
+
+    @staticmethod
+    def _prepare_run(
+        scenario: ScenarioInfo, run_seed: int, run_speed: float
+    ) -> tuple[RunMeta, SimulationSession]:
+        run_id = f"{scenario.id}-{secrets.token_hex(3)}"
+        started_at = datetime.now(UTC)
+        session = SimulationSession(scenario.id, run_seed, run_id, started_at)
+        world = session.world
+        meta = RunMeta(
+            schemaVersion=SCHEMA_VERSION,
+            id=run_id,
+            scenarioId=scenario.id,
+            scenarioName=scenario.name,
+            robotId=ROBOT_ID,
+            seed=run_seed,
+            startedAt=started_at,
+            endedAt=None,
+            durationS=None,
+            status=RunStatus.RUNNING,
+            speed=run_speed,
+            scenario=scenario,
+            lidarSpec=world.lidarSpec,
+            world=world,
+        )
+        return meta, session
+
+    def _activate_run(
+        self, meta: RunMeta, session: SimulationSession, *, events_before_tick: int | None = None
+    ) -> ActiveRun:
+        loop = asyncio.get_running_loop()
+        now = loop.time()
+        run = ActiveRun(
+            meta=meta,
+            clock=SimulationClock(anchor_wall=now, speed=meta.speed),
+            last_flush_wall=now,
+            session=session,
+        )
+        self._active = run
+        self._speed = meta.speed
+        if self._metrics is not None:
+            self._metrics.set_run_active(True)
+        self._event_log.emit(
+            __name__, LogEvent.RUN_STARTED, run_id=meta.id, scenario_id=meta.scenarioId
+        )
+        self._hub.broadcast({"type": "run_started", "run": meta.model_dump(mode="json")})
+        for event in session.events[:events_before_tick]:
+            self._broadcast_event(event)
+        self._wake.set()
+        return run
 
     @staticmethod
     def _pending_save_error() -> ApiError:
@@ -411,17 +460,21 @@ class RunEngine:
             return False
         events = tuple(run.session.events)
         summary = summarize(run.session.frames, events, status)
-        run_status = RunStatus.COMPLETED if status is SummaryStatus.COMPLETED else RunStatus.ABORTED
-        meta = run.meta.model_copy(
-            update={
-                "endedAt": datetime.now(UTC),
-                "durationS": summary.durationS,
-                "status": run_status,
-            }
-        )
-        run.pending_finish = PendingFinish(meta, summary, events, tuple(run.pending_frames))
+        run.pending_finish = self._finish_snapshot(run, summary, events, ended_at=datetime.now(UTC))
         self._wake.set()
         return await self._persist_finish(run)
+
+    @staticmethod
+    def _finish_snapshot(
+        run: ActiveRun, summary: RunSummary, events: tuple[Event, ...], *, ended_at: datetime
+    ) -> PendingFinish:
+        status = (
+            RunStatus.COMPLETED if summary.status is SummaryStatus.COMPLETED else RunStatus.ABORTED
+        )
+        meta = run.meta.model_copy(
+            update={"endedAt": ended_at, "durationS": summary.durationS, "status": status}
+        )
+        return PendingFinish(meta, summary, events, tuple(run.pending_frames))
 
     async def _persist_finish(self, run: ActiveRun) -> bool:
         pending = run.pending_finish
@@ -441,6 +494,10 @@ class RunEngine:
             pending.retry_delay = min(pending.retry_delay * 2, PERSIST_RETRY_MAX_S)
             return False
 
+        self._publish_finish(pending)
+        return True
+
+    def _publish_finish(self, pending: PendingFinish) -> None:
         # Terminal events and run_finished become visible together, after the
         # archive can return the same summary and all frames.
         for event in pending.events:
@@ -458,7 +515,9 @@ class RunEngine:
             self._metrics.set_run_active(False)
             self._metrics.run_finalized(pending.summary.status)
         self._event_log.emit(
-            __name__, LogEvent.RUN_FINISHED, run_id=pending.meta.id, scenario_id=run.meta.scenarioId
+            __name__,
+            LogEvent.RUN_FINISHED,
+            run_id=pending.meta.id,
+            scenario_id=pending.meta.scenarioId,
         )
         self._wake.set()
-        return True
