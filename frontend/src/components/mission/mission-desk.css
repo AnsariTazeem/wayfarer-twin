@@ -20,12 +20,48 @@
   color: var(--text-secondary);
   font: 550 var(--type-caption)/1.35 var(--font-ui);
 }
-.mission-desk .mission-tag[role='status'] {
-  display: block;
-  padding: 0;
-  border: 0;
-  background: none;
-  overflow-wrap: anywhere;
+.mission-run-badge {
+  --run-badge-ink: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  inline-size: fit-content;
+  min-inline-size: 0;
+  padding: 1px 0.38rem;
+  border: 1px solid color-mix(in srgb, var(--run-badge-ink) 28%, var(--line-subtle));
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--run-badge-ink) 8%, var(--surface-quiet));
+  color: var(--run-badge-ink);
+  font: 650 var(--type-caption) / 1.35 var(--font-data);
+  text-align: start;
+}
+.mission-run-badge[data-tone='active'] {
+  --run-badge-ink: var(--track-observed);
+}
+.mission-run-badge[data-tone='good'] {
+  --run-badge-ink: var(--signal-good);
+}
+.mission-run-badge[data-tone='warn'] {
+  --run-badge-ink: var(--signal-warn);
+}
+.mission-run-badge[data-tone='replay'] {
+  --run-badge-ink: var(--track-reference);
+}
+.mission-run-badge > i {
+  flex: none;
+  inline-size: 0.38rem;
+  aspect-ratio: 1;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.mission-run-badge:not([data-tone='quiet']) > i {
+  background: currentColor;
+}
+@media (forced-colors: active) {
+  .mission-run-badge {
+    border-color: CanvasText;
+  }
 }
 .mission-desk .mission-clock {
   font-weight: 550;

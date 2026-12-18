@@ -161,38 +161,34 @@ export function MissionControls({
   control: MissionController
   compact?: boolean
 }) {
-  const { activeRun, stale, online, replay, liveFrame, state, errorText, hasSavedRun } = control
+  const { replay, liveFrame, status, errorText, hasSavedRun } = control
   return (
     <div className={'mission-controls mission-desk' + (compact ? ' mission-desk--compact' : '')}>
-      {!replay ? (
-        <div className="mission-run-status">
+      <div className="mission-run-status">
+        <div>
+          <span className="desk-label">Run status</span>
+          <span
+            className="mission-run-badge"
+            data-tone={status.tone}
+            role="status"
+            aria-label="Simulator status"
+            data-testid="status-pill"
+          >
+            <i aria-hidden="true" />
+            {status.label}
+          </span>
+        </div>
+        {!compact && !replay && (
           <div>
-            <span className="desk-label">Simulator</span>
-            <span
-              className="mission-tag"
-              data-tone={activeRun && online && !stale ? 'good' : activeRun ? 'warn' : undefined}
-              role="status"
-              aria-label="Simulator status"
-              data-testid="status-pill"
-            >
-              {state}
+            <span className="desk-label">Sim time</span>
+            <span className="mission-clock" data-testid="live-clock" aria-label="Simulation time">
+              {formatMetric(liveFrame?.t, 2)}
+              {liveFrame ? ' s' : ''}
             </span>
           </div>
-          {!compact && (
-            <div>
-              <span className="desk-label">Sim time</span>
-              <span className="mission-clock" data-testid="live-clock" aria-label="Simulation time">
-                {formatMetric(liveFrame?.t, 2)}
-                {liveFrame ? ' s' : ''}
-              </span>
-            </div>
-          )}
-        </div>
-      ) : (
-        <p className="mission-note">
-          {hasSavedRun ? 'Showing a saved run.' : 'Open a saved run from Run Archive.'}
-        </p>
-      )}
+        )}
+      </div>
+      {replay && !hasSavedRun && <p className="mission-note">Open a saved run from Run Archive.</p>}
       {errorText ? (
         <p className="mission-error" role="alert">
           {errorText}
