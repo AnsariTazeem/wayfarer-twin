@@ -28,13 +28,16 @@ The smoke covers:
 | Flow | Observable contract |
 | --- | --- |
 | Idle shell and keyboard | Empty archive, skip link, modal close and restored focus; no overflow at three desktop dimensions. |
-| Nominal Patrol live | Scenario Library launch, WebSocket-driven HUD and a changing WebGL scene, successful docking and persisted waypoint events. |
+| Nominal Patrol live | Scenario Library launch, WebSocket-driven HUD, recorded rover displacement, successful docking and persisted waypoint events. The WebGL mode also checks changing pixels. |
 | Wheel-slip replay | Real default-seed completed run; autoplay, pause, rate, stepping, and an explicit chart seek share a saved frame with arena/instrument readouts. Hover only inspects and does not resize plots or seek. |
 | Resilience | Concurrent tab sees current run, disconnect/reconnect restores live state, UI Stop produces an aborted recording, real JSON download includes ordered frames, delete requires confirmation, and abrupt stop of the QA-owned process exercises startup recovery. |
 
 Waypoint milestones are verified against recorded events in Run Archive. There is no second live
-event feed in the instrument rail. The browser workflow runs this short suite with software-rendered
-Chromium; it is functional, **not** a hardware performance result.
+event feed in the instrument rail. GitHub runs this suite with `--functional-only`: Chromium
+has WebGL intentionally disabled and must show its honest fallback while telemetry, saved motion,
+charts, replay and recovery continue to work. This CI run does not certify 3D rendering or GPU
+performance. The default local path still requires a real WebGL canvas and visible pixel changes;
+use `--browser chrome` or `--browser edge` for the installed browser evidence.
 
 ## Browser compatibility matrix
 
