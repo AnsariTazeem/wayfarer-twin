@@ -15,6 +15,8 @@ export type WayfarerContracts =
   | LidarSpec
   | ErrorEnvelope
   | ExportBundle
+  | AccessSessionResponse
+  | AccessTicketResponse
   | StartRunRequest
   | RestartRunRequest
   | SpeedRequest
@@ -65,6 +67,11 @@ export type WaypointKind = 'dock' | 'waypoint'
 export type SummaryStatus = 'completed' | 'aborted'
 export type ErrorCode =
   | 'scenario_not_found'
+  | 'access_denied'
+  | 'origin_denied'
+  | 'rate_limited'
+  | 'capacity_reached'
+  | 'guest_run_limit'
   | 'invalid_request'
   | 'run_not_found'
   | 'run_active'
@@ -323,6 +330,13 @@ export interface ExportBundle {
   formatVersion: '1.0'
   frames: TelemetryFrame[]
   run: RunDetail
+}
+export interface AccessSessionResponse {
+  expiresAt: string
+  token: string
+}
+export interface AccessTicketResponse {
+  ticket: string
 }
 export interface StartRunRequest {
   scenarioId: string

@@ -6,6 +6,8 @@ and TypeScript types are generated from them; do not edit the generated files.
 """
 
 from app.schemas.api import (
+    AccessSessionResponse,
+    AccessTicketResponse,
     ErrorCode,
     ErrorDetail,
     ErrorEnvelope,
@@ -96,6 +98,8 @@ CONTRACT_MODELS = (
     LidarSpec,
     ErrorEnvelope,
     ExportBundle,
+    AccessSessionResponse,
+    AccessTicketResponse,
     StartRunRequest,
     RestartRunRequest,
     SpeedRequest,
@@ -115,6 +119,8 @@ CONTRACT_MODELS = (
 
 __all__ = [
     "ABORT_REASONS",
+    "AccessSessionResponse",
+    "AccessTicketResponse",
     "EVENT_CATALOGUE",
     "Arena",
     "RobotSpec",
