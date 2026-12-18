@@ -53,6 +53,7 @@ const build = (overrides: Partial<Props> = {}): Props => ({
   onModeChange: vi.fn(),
   onLaunch: vi.fn(async () => undefined),
   onStop: vi.fn(async () => undefined),
+  onRestart: vi.fn(async () => undefined),
   onSpeed: vi.fn(async () => undefined),
   ...overrides,
 })
@@ -90,7 +91,8 @@ it('does not claim idle or enable a new run until a simulator snapshot arrives',
 })
 
 it('uses only acknowledged live speed and blocks live commands in replay', async () => {
-  const props = build({ activeRun: makeRunMeta(), frame: makeFrame(10) })
+  const activeRun = makeRunMeta()
+  const props = build({ activeRun, frame: makeFrame(10) })
   const { rerender } = render(<Harness {...props} />)
   expect(screen.getByTestId('live-clock')).toHaveTextContent('0.50 s')
   fireEvent.click(screen.getByLabelText('Live speed'))
@@ -106,11 +108,13 @@ it('uses only acknowledged live speed and blocks live commands in replay', async
   expect(screen.queryByRole('button', { name: 'Live' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Back to arena' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
-  expect(props.onModeChange).toHaveBeenCalledExactlyOnceWith('replay')
+  expect(props.onRestart).toHaveBeenCalledExactlyOnceWith(activeRun.id)
+  expect(props.onModeChange).not.toHaveBeenCalled()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Replay' })).toBeEnabled())
   rerender(<Harness {...props} mode="replay" />)
   expect(screen.queryByRole('button', { name: 'Replay' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Back to arena' }))
-  expect(props.onModeChange).toHaveBeenNthCalledWith(2, 'live')
+  expect(props.onModeChange).toHaveBeenCalledExactlyOnceWith('live')
   expect(screen.queryByTestId('live-clock')).not.toBeInTheDocument()
   expect(screen.queryByRole('group', { name: 'Run setup' })).not.toBeInTheDocument()
   expect(screen.getByRole('status', { name: 'Simulator status' })).toHaveTextContent('Replay')
