@@ -283,7 +283,7 @@ describe('App', () => {
       socket.emit({ type: 'frame', runId: TEST_RUN_ID, frame })
     })
     expect(screen.getByTestId('arena-time')).toHaveTextContent('0.25 s')
-    expect(screen.getByRole('table', { name: 'Pose comparison' })).toHaveTextContent('Observed')
+    expect(screen.getByRole('columnheader', { name: 'Observed' })).toBeVisible()
     expect(screen.getByLabelText('Rover telemetry')).toHaveAttribute(
       'data-frame-seq',
       String(frame.seq),

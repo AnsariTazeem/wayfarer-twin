@@ -32,9 +32,9 @@ const METRICS = [
 
 export function DeviationPanel({ frame, compact = false }: DeviationPanelProps) {
   const poses = [
-    { label: 'Observed', key: 'observed', pose: frame?.pose },
-    { label: 'Expected', key: 'expected', pose: frame?.expectedPose },
-    { label: 'Odometry', key: 'odometry', pose: frame?.odomPose },
+    { label: 'Observed', shortLabel: 'Obs.', key: 'observed', pose: frame?.pose },
+    { label: 'Expected', shortLabel: 'Exp.', key: 'expected', pose: frame?.expectedPose },
+    { label: 'Odometry', shortLabel: 'Odom.', key: 'odometry', pose: frame?.odomPose },
   ] as const
   return (
     <section className="sensor-widget deviation-panel" aria-label="Pose deviation">
@@ -43,10 +43,15 @@ export function DeviationPanel({ frame, compact = false }: DeviationPanelProps) 
         <thead>
           <tr>
             <th scope="col">{compact ? 'Pose' : 'Reading'}</th>
-            {poses.map(({ label, key }) => (
-              <th scope="col" key={key}>
+            {poses.map(({ label, shortLabel, key }) => (
+              <th
+                scope="col"
+                key={key}
+                aria-label={compact ? label : undefined}
+                title={compact ? label : undefined}
+              >
                 {!compact && <i data-series={key} aria-hidden="true" />}
-                {label}
+                {compact ? shortLabel : label}
               </th>
             ))}
           </tr>
