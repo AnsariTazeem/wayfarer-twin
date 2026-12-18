@@ -104,6 +104,12 @@
   grid-area: mission;
 }
 
+/* Browsing the scenario catalog is secondary to monitoring the current run. */
+.studio-library-footer {
+  border-block-start: var(--studio-rule);
+  padding: var(--space-1) var(--studio-gutter);
+}
+
 .studio-signals {
   grid-area: signals;
 }
@@ -209,6 +215,11 @@
     border-inline-start: var(--studio-rule);
   }
 
+  .studio-mission > .studio-library-footer {
+    grid-column: 1 / -1;
+    border-inline-start: 0;
+  }
+
   .studio-mission > .studio-setup + .studio-section {
     border-block-start: 0;
   }
@@ -223,11 +234,21 @@
   }
 
   .studio-mission {
+    display: flex;
+    flex-direction: column;
     contain: size;
     overflow-y: auto;
     overflow-wrap: break-word;
     border-block-start: 0;
     border-inline-end: var(--studio-rule);
+  }
+
+  .studio-mission > * {
+    flex: none;
+  }
+
+  .studio-library-footer {
+    margin-block-start: auto;
   }
 }
 
@@ -485,7 +506,7 @@
 }
 
 @media (pointer: fine) {
-  [data-fitted] .mission-desk--compact .mission-library-link {
+  [data-fitted] .studio-library-footer .mission-library-link {
     min-block-size: 2.25rem;
   }
 }

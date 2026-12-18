@@ -30,7 +30,7 @@
 .mission-desk .mission-clock {
   font-weight: 550;
 }
-.mission-desk .mission-library-link {
+.studio-library-footer .mission-library-link {
   justify-content: flex-start;
   width: 100%;
   padding-inline: 0;
@@ -41,7 +41,7 @@
 .mission-library-link svg:last-child {
   margin-inline-start: auto;
 }
-.mission-desk .mission-library-link:is(:hover, :focus-visible) {
+.studio-library-footer .mission-library-link:is(:hover, :focus-visible) {
   color: var(--text-main);
   background: var(--control-hover-surface);
 }

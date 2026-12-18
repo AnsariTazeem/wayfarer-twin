@@ -18,6 +18,7 @@ import { PlaybackBar } from './components/PlaybackBar'
 import { RunArchive, useRunArchive, type ArchiveReplayRequest } from './components/archive'
 import { MissionCharts } from './components/charts/MissionCharts'
 import { MissionActions, MissionControls, MissionSetup } from './components/mission/MissionControls'
+import { ScenarioLibraryFooter } from './components/mission/ScenarioLibrary'
 import { TelemetryHud } from './components/mission/TelemetryHud'
 import { formatMetric } from './components/mission/missionModel'
 import { EventLocation } from './components/mission/EventFeed'
@@ -663,6 +664,7 @@ export default function App() {
               {!fitted && finishedSummary}
             </div>
           </section>
+          <ScenarioLibraryFooter control={control} />
         </aside>
         <aside className="studio-signals" aria-label="Run inspector">
           <section

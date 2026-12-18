@@ -12,6 +12,7 @@ import {
   makeScenario,
 } from '../../test/fixtures'
 import { MissionActions, MissionControls, MissionSetup } from './MissionControls'
+import { ScenarioLibraryFooter } from './ScenarioLibrary'
 import { useMissionControls, type MissionControlsProps } from './useMissionControls'
 
 import { mockDialogMethods } from './dialog.test-utils'
@@ -34,6 +35,7 @@ function Harness(props: Props) {
       <MissionActions control={control} />
       <MissionSetup control={control} />
       <MissionControls control={control} />
+      <ScenarioLibraryFooter control={control} />
     </>
   )
 }

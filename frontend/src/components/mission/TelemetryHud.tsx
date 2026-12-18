@@ -76,8 +76,12 @@ export function TelemetryHud({
         <thead>
           <tr>
             <th scope="col">Drive</th>
-            <th scope="col">Actual</th>
-            <th scope="col">Command</th>
+            <th scope="col" data-series="observed">
+              Actual
+            </th>
+            <th scope="col" data-series="expected">
+              Command
+            </th>
           </tr>
         </thead>
         <tbody>

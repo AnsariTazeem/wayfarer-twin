@@ -1,7 +1,6 @@
 import { ArrowLeft, CirclePlay, CircleStop, History, Pause, Play } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ReplayState, ReplayStore } from '../../replay/replayStore'
-import { ScenarioLibrary } from './ScenarioLibrary'
 import { formatMetric } from './missionModel'
 import type { MissionController } from './useMissionControls'
 import './mission.css'
@@ -171,23 +170,7 @@ export function MissionControls({
   control: MissionController
   compact?: boolean
 }) {
-  const {
-    scenarios,
-    catalogState,
-    activeRun,
-    stale,
-    onRetryCatalog,
-    nextSpeed,
-    busy,
-    online,
-    replay,
-    blockLaunch,
-    launch,
-    liveFrame,
-    state,
-    errorText,
-    hasSavedRun,
-  } = control
+  const { activeRun, stale, online, replay, liveFrame, state, errorText, hasSavedRun } = control
   return (
     <div className={'mission-controls mission-desk' + (compact ? ' mission-desk--compact' : '')}>
       {!replay ? (
@@ -219,17 +202,6 @@ export function MissionControls({
           {hasSavedRun ? 'Showing a saved run.' : 'Open a saved run from Run Archive.'}
         </p>
       )}
-      <ScenarioLibrary
-        scenarios={scenarios}
-        catalogState={catalogState}
-        activeScenarioId={activeRun?.scenarioId ?? null}
-        blockedReason={blockLaunch}
-        pending={busy}
-        nextSpeed={nextSpeed}
-        onLaunch={launch}
-        onRetryCatalog={onRetryCatalog}
-        error={errorText}
-      />
       {errorText ? (
         <p className="mission-error" role="alert">
           {errorText}
