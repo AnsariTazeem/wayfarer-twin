@@ -188,6 +188,7 @@ function RoverInstruments({
       </div>
       <div className="panel-body" data-frame-seq={frame?.seq}>
         <CompassDial
+          compact
           pose={frame?.pose ?? null}
           expectedPose={frame?.expectedPose ?? null}
           odomPose={frame?.odomPose ?? null}
