@@ -1,10 +1,9 @@
 import { LocateFixed } from 'lucide-react'
-import { useEffect, useId, useReducer, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import { TwinStage } from '../three/TwinStage'
 import type { ReplayPoses } from '../replay/replaySource'
 import type { TelemetryFrame, WorldSnapshot } from '../types/generated'
-import { DEFAULT_LAYERS, toggleLayer } from '../three/layers'
 import type { CameraPreset } from '../three/cameraPresets'
 import { useArenaInspection } from './useArenaInspection'
 import { ViewportControls } from './ViewportControls'
@@ -30,7 +29,6 @@ export function TwinViewport({
 }: TwinViewportProps) {
   const [failure, setFailure] = useState<string | null>(null)
   const [camera, setCamera] = useState<CameraPreset>('overview')
-  const [layers, toggle] = useReducer(toggleLayer, DEFAULT_LAYERS)
   const stageId = useId()
   const hintId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -103,9 +101,6 @@ export function TwinViewport({
   }, [frame, world, history, revealCount, replay])
 
   useEffect(() => {
-    stageRef.current?.setLayers(layers)
-  }, [layers])
-  useEffect(() => {
     stageRef.current?.setLocatedPose(located && frame ? frame.pose : null)
   }, [located, frame, world])
 
@@ -150,7 +145,6 @@ export function TwinViewport({
       {failure === null && (
         <ViewportControls
           camera={camera}
-          layers={layers}
           zoomed={inspection.zoomed}
           stageId={stageId}
           onToggleZoom={() => inspection.setZoom(!inspection.zoomed)}
@@ -161,7 +155,6 @@ export function TwinViewport({
               window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
             )
           }}
-          onLayerToggle={toggle}
         />
       )}
     </div>
