@@ -7,23 +7,35 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react'
+import './option-picker.css'
 
-type Choice = { value: string; label: string }
+export type OptionChoice = { value: string; label: string }
 const pickerOpenEvent = 'wayfarer:picker-open'
 
-export function RunPicker({
+export function OptionPicker({
   label,
   value,
   options,
-  disabled,
+  disabled = false,
   onChange,
+  className,
+  align = 'start',
+  side = 'bottom',
+  labelIcon,
+  hideLabel = false,
 }: {
   label: string
   value: string
-  options: readonly Choice[]
-  disabled: boolean
+  options: readonly OptionChoice[]
+  disabled?: boolean
   onChange: (value: string) => void
+  className?: string
+  align?: 'start' | 'end'
+  side?: 'top' | 'bottom'
+  labelIcon?: ReactNode
+  hideLabel?: boolean
 }) {
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
@@ -37,8 +49,9 @@ export function RunPicker({
   const [cursor, setCursor] = useState<number | null>(null)
   const selected = options.findIndex((option) => option.value === value)
   const active = Math.max(0, Math.min(cursor ?? selected, options.length - 1))
-  const open = cursor !== null && !disabled && options.length > 0
-  if (disabled && cursor !== null) setCursor(null)
+  const unavailable = disabled || options.length === 0
+  const open = cursor !== null && !unavailable
+  if (unavailable && cursor !== null) setCursor(null)
 
   const dismiss = useCallback(() => {
     window.clearTimeout(leaveTimer.current)
@@ -55,15 +68,17 @@ export function RunPicker({
       if (event.target instanceof Node && !root.current?.contains(event.target)) dismiss()
     }
     const escape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') dismiss()
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      // When a picker sits inside a modal, the first Escape closes only its list.
+      event.preventDefault()
+      dismiss()
     }
-    const group = root.current?.parentElement
-    group?.addEventListener(pickerOpenEvent, dismissOutside)
+    document.addEventListener(pickerOpenEvent, dismissOutside)
     document.addEventListener('pointerdown', dismissOutside, true)
     document.addEventListener('focusin', dismissOutside, true)
     document.addEventListener('keydown', escape)
     return () => {
-      group?.removeEventListener(pickerOpenEvent, dismissOutside)
+      document.removeEventListener(pickerOpenEvent, dismissOutside)
       document.removeEventListener('pointerdown', dismissOutside, true)
       document.removeEventListener('focusin', dismissOutside, true)
       document.removeEventListener('keydown', escape)
@@ -82,7 +97,7 @@ export function RunPicker({
   }, [open, active])
 
   const preview = (index: number, via: 'hover' | 'explicit') => {
-    if (disabled || options.length === 0) return
+    if (unavailable) return
     window.clearTimeout(leaveTimer.current)
     source.current = via
     if (!open) root.current?.dispatchEvent(new Event(pickerOpenEvent, { bubbles: true }))
@@ -98,6 +113,10 @@ export function RunPicker({
   }
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'Tab' || event.key === 'Escape') {
+      if (event.key === 'Escape' && open) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
       dismiss()
       return
     }
@@ -127,7 +146,9 @@ export function RunPicker({
 
   return (
     <div
-      className="run-picker"
+      className={'run-picker' + (className ? ' ' + className : '')}
+      data-align={align}
+      data-side={side}
       ref={root}
       onPointerEnter={(event) => {
         if (event.pointerType !== 'mouse') return
@@ -144,16 +165,20 @@ export function RunPicker({
         }
       }}
     >
-      <label htmlFor={id} className="run-picker-label">
-        {label}
-      </label>
+      {!hideLabel && (
+        <label htmlFor={id} className="run-picker-label">
+          {labelIcon && <span aria-hidden="true">{labelIcon}</span>}
+          {label}
+        </label>
+      )}
       <button
         type="button"
         role="combobox"
         id={id}
         ref={button}
         value={value}
-        disabled={disabled}
+        disabled={unavailable}
+        aria-label={hideLabel ? label : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? id + '-list' : undefined}

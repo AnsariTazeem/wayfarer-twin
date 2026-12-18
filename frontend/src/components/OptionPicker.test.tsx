@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { RunPicker } from './RunPicker'
+import { OptionPicker } from './OptionPicker'
 
 afterEach(() => {
   cleanup()
@@ -11,7 +11,13 @@ const options = ['Nominal patrol', 'Blocked route', 'Wheel slip'].map((label, in
   label,
 }))
 const view = (onChange = vi.fn(), disabled = false) => (
-  <RunPicker label="Scenario" options={options} value="0" disabled={disabled} onChange={onChange} />
+  <OptionPicker
+    label="Scenario"
+    options={options}
+    value="0"
+    disabled={disabled}
+    onChange={onChange}
+  />
 )
 
 it('reveals on mouse hover alone and keeps the menu open across the trigger bridge', () => {
@@ -60,7 +66,13 @@ it('opens only one picker even when moving from keyboard to mouse', () => {
   render(
     <div>
       {view()}
-      <RunPicker label="Speed" options={options} value="0" disabled={false} onChange={() => {}} />
+      <OptionPicker
+        label="Speed"
+        options={options}
+        value="0"
+        disabled={false}
+        onChange={() => {}}
+      />
     </div>,
   )
   fireEvent.keyDown(screen.getByRole('combobox', { name: 'Scenario' }), { key: 'Enter' })
@@ -68,6 +80,30 @@ it('opens only one picker even when moving from keyboard to mouse', () => {
   fireEvent.pointerOver(screen.getByRole('combobox', { name: 'Speed' }), { pointerType: 'mouse' })
   expect(screen.queryByRole('listbox', { name: 'Scenario' })).not.toBeInTheDocument()
   expect(screen.getByRole('listbox', { name: 'Speed' })).toBeInTheDocument()
+})
+
+it('places bottom-edge choices above the trigger and absorbs only the first Escape', () => {
+  render(
+    <dialog open>
+      <OptionPicker
+        label="Playback speed"
+        options={options}
+        value="0"
+        side="top"
+        align="end"
+        onChange={() => {}}
+      />
+    </dialog>,
+  )
+  const trigger = screen.getByRole('combobox', { name: 'Playback speed' })
+  expect(trigger.parentElement).toHaveAttribute('data-side', 'top')
+  expect(trigger.parentElement).toHaveAttribute('data-align', 'end')
+  fireEvent.pointerOver(trigger, { pointerType: 'mouse' })
+  const dialog = screen.getByRole('dialog')
+  expect(within(dialog).getByRole('listbox')).toBeInTheDocument()
+  expect(fireEvent.keyDown(dialog, { key: 'Escape', cancelable: true })).toBe(false)
+  expect(within(dialog).queryByRole('listbox')).not.toBeInTheDocument()
+  expect(fireEvent.keyDown(dialog, { key: 'Escape', cancelable: true })).toBe(true)
 })
 
 it('keeps deliberate tap access without opening on touch hover', () => {
