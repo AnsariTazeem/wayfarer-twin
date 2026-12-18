@@ -589,19 +589,13 @@ export default function App() {
           className="studio-stage stage-panel"
           aria-labelledby="arena-title"
         >
-          <div className="studio-stage-top">
-            <header className="studio-stage-heading panel-heading">
-              <div>
-                <p className="eyebrow">{sourceLabel}</p>
-                <h2 id="arena-title">Rover arena</h2>
-              </div>
-            </header>
-            {viewMode === 'live' && (
-              <div className="studio-scenario-tools">
-                <MissionSetup control={control} />
-              </div>
-            )}
-          </div>
+          <header className="studio-stage-top">
+            <div className="studio-arena-identity">
+              <h2 id="arena-title">Arena</h2>
+              <p className="studio-arena-source">{sourceLabel}</p>
+            </div>
+            {viewMode === 'live' && <MissionSetup control={control} />}
+          </header>
           <div className="studio-viewport">
             <Viewport
               store={store}
