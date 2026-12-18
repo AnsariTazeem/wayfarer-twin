@@ -1,4 +1,4 @@
-import { Gauge, Pause, Play, StepBack, StepForward } from 'lucide-react'
+import { Gauge, StepBack, StepForward } from 'lucide-react'
 import { useCallback, useId, useRef } from 'react'
 
 import {
@@ -21,7 +21,7 @@ interface PlaybackBarProps {
 export function PlaybackBar({ replay, state, selectedEventSeq, onSelectEvent }: PlaybackBarProps) {
   const id = useId()
   const resume = useRef<ReplayState['source']>(null)
-  const { source, playheadS, playing, speed } = state
+  const { source, playheadS, speed } = state
   const selectEvent = useCallback(
     (event: Event) => {
       if (!source || replay.getSnapshot().source !== source || event.runId !== source.runId) return
@@ -65,20 +65,6 @@ export function PlaybackBar({ replay, state, selectedEventSeq, onSelectEvent }: 
             onClick={() => replay.stepFrame(-1)}
           >
             <StepBack size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="button button-primary"
-            data-testid="btn-play"
-            disabled={!available}
-            onClick={replay.toggle}
-          >
-            {playing ? (
-              <Pause size={16} aria-hidden="true" />
-            ) : (
-              <Play size={16} aria-hidden="true" />
-            )}
-            {playing ? 'Pause' : 'Play'}
           </button>
           <button
             type="button"

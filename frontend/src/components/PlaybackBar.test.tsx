@@ -132,6 +132,8 @@ it('does not apply old marker actions to a replaced source, and discards its ope
 it('keeps scrubbing and explicit event selection separate', () => {
   const select = vi.fn()
   const { replay } = mount(events, select)
+  expect(screen.queryByRole('button', { name: /^(Play|Pause)$/u })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Next frame' })).toBeEnabled()
   fireEvent.change(screen.getByRole('slider', { name: 'Replay timeline' }), {
     target: { value: 0.4 },
   })
