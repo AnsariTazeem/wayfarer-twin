@@ -44,25 +44,20 @@ it('uses API catalog metadata, validates seed, and restores focus on accepted la
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   fireEvent.click(opener)
   const modal = screen.getByRole('dialog')
-  expect(within(modal).getAllByRole('heading', { level: 3 })).toHaveLength(6)
+  const index = within(modal).getByRole('region', { name: /Scenarios/ })
+  expect(within(index).getAllByRole('button')).toHaveLength(6)
   const card = within(modal).getByTestId('scenario-card-test-scenario-1')
   expect(card).toHaveTextContent('Active scenario')
   expect(card).toHaveTextContent('41 sim s')
-  const briefingToggle = within(card).getByText('Mission briefing')
-  const briefing = briefingToggle.closest('details')
-  expect(briefing).not.toHaveAttribute('open')
-  fireEvent.click(briefingToggle)
-  expect(briefing).toHaveAttribute('open')
-  expect(within(card).getByRole('heading', { name: 'What to observe' })).toBeVisible()
-  expect(briefing?.contains(within(card).getByRole('button', { name: 'Launch Scenario 1' }))).toBe(
-    false,
-  )
-  expect(card).toHaveTextContent('Steady waypoint tracking')
+  expect(within(card).getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+  const briefing = within(modal).getByRole('region', { name: 'Scenario 1' })
+  expect(within(briefing).getByRole('heading', { name: 'What to observe' })).toBeVisible()
+  expect(briefing).toHaveTextContent('Steady waypoint tracking')
+  expect(briefing).toHaveTextContent('baseline')
   expect(card).toHaveTextContent('Nominal')
-  expect(card).toHaveTextContent('baseline')
-  fireEvent.click(within(modal).getByText('Launch options'))
   const seed = within(modal).getByLabelText('Seed (optional)')
-  const launch = within(card).getByRole('button', { name: 'Launch Scenario 1' })
+  const launch = within(modal).getByRole('button', { name: 'Launch Scenario 1' })
+  expect(briefing).not.toContainElement(launch)
   fireEvent.change(seed, { target: { value: '2147483648' } })
   fireEvent.click(launch)
   expect(within(modal).getByRole('alert')).toHaveTextContent('2,147,483,647')
@@ -81,6 +76,45 @@ it('uses API catalog metadata, validates seed, and restores focus on accepted la
   fireEvent.click(launch)
   await waitFor(() => expect(modal).not.toHaveAttribute('open'))
   expect(opener).toHaveFocus()
+})
+
+it('changes only the briefing selection, preserving all catalog rows and the launch footer', () => {
+  const onLaunch = vi.fn()
+  const scenarios = makeCatalog()
+  scenarios[5] = { ...scenarios[5], description: 'Long mission briefing. '.repeat(60) }
+  render(
+    <ScenarioLibrary
+      scenarios={scenarios}
+      catalogState="ready"
+      blockedReason="Stop the active run before launching another scenario."
+      activeScenarioId={null}
+      initialScenarioId="test-scenario-2"
+      pending={false}
+      error={null}
+      onLaunch={onLaunch}
+    />,
+  )
+  fireEvent.click(screen.getByTestId('btn-open-library'))
+  const index = within(screen.getByRole('region', { name: /Scenarios/ }))
+  const rows = index.getAllByRole('button')
+  const briefing = screen.getByRole('region', { name: 'Scenario 2' })
+  const footerButton = screen.getByRole('button', { name: 'Launch Scenario 2' })
+  const seed = screen.getByLabelText('Seed (optional)')
+  expect(footerButton).toBeDisabled()
+  fireEvent.change(seed, { target: { value: '42' } })
+  briefing.scrollTop = 50
+  rows[5].focus()
+  fireEvent.click(rows[5])
+  expect(index.getAllByRole('button')).toEqual(rows)
+  expect(rows[5]).toHaveFocus()
+  expect(rows[5]).toHaveAttribute('aria-pressed', 'true')
+  expect(rows[2]).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('region', { name: 'Scenario 5' })).toBe(briefing)
+  expect(briefing).toHaveTextContent('Long mission briefing.')
+  expect(briefing.scrollTop).toBe(0)
+  expect(screen.getByRole('button', { name: 'Launch Scenario 5' })).toBe(footerButton)
+  expect(seed).toHaveValue('42')
+  expect(onLaunch).not.toHaveBeenCalled()
 })
 
 it('distinguishes unavailable catalog from an empty one', () => {
